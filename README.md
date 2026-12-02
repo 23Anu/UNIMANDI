@@ -3,91 +3,66 @@
 </p>
 
 <h1 align="center">UNIMANDI</h1>
-<h3 align="center">Buy · Sell · Rent · Connect — The Campus Peer-to-Peer Marketplace</h3>
+<h3 align="center">Buy · Sell · Rent · Connect — The Campus Peer-to-Peer Marketplace & SAC Store</h3>
 
 <p align="center">
   <img src="https://img.shields.io/badge/React-18.3-blue?logo=react" />
+  <img src="https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white" />
+  <img src="https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white" />
   <img src="https://img.shields.io/badge/Node.js-ES%20Modules-green?logo=nodedotjs" />
+  <img src="https://img.shields.io/badge/Express-4.19-000000?logo=express" />
   <img src="https://img.shields.io/badge/Socket.io-Realtime-black?logo=socketdotio" />
-  <img src="https://img.shields.io/badge/Razorpay-Payments-blue?logo=razorpay" />
-  <img src="https://img.shields.io/badge/Google%20OAuth-Authentication-red?logo=google" />
+  <img src="https://img.shields.io/badge/Razorpay%20%26%20UPI-Payments-blue?logo=razorpay" />
+  <img src="https://img.shields.io/badge/Google%20OAuth-2.0-red?logo=google" />
 </p>
 
 ---
 
 ## 📋 Abstract
 
-**UniMandi** is a full-stack, real-time peer-to-peer marketplace designed exclusively for college campus ecosystems. It solves the perennial problem of students struggling to find, buy, sell, and rent academic resources — textbooks, lab equipment, electronics, calculators, drafting kits, and daily-use items — within their own campus community.
+**UniMandi** is a full-stack, real-time peer-to-peer marketplace and campus essentials store designed exclusively for college campus ecosystems. It solves the recurring problem of students struggling to find, buy, sell, and rent academic resources — textbooks, lab equipment, electronics, calculators, drafting kits, and daily-use items — within their own campus community.
 
-Unlike generic marketplaces (OLX, Facebook Marketplace), UniMandi is hyper-localized to a single campus. It introduces a **trust-first architecture** where every user is Google-authenticated through their institutional identity, every deal is negotiated transparently through a built-in offer system, and payments are processed securely through **Razorpay** with UPI, cards, and net banking support.
+Unlike generic classifieds (OLX, Facebook Marketplace), UniMandi is hyper-localized to a single campus. It introduces a **trust-first architecture** where students sign in via **Google OAuth 2.0**, negotiate transparently through a built-in real-time offer and two-sided deal-lock protocol, and settle payments digitally via **Razorpay** or **instant scannable UPI QR codes**.
 
-The platform comprises two distinct transactional engines:
+The platform comprises two integrated transactional engines:
 
-1. **Marketplace** — A peer-to-peer (C2C) listing system where students post items for rent or sale, negotiate prices in real-time chat, lock two-sided deals with mutual confirmation, and complete payments digitally.
-
-2. **SAC Campus Store** — An official stationery and essentials pre-order system where students browse products, checkout with Razorpay, and receive a **QR-code pickup pass** for instant counter collection — eliminating long hostel-day queues.
-
-The platform features real-time Socket.io-powered messaging, smart branch/year-based listing relevance scoring, multi-factor trust scores, and a campus safety layer with reporting and user blocking.
+1. **Peer-to-Peer Campus Marketplace (C2C)** — Students post items for rent or sale with multi-image uploads, browse smart branch/year-ranked feeds, negotiate prices in real-time Socket.io chat, lock two-sided deals with mutual confirmation, and generate digital deal receipts with post-deal peer ratings.
+2. **UniMandi SAC Campus Store (B2C)** — An official Student Activity Center stationery & essentials pre-order system where students browse products, pay via Razorpay or UPI QR, and receive a **QR-code Pickup Pass (`UM-XXXXXX`)** verified on a dedicated **Store Operator Merchant Dashboard**.
 
 ---
 
 ## 🏗️ System Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        CLIENT (React 18 + Vite)                 │
-│                                                                 │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────┐   │
-│  │   Auth    │  │ Listings │  │   Chat   │  │    Store     │   │
-│  │ Context   │  │ Context  │  │ Context  │  │   Context    │   │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └──────┬───────┘   │
-│       │              │             │               │            │
-│  ┌────┴──────────────┴─────────────┴───────────────┴────────┐  │
-│  │                    API Service Layer                       │  │
-│  │         (REST fetch + Socket.io real-time)                │  │
-│  └──────────────────────┬────────────────────────────────────┘  │
-│                         │                                       │
-│  ┌──────────────────────┴────────────────────────────────────┐  │
-│  │   Google OAuth Provider  │  Razorpay Checkout.js SDK      │  │
-│  └───────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────┬───────────────────────────────┘
-                                  │ HTTP / WebSocket
-┌─────────────────────────────────┴───────────────────────────────┐
-│                     SERVER (Node.js + Express)                   │
-│                                                                  │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────┐    │
-│  │  Auth    │  │ Listings │  │   Chat   │  │    Store     │    │
-│  │Controller│  │Controller│  │Controller│  │  Controller  │    │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └──────┬───────┘    │
-│       │              │             │               │             │
-│  ┌────┴──────────────┴─────────────┴───────────────┴─────────┐  │
-│  │              Middleware Layer                               │  │
-│  │  JWT Auth · Rate Limiting · CORS · Multer (Uploads)       │  │
-│  └──────────────────────┬────────────────────────────────────┘  │
-│                         │                                        │
-│  ┌──────────────────────┴────────────────────────────────────┐  │
-│  │         Data Persistence Layer                             │  │
-│  │  ┌─────────────┐  ┌──────────────┐  ┌─────────────────┐  │  │
-│  │  │ Campus JSON │  │  MongoDB     │  │   Supabase      │  │  │
-│  │  │  (Default)  │  │  (Optional)  │  │   (Optional)    │  │  │
-│  │  └─────────────┘  └──────────────┘  └─────────────────┘  │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│                                                                  │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │  External Integrations                                     │  │
-│  │  ┌─────────────────┐  ┌───────────────────────────────┐  │  │
-│  │  │ Google Auth     │  │   Razorpay Payment Gateway    │  │  │
-│  │  │ (ID Token       │  │   (Order Creation, Checkout,  │  │  │
-│  │  │  Verification)  │  │    Signature Verification)    │  │  │
-│  │  └─────────────────┘  └───────────────────────────────┘  │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│                                                                  │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │  Socket.io Gateway — Real-time bidirectional events       │  │
-│  │  (new listings, chat messages, deal confirmations,        │  │
-│  │   typing indicators, offer broadcasts)                    │  │
-│  └───────────────────────────────────────────────────────────┘  │
-└──────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│                     CLIENT (React 18 + Vite + Tailwind)                  │
+│                                                                          │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐ │
+│  │ AuthContext  │  │ListingsCtx   │  │ ChatContext  │  │ StoreContext │ │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘ │
+│         └─────────────────┴─────────────────┴─────────────────┘         │
+│                                    │                                     │
+│             API Service Layer (REST fetch + Socket.io client)            │
+│   Google OAuth (@react-oauth/google) · Razorpay SDK · UPI QR (qrcode)    │
+└────────────────────────────────────┬─────────────────────────────────────┘
+                                     │ HTTP / WebSocket
+┌────────────────────────────────────┴─────────────────────────────────────┐
+│                      SERVER (Node.js + Express 4)                        │
+│                                                                          │
+│  Routes (9 modules): /auth · /users · /listings · /chats · /deals        │
+│                      /ratings · /safety · /store · /upload               │
+│                                                                          │
+│  Middleware: JWT Auth · Rate Limiting (300/15m) · CORS · Multer (5MB)    │
+│                                                                          │
+│  Adaptive Persistence Layer:                                             │
+│  ┌─────────────────────┐  ┌──────────────────┐  ┌─────────────────────┐ │
+│  │ Campus JSON Engine  │  │ MongoDB Atlas    │  │ Supabase Postgres   │ │
+│  │ (Default / Fallback)│  │ (Optional)       │  │ (Optional)          │ │
+│  └─────────────────────┘  └──────────────────┘  └─────────────────────┘ │
+│                                                                          │
+│  External & Real-Time Services:                                          │
+│  Google Auth ID Verify · Razorpay Orders/HMAC · Socket.io Gateway        │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -96,163 +71,108 @@ The platform features real-time Socket.io-powered messaging, smart branch/year-b
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| **Frontend** | React 18.3 + Vite 5.4 | SPA with HMR, component-based UI |
-| **State Management** | React Context API (4 providers) | Auth, Listings, Chat, Store state |
-| **Styling** | Vanilla CSS + CSS Custom Properties | Design token system, no framework lock-in |
-| **Authentication** | Google OAuth 2.0 (`@react-oauth/google`) | ID token verification, institutional identity |
-| **Payments** | Razorpay Checkout.js + Server SDK | UPI / Card / NetBanking with signature verification |
-| **Real-time** | Socket.io (client + server) | Bi-directional WebSocket for chat, listings, deals |
-| **Backend** | Node.js (ES Modules) + Express 4 | RESTful API with 9 route modules |
-| **Auth Tokens** | JSON Web Tokens (JWT) | Stateless session management |
-| **Database** | Persistent JSON Engine (default) | Zero-config, automatic disk sync with fallback to MongoDB / Supabase |
-| **File Uploads** | Multer | Image upload for listings and profiles |
-| **Security** | express-rate-limit, CORS, bcryptjs | Anti-spam, XSS protection, password hashing |
-| **Icons** | Lucide React | 300+ consistent SVG icons |
+| **Frontend** | React 18.3 + Vite 5.4 | Fast SPA with HMR and Vite `/api` dev proxy |
+| **Styling** | Tailwind CSS 3.4 + CSS Custom Properties | Swiss Monochrome & Electric Orange (`#FF5A1F`) design system |
+| **State Management** | React Context API (4 providers) | `AuthContext`, `ListingsContext`, `ChatContext`, `StoreContext` |
+| **Authentication** | Google OAuth 2.0 (`@react-oauth/google`) + Store Passcode | Student Google login + SAC Store Operator passcode login |
+| **Payments** | Razorpay Checkout.js + `qrcode.react` UPI QR | Razorpay orders/HMAC verification + instant UPI deep-link QR (`upi://pay`) |
+| **Real-time** | Socket.io 4.8 (client + server) | Live chat, price offers, deal locks, typing indicators, live activity feed |
+| **Backend** | Node.js (ES Modules) + Express 4.19 | RESTful API across 9 route modules + unified static `dist` serving |
+| **Auth Tokens** | JSON Web Tokens (`jsonwebtoken`) | Stateless 30-day JWT session management |
+| **Database** | Persistent Campus JSON Engine (`campus_db.json`) | Zero-config disk-synced store with optional MongoDB (`mongoose`) & Supabase |
+| **File Uploads** | Multer 2.3 | Local image storage (`server/uploads`, max 5 MB, up to 5 images/listing) |
+| **Security** | `express-rate-limit`, `cors`, `bcryptjs` | IP rate limiting, CORS, and input safeguards |
+| **Icons** | Lucide React | Consistent vector iconography |
 
 ---
 
 ## 🔑 Core Features & Technical Depth
 
-### 1. Authentication — Google OAuth 2.0 (Zero Password Architecture)
-
+### 1. Dual Authentication — Student Google OAuth 2.0 & Store Operator Login
 ```
-User → Google Sign-In Button → Google ID Token
-  → POST /api/auth/google-verify
+Student Flow:
+  Google Sign-In → ID Token → POST /api/auth/google-verify
     → google-auth-library verifyIdToken()
-      → Extract: name, email, avatar, googleId
-        → Upsert user in database
-          → Generate JWT (24h expiry)
-            → Return token + user object
-```
+      → Upsert user in DB → Issue 30-day JWT
+        → First-time users complete academic & hostel profile (CompleteProfileScreen)
 
-- **No passwords stored** — eliminates credential leaks entirely
-- Server-side ID token verification using `google-auth-library` with client ID validation
-- Profile completion flow: after first login, user completes college details (branch, year, hostel, room)
-- JWT issued with 24-hour sliding expiry for stateless session management
+Store Operator Flow:
+  Store Passcode → POST /api/auth/store-login (validated against STORE_PASS)
+    → Issue merchant JWT → Opens SAC Merchant Dashboard
+```
+- **Zero-password student onboarding** via Google Identity Services.
+- **Complete Profile flow** captures academic branch, year/semester, roll number, phone, and campus hostel/pickup details.
+- **Role-aware routing** automatically opens the SAC Merchant Dashboard when logged in as a store operator.
 
 ---
 
-### 2. Marketplace Listings Engine
-
-**Smart Relevance Scoring Algorithm:**
+### 2. Marketplace Listings Engine & Smart Relevance Scoring
 ```javascript
-score = 0
-if (listing.targetBranch === user.branch)    score += 50  // Branch match
-if (listing.targetYear === user.year)         score += 30  // Year match  
-if (listing.isFeatured)                       score += 25  // Senior picks
-if (listing.isUrgent)                         score += 20  // Urgent deals
-if (seller.isVerified)                        score += 15  // Verified seller
-score += seller.trustScore × 2                             // Trust weight
+// Computed per-request in server/controllers/listingController.js
+relevanceScore = 0;
+if (userBranch && (listing.targetBranch === userBranch || listing.targetBranch === "All Branches")) relevanceScore += 50;
+if (userYear && (listing.targetYear === userYear || listing.targetYear === "All Years"))         relevanceScore += 30;
+if (seller?.isVerified)  relevanceScore += 15;
+if (seller?.trustScore)  relevanceScore += seller.trustScore * 2;
 ```
-
-- **8 filter dimensions**: Category, Subcategory, Type (Rent/Sell), Price Range, Branch, Condition, Location, Gender
-- **Category Tree** with hierarchical subcategories and "Coming Soon" support
-- Real-time listing broadcasts via Socket.io (`new_listing_posted`, `listing_updated`)
-- CRUD with status lifecycle: `Available → Reserved → Sold / Rented Out`
+- **Multi-dimensional filtering**: Category, subcategory, listing type (`Rent` / `Sell`), price range (`minPrice`–`maxPrice`), status, location, gender target, and keyword search.
+- **Multi-image upload**: Up to 5 listing images via Multer (`/api/upload/multiple`).
+- **Real-time feed updates**: New listings and live activity events broadcast immediately via Socket.io (`LiveActivityTicker`, `LiveActivityToast`).
+- **Status lifecycle**: `Available` → `Sold` / `Rented Out`.
 
 ---
 
-### 3. Real-Time Chat & Negotiation Protocol
-
+### 3. Real-Time Chat, Price Negotiation & Two-Sided Deal Lock
 ```
-┌──────────┐                    ┌──────────┐
-│  Buyer   │◄──── Socket.io ───►│  Seller  │
-└────┬─────┘                    └────┬─────┘
-     │  1. Start Chat (listing)      │
-     │──────────────────────────────►│
-     │  2. Text Messages (live)      │
-     │◄─────────────────────────────►│
-     │  3. Price Offer (₹ amount)    │
-     │──────────────────────────────►│
-     │  4. Accept / Counter / Decline│
-     │◄──────────────────────────────│
-     │  5. Lock Deal (mutual)        │
-     │──────────────────────────────►│
-     │◄──────────────────────────────│
-     │  6. Razorpay Payment          │
-     │──────────── ₹ ──────────────►│
-     │  7. Digital Receipt + Rating  │
-     └──────────────────────────────┘
+Buyer                                    Seller
+  │  1. Start Chat on Listing               │
+  │────────────────────────────────────────►│
+  │  2. Live Messages + Typing + QuickReply │
+  │◄───────────────────────────────────────►│
+  │  3. Price Offer (₹ amount + note)       │
+  │────────────────────────────────────────►│
+  │  4. Accept / Decline / Counter Offer    │
+  │◄────────────────────────────────────────│
+  │  5. Two-Sided Deal Confirmation         │
+  │────────► [Both Parties Confirm] ◄───────│
+  │  6. Deal Receipt + Razorpay / UPI QR    │
+  │  7. Mutual Peer Rating (Trust Score)    │
+  └─────────────────────────────────────────┘
 ```
-
-**Technical Implementation:**
-- **Offer State Machine**: `pending → accepted / declined / countered`
-- **Two-Sided Deal Lock**: Both buyer AND seller must independently confirm — prevents unilateral deals
-- **Typing Indicators**: Debounced Socket.io events with 3s timeout
-- **Quick Replies**: Context-aware one-tap response suggestions
-- **Chat-scoped rooms**: `chat_{id}` Socket.io rooms for isolated message delivery
+- **Offer State Machine**: `pending` → `accepted` / `declined` / `countered`.
+- **Two-Sided Deal Lock**: Both buyer and seller must independently confirm (`POST /api/deals/:listingId/confirm`) before the listing is marked `Sold` / `Rented Out` and deal counters increment.
+- **Digital Deal Receipt (`DealReceiptModal`)**: Displays deal ID, savings breakdown, Razorpay or UPI QR payment completion, and a direct trigger for post-deal ratings.
 
 ---
 
-### 4. Razorpay Payment Integration
-
-**Store Checkout Flow (B2C):**
-```
-Cart → createPaymentOrder (Backend)
-  → Razorpay orders.create({ amount, currency, receipt })
-    → Return orderId + keyId to frontend
-      → new Razorpay(options).open()
-        → handler(response) → createOrder with paymentId
-          → QR Pickup Pass generated
-```
-
-**Marketplace Deal Flow (P2P):**
-```
-Seller & Buyer lock deal → Pay button appears
-  → new Razorpay({ amount: agreedPrice × 100 }).open()
-    → handler(response) → Receipt with razorpay_payment_id
-      → Deal marked as paid & verified
-```
-
-- **Test mode**: `rzp_test_*` keys for demo environment
-- **Failover**: If Razorpay is unavailable, falls back to simulated campus UPI
-- **Signature verification**: Backend validates `razorpay_signature` using HMAC-SHA256
+### 4. Payments — Razorpay & Instant UPI QR (`UpiQrPayment`)
+- **Razorpay Integration**: Server-side order creation (`POST /api/store/create-payment-order`) and HMAC-SHA256 payment signature verification (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`).
+- **UPI QR Payment Component (`UpiQrPayment.jsx`)**: Generates a live scannable `upi://pay?...` QR code using `qrcode.react` with one-tap UPI ID copy and payment confirmation for PhonePe / GPay / Paytm.
 
 ---
 
-### 5. SAC Campus Store — Digital Pre-Order & QR Pickup Pass
-
-A full e-commerce sub-system for the official Student Activity Center stationery shop:
-
-- **Product Catalog**: Browse by category (Drawing & Drafting, Lab Records, Electronics, Stationery)
-- **Cart System**: Add/remove/quantity management with live total
-- **Razorpay Checkout**: One-click payment → instant QR code generation
-- **Pickup Pass**: Unique 6-digit code (`UM-XXXXXX`) + QR payload for counter verification
-- **Merchant Verification**: SAC counter staff scans/enters code to release order
-- **Stock Management**: Real-time decrement on order placement
+### 5. UniMandi SAC Campus Store & QR Pickup Pass
+- **Catalog & Cart**: Browse official campus stationery, drawing sheets, lab manuals, calculators, and exam kits (`TanishStoreView.jsx`).
+- **QR Pickup Pass (`PickupPassModal.jsx`)**: Completed orders generate a 6-digit pickup code (`UM-XXXXXX`) and scannable QR payload (`UNIMANDI-SAC-...`).
+- **Merchant Dashboard (`TanishMerchantDashboard.jsx`)**: Store operators manage inventory, view incoming orders, and verify/complete pickups via `PATCH /api/store/orders/:id/pickup`.
 
 ---
 
-### 6. Trust & Safety System
-
+### 6. Trust, Safety & Rate Limiting
 | Feature | Implementation |
-|---------|---------------|
-| **Trust Score** | 5-point rating system aggregated across all deals |
-| **Peer Reviews** | Post-deal rating with text feedback |
-| **User Reporting** | Flag users for policy violations |
-| **User Blocking** | Bilateral block system (blocked users can't chat or view listings) |
-| **Rate Limiting** | Express middleware: 100 req/15min per IP on all `/api` routes |
-| **Verified Badges** | Email + profile completion verification indicators |
+|---------|----------------|
+| **Trust Score & Peer Reviews** | 5-point rating aggregation across completed deals (`RatingModal`) |
+| **Reporting & Blocking** | Report suspicious listings/users and block users (`ReportBlockModal`) |
+| **Rate Limiting** | `express-rate-limit`: 300 req / 15 min on `/api`, 40 req / 15 min on `/api/auth` |
+| **Upload Guardrails** | Image-only MIME filter with 5 MB per-file cap |
 
 ---
 
-### 7. Database Architecture — Adaptive Persistence Layer
-
-UniMandi implements a **tri-tier fallback database strategy**:
-
-```
-Priority 1: MongoDB (if MONGODB_URI is set)
-  ↓ fallback
-Priority 2: Supabase (if SUPABASE_URL + key are set)
-  ↓ fallback
-Priority 3: Persistent Campus JSON Engine (always available)
-```
-
-The JSON engine provides:
-- **Zero-config startup** — no external database required
-- **Atomic disk sync** — `saveDB()` writes to `campus_db.json` after every mutation
-- **In-memory performance** — all reads are from RAM, writes are async to disk
-- **Schema**: `users`, `listings`, `products`, `orders`, `chats`, `ratings`, `reports`, `blockedUsers`
+### 7. Adaptive Persistence Layer
+UniMandi starts with zero external database setup while supporting cloud databases when configured:
+1. **MongoDB Atlas** (optional, via `MONGODB_URI` in `server/.env`)
+2. **Supabase** (optional, via `SUPABASE_URL` + `SUPABASE_KEY` / `SUPABASE_SERVICE_ROLE_KEY`)
+3. **Persistent Campus JSON Engine** (default — `server/data/campus_db.json` with in-memory reads and automatic disk persistence via `saveDB()`)
 
 ---
 
@@ -260,58 +180,65 @@ The JSON engine provides:
 
 ```
 UNIMANDAI/
-├── client/                          # React Frontend (Vite)
-│   ├── public/                      # Static assets
+├── client/                               # React Frontend (Vite + Tailwind CSS)
+│   ├── public/                           # Static assets (logo.png, unimandi-logo.png)
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── auth/                # LoginScreen, ProfileComplete
-│   │   │   ├── chat/                # MessageThread, DealReceiptModal
-│   │   │   ├── common/              # Badge, Modal, Shared UI
-│   │   │   ├── feed/                # CategoryBar, HeroBanner, ListingCard
-│   │   │   ├── item/                # ItemDetailView
-│   │   │   ├── layout/              # AppShell, BottomNav, Header
-│   │   │   ├── post/                # PostItemModal (multi-step)
-│   │   │   ├── profile/             # ProfileView, EditProfile
-│   │   │   ├── safety/              # ReportModal
-│   │   │   └── store/               # TanishStoreView, PickupPassModal
+│   │   │   ├── auth/                     # LoginScreen, CompleteProfileScreen, ProfileSetupScreen
+│   │   │   ├── chat/                     # ChatDrawer, MessageThread, QuickReplies, DealReceiptModal
+│   │   │   ├── common/                   # Badge, EmptyState, FloatingChatButton, Modal, ToastContainer, UpiQrPayment
+│   │   │   ├── feed/                     # HeroBanner, LiveActivityTicker, LiveActivityToast, CategoryBar, SearchFilterBar, ListingCard, InFeedSellBanner
+│   │   │   ├── item/                     # ItemDetailModal, SellerCard
+│   │   │   ├── layout/                   # Navbar, MobileBottomNav, Footer
+│   │   │   ├── post/                     # PostItemModal
+│   │   │   ├── profile/                  # ProfileView, MyListingsTabs, RatingModal
+│   │   │   ├── safety/                   # ReportBlockModal
+│   │   │   └── store/                    # TanishStoreView, PickupPassModal, TanishMerchantDashboard
 │   │   ├── context/
-│   │   │   ├── AuthContext.jsx       # Google OAuth + JWT state
-│   │   │   ├── ListingsContext.jsx   # Marketplace CRUD + filters
-│   │   │   ├── ChatContext.jsx       # Real-time messaging + deals
-│   │   │   └── StoreContext.jsx      # SAC Store + Razorpay orders
+│   │   │   ├── AuthContext.jsx           # Google OAuth, store operator login, JWT session
+│   │   │   ├── ListingsContext.jsx       # Marketplace CRUD, filters, relevance feed
+│   │   │   ├── ChatContext.jsx           # Real-time Socket.io chat, offers, deal locks
+│   │   │   └── StoreContext.jsx          # SAC Store catalog, cart, Razorpay/UPI orders
 │   │   ├── data/
-│   │   │   └── seedListings.js       # Categories, branches, constants
+│   │   │   └── seedListings.js           # Categories, branches, campus locations, constants
 │   │   ├── services/
-│   │   │   ├── api.js                # REST API client (8 modules)
-│   │   │   └── socket.js            # Socket.io client singleton
-│   │   ├── App.jsx                   # Root app with tab routing
-│   │   └── main.jsx                  # Entry point + providers
-│   ├── index.html                    # HTML shell + Razorpay script
-│   ├── .env.local                    # VITE_GOOGLE_CLIENT_ID, VITE_RAZORPAY_KEY_ID
+│   │   │   ├── api.js                    # REST API client (8 modules)
+│   │   │   └── socket.js                 # Socket.io client singleton
+│   │   ├── App.jsx                       # Root application shell & view routing
+│   │   ├── index.css                     # Global styles & Tailwind entry
+│   │   └── main.jsx                      # Entry point & Context/OAuth providers
+│   ├── index.html                        # HTML shell + Razorpay Checkout.js SDK
+│   ├── tailwind.config.js                # Custom color tokens & typography config
+│   ├── vite.config.js                    # Vite dev server (port 3000) & /api proxy -> :5000
+│   ├── vercel.json                       # SPA rewrite rules for Vercel deployment
+│   ├── .env.example                      # Production client env template
 │   └── package.json
 │
-├── server/                           # Node.js Backend (Express)
-│   ├── controllers/
-│   │   ├── authController.js         # Google token verify + JWT
-│   │   ├── listingController.js      # CRUD + relevance scoring
-│   │   ├── chatController.js         # Messaging + offer protocol
-│   │   ├── dealController.js         # Two-sided deal confirmation
-│   │   ├── storeController.js        # Products + Razorpay orders
-│   │   ├── ratingController.js       # Trust score aggregation
-│   │   ├── safetyController.js       # Reports + blocks
-│   │   └── userController.js         # Profile management
-│   ├── routes/                       # 9 Express Router modules
-│   ├── data/
-│   │   ├── campus_db.json            # Persistent JSON database
-│   │   └── store.js                  # In-memory data accessors
+├── server/                               # Node.js Backend (Express + Socket.io)
 │   ├── config/
-│   │   ├── db.js                     # MongoDB connection (optional)
-│   │   └── supabase.js               # Supabase client (optional)
-│   ├── socket.js                     # Socket.io server setup
-│   ├── server.js                     # Express app + middleware
-│   ├── .env                          # Server secrets
+│   │   ├── db.js                         # Optional MongoDB connection
+│   │   └── supabase.js                   # Optional Supabase client
+│   ├── controllers/
+│   │   ├── authController.js             # Google ID token verification, store login, JWT, profile
+│   │   ├── chatController.js             # Chats, messages, offers, accept/decline/counter
+│   │   ├── dealController.js             # Two-sided deal confirmation & chat receipts
+│   │   ├── listingController.js          # Listing CRUD, filters, campus relevance scoring
+│   │   ├── ratingController.js           # Peer review submission & trust score aggregation
+│   │   ├── safetyController.js           # Reports & user blocking
+│   │   ├── storeController.js            # SAC Store catalog, Razorpay orders, QR pickup verification
+│   │   └── userController.js             # User profile & ratings retrieval
+│   ├── data/
+│   │   ├── campus_db.json                # Persistent JSON database
+│   │   └── store.js                      # In-memory store & atomic saveDB()
+│   ├── models/                           # Mongoose schemas (Chat, Listing, Order, User)
+│   ├── routes/                           # 9 Express Router modules (incl. uploadRoutes)
+│   ├── uploads/                          # Multer local image uploads
+│   ├── server.js                         # Express app, rate limiters, static dist serving
+│   ├── socket.js                         # Socket.io real-time gateway
+│   ├── .env.example                      # Server env template
 │   └── package.json
 │
+├── .gitignore
 └── README.md
 ```
 
@@ -319,56 +246,63 @@ UNIMANDAI/
 
 ## 🔧 API Endpoints
 
-### Authentication
+### Health
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/auth/google-verify` | Verify Google ID token, upsert user, return JWT |
-| `GET` | `/api/auth/me` | Get current user from JWT |
-| `POST` | `/api/auth/complete-profile` | Submit college details after first login |
-| `GET` | `/api/auth/users` | List all registered users |
+| `GET` | `/api/health` | Server health, uptime, Socket.io & Supabase status |
+
+### Authentication & Users
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/auth/google-verify` | Verify Google ID token, upsert user, return 30-day JWT |
+| `POST` | `/api/auth/store-login` | Authenticate SAC Store Operator using passcode |
+| `GET` | `/api/auth/me` | Get authenticated user from Bearer JWT |
+| `POST` | `/api/auth/complete-profile` | Complete student academic/hostel onboarding |
+| `GET` | `/api/auth/users` | List registered users (sanitized) |
+| `GET` | `/api/users/:id` | Get user profile |
+| `PUT` | `/api/users/:id` | Update user profile |
+| `GET` | `/api/users/:id/ratings` | Get ratings for a user |
 
 ### Marketplace Listings
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/listings` | Get all listings (with filter query params) |
-| `GET` | `/api/listings/:id` | Get single listing by ID |
-| `POST` | `/api/listings` | Create new listing |
-| `PUT` | `/api/listings/:id` | Update listing |
-| `PATCH` | `/api/listings/:id/status` | Change listing status |
-| `DELETE` | `/api/listings/:id` | Delete listing |
+| `GET` | `/api/listings` | Query listings with filters & branch/year relevance sorting |
+| `GET` | `/api/listings/:id` | Get listing details by ID |
+| `POST` | `/api/listings` | Create a new listing |
+| `PUT` | `/api/listings/:id` | Update listing details |
+| `PATCH` | `/api/listings/:id/status` | Update listing status (`Available`, `Sold`, `Rented Out`) |
+| `DELETE` | `/api/listings/:id` | Delete a listing |
 
-### Chat & Negotiation
+### Chat, Negotiation & Deals
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/chats?userId=` | Get all chats for a user |
-| `POST` | `/api/chats` | Start or get existing chat |
-| `GET` | `/api/chats/:id/messages` | Get chat messages |
-| `POST` | `/api/chats/:id/messages` | Send message |
-| `POST` | `/api/chats/:id/offer` | Make price offer |
-| `POST` | `/api/chats/:id/offer/respond` | Accept / Decline / Counter |
+| `GET` | `/api/chats?userId=` | Get all conversations for a user |
+| `POST` | `/api/chats` | Start or retrieve existing chat for a listing |
+| `GET` | `/api/chats/:id/messages` | Fetch messages in a chat |
+| `POST` | `/api/chats/:id/messages` | Send a message |
+| `POST` | `/api/chats/:id/offer` | Submit a price offer |
+| `POST` | `/api/chats/:id/offer/respond` | Accept, decline, or counter an active offer |
+| `POST` | `/api/deals/:listingId/confirm` | Confirm & lock deal (two-sided confirmation) |
 
-### Deals & Payments
+### SAC Campus Store & Payments
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/deals/:listingId/confirm` | Confirm deal (two-sided) |
-| `POST` | `/api/store/create-payment-order` | Create Razorpay order |
-| `POST` | `/api/store/orders` | Place confirmed order |
-| `PATCH` | `/api/store/orders/:id/pickup` | Verify QR pickup code |
+| `GET` | `/api/store/products` | Browse SAC Store catalog |
+| `POST` | `/api/store/products` | Add a store product (merchant) |
+| `GET` | `/api/store/orders` | List store orders |
+| `POST` | `/api/store/create-payment-order` | Create a Razorpay payment order |
+| `POST` | `/api/store/orders` | Place confirmed order & generate QR Pickup Pass |
+| `PATCH` | `/api/store/orders/:id/pickup` | Verify QR / 6-digit pickup code at counter |
 
-### SAC Store
+### Ratings, Safety & Uploads
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/store/products` | Browse store catalog |
-| `POST` | `/api/store/products` | Add product (merchant) |
-| `GET` | `/api/store/orders` | Get student orders |
-
-### Safety & Ratings
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/ratings` | Submit deal rating |
-| `GET` | `/api/ratings/user/:id` | Get user rating summary |
-| `POST` | `/api/safety/report` | Report a user |
-| `POST` | `/api/safety/block/:id` | Block a user |
+| `POST` | `/api/ratings` | Submit peer deal rating |
+| `GET` | `/api/ratings/:userId` | Get aggregated trust score & reviews |
+| `POST` | `/api/safety/reports` | Report a listing or user |
+| `POST` | `/api/safety/users/:id/block` | Block a user |
+| `POST` | `/api/upload/single` | Upload a single image (`image` field, max 5 MB) |
+| `POST` | `/api/upload/multiple` | Upload up to 5 images (`images` field, max 5 MB each) |
 
 ---
 
@@ -377,84 +311,69 @@ UNIMANDAI/
 ### Prerequisites
 - **Node.js** ≥ 18.x
 - **npm** ≥ 9.x
-- A **Google Cloud** project with OAuth 2.0 credentials
-- A **Razorpay** account (test mode is sufficient)
+- **Google Cloud OAuth 2.0 Client ID** (for student login)
+- **Razorpay Test/Live Keys** *(optional — falls back smoothly / supports UPI QR)*
 
 ### 1. Clone & Install
-
 ```bash
-git clone https://github.com/your-username/UNIMANDI.git
-cd UNIMANDAI
+git clone https://github.com/23Anu/UNIMANDI.git
+cd UNIMANDI
 
-# Install server dependencies
+# Install backend dependencies
 cd server && npm install
 
-# Install client dependencies
+# Install frontend dependencies
 cd ../client && npm install
 ```
 
-### 2. Configure Environment
+### 2. Configure Environment Variables
 
-**Server** (`server/.env`):
+**Backend (`server/.env`)**:
 ```env
 PORT=5000
-JWT_SECRET=your_jwt_secret_key
+JWT_SECRET=your_jwt_secret_key_here
 GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+
+# Optional Store Operator Passcode (defaults to SACSTORE2026 if omitted)
+STORE_PASS=SACSTORE2026
+
+# Optional Cloud Databases (uses server/data/campus_db.json if omitted)
+MONGODB_URI=
+SUPABASE_URL=
+SUPABASE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Optional Razorpay Gateway
 RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxx
 RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 ```
 
-**Client** (`client/.env.local`):
+**Frontend (`client/.env.local`)**:
 ```env
 VITE_GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
 VITE_RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxx
+
+# Leave unset in local development to use Vite's /api proxy to localhost:5000
+# VITE_API_BASE_URL=https://your-server-domain.onrender.com/api
+# VITE_SOCKET_URL=https://your-server-domain.onrender.com
 ```
 
 ### 3. Run Development Servers
-
 ```bash
-# Terminal 1: Backend (port 5000)
-cd server && node server.js
+# Terminal 1 — Backend API & Socket.io (port 5000)
+cd server && npm run dev
 
-# Terminal 2: Frontend (port 3000)
-cd client && npx vite --host
+# Terminal 2 — Frontend Vite Dev Server (port 3000)
+cd client && npm run dev
 ```
 
-### 4. Verify Startup
+Open **[http://localhost:3000](http://localhost:3000)** in your browser:
+- **Student Tab**: Sign in with Google OAuth 2.0.
+- **Store Operator Tab**: Sign in with your `STORE_PASS` passcode to open the SAC Merchant Dashboard.
 
-Backend should show:
-```
-💾 Loaded Persistent Campus Database from disk
-💳 Razorpay Payment Gateway Initialized!
-🚀 UNIMANDI Production Server running on http://localhost:5000
-⚡ Real-time Socket.io Gateway active on port 5000
-```
-
-Open **http://localhost:3000** → Google Sign-In screen appears.
-
----
-
-## 📊 Performance Characteristics
-
-| Metric | Value |
-|--------|-------|
-| Frontend bundle (dev) | ~1.2 MB (unminified) |
-| Cold server startup | < 2 seconds |
-| API response time (JSON DB) | < 5ms average |
-| Socket.io latency | < 50ms (localhost) |
-| Vite HMR | < 100ms hot reload |
-| Lighthouse Score (target) | 90+ Performance, 95+ Accessibility |
-
----
-
-## 🛣️ Roadmap
-
-- [ ] **Production Deployment** — Vercel (frontend) + Railway/Render (backend)
-- [ ] **Hostel & PG Living** — Currently marked "Coming Soon", full sub-marketplace for room listings
-- [ ] **Push Notifications** — FCM integration for deal updates and new messages
-- [ ] **Image Compression** — Sharp.js pipeline for listing photo optimization
-- [ ] **Admin Dashboard** — Moderation panel for reports and analytics
-- [ ] **MongoDB Atlas Migration** — Move from JSON to cloud database for multi-instance support
+### 4. Production Build (Unified or Split Deployment)
+- **Unified Server**: Build the frontend (`cd client && npm run build`) and run `cd server && npm start` — Express serves `client/dist` alongside `/api` and Socket.io.
+- **Split Deployment**: Deploy `client/` on **Vercel** (`client/vercel.json` handles SPA rewrites, set `VITE_API_BASE_URL` and `VITE_SOCKET_URL`) and `server/` on **Render / Railway**.
 
 ---
 
