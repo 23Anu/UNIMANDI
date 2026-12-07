@@ -1,5 +1,38 @@
-import { products, orders, saveDB } from "../../data/store.js";
+import { products, orders, webhookEvents, saveDB } from "../../data/store.js";
 import { RepoError } from "../errors.js";
+import {
+  generateCryptographicPickupCode,
+  hashPickupCode,
+  normalizePickupCode,
+} from "../../utils/pickupCode.js";
+
+// Serialize order/stock/webhook mutations in JSON mode
+let storeLock = Promise.resolve();
+const withStoreLock = async (fn) => {
+  const prev = storeLock;
+  let release;
+  storeLock = new Promise((resolve) => {
+    release = resolve;
+  });
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+};
+
+const mergeCartQuantities = (items) => {
+  const byId = new Map();
+  for (const item of items) {
+    const qty = Number(item.quantity);
+    if (!Number.isInteger(qty) || qty < 1) {
+      throw new RepoError(400, "INVALID_QUANTITY", "Item quantity must be a positive integer.");
+    }
+    byId.set(item.productId, (byId.get(item.productId) || 0) + qty);
+  }
+  return byId;
+};
 
 export const storeRepo = {
   async listProducts({ category, search } = {}) {
@@ -17,14 +50,15 @@ export const storeRepo = {
   },
 
   async createProduct(data) {
+    const stockCount = data.stockCount !== undefined ? Number(data.stockCount) : 50;
     const newProduct = {
       id: `sac_prod_${Date.now()}`,
       name: data.name,
       category: data.category,
       price: Number(data.price),
       originalPrice: data.originalPrice ? Number(data.originalPrice) : Number(data.price),
-      inStock: data.stockCount === undefined ? true : Number(data.stockCount) > 0,
-      stockCount: data.stockCount !== undefined ? Number(data.stockCount) : 50,
+      inStock: stockCount > 0,
+      stockCount,
       unit: data.unit || "piece",
       image:
         data.image ||
@@ -36,6 +70,37 @@ export const storeRepo = {
     products.push(newProduct);
     saveDB();
     return newProduct;
+  },
+
+  async calculateOrderFromItems(items) {
+    const merged = mergeCartQuantities(items);
+    const pricedItems = [];
+    let totalAmount = 0;
+
+    for (const [productId, quantity] of merged.entries()) {
+      const prod = products.find((p) => p.id === productId);
+      if (!prod) {
+        throw new RepoError(404, "PRODUCT_NOT_FOUND", `Store product not found: ${productId}`);
+      }
+      if (!prod.inStock || (prod.stockCount ?? 0) < quantity) {
+        throw new RepoError(
+          400,
+          "INSUFFICIENT_STOCK",
+          `Insufficient stock for "${prod.name}" (available: ${prod.stockCount ?? 0}).`
+        );
+      }
+      const lineTotal = Number(prod.price) * quantity;
+      totalAmount += lineTotal;
+      pricedItems.push({
+        productId: prod.id,
+        name: prod.name,
+        price: Number(prod.price),
+        unit: prod.unit || "piece",
+        quantity,
+      });
+    }
+
+    return { pricedItems, totalAmount };
   },
 
   async listOrders({ studentId, status } = {}) {
@@ -50,71 +115,242 @@ export const storeRepo = {
     return filtered;
   },
 
-  async createOrder(orderData) {
-    const newOrder = {
-      id: `ord_${Date.now()}`,
-      pickupCode: orderData.pickupCode,
-      studentId: orderData.studentId,
-      studentName: orderData.studentName,
-      studentRoll: orderData.studentRoll || "",
-      studentBranch: orderData.studentBranch || "",
-      items: orderData.items,
-      totalAmount: Number(orderData.totalAmount),
-      status: "Ready for Pickup",
-      placedAt: new Date().toISOString(),
-      pickupSlot: "Today, Counter Pickup (SAC Counter #2)",
-      pickupLocation: "UniMandi SAC Central Store Counter #2",
-      qrDataPayload: orderData.qrDataPayload,
-      paymentMethod: orderData.paymentMethod || "Razorpay UPI",
-      paymentId: orderData.paymentId || `pay_sim_${Date.now()}`,
-      paymentStatus: "Paid & Verified",
-    };
+  async findOrderById(id) {
+    return orders.find((o) => o.id === id) || null;
+  },
 
-    orders.unshift(newOrder);
+  async createPendingOrder({
+    studentId,
+    studentName,
+    studentRoll,
+    studentBranch,
+    items,
+    totalAmount,
+    paymentMethod,
+    razorpayOrderId = null,
+    note = "Order created awaiting payment confirmation",
+  }) {
+    return withStoreLock(async () => {
+      const now = new Date().toISOString();
+      const newOrder = {
+        id: `ord_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`,
+        pickupCode: null,
+        pickupCodeHash: null,
+        razorpayOrderId,
+        studentId,
+        studentName: studentName || "Campus Student",
+        studentRoll: studentRoll || "",
+        studentBranch: studentBranch || "",
+        items,
+        totalAmount: Number(totalAmount),
+        status: "pending_payment",
+        paymentStatus: "pending_payment",
+        paymentMethod,
+        paymentId: "",
+        placedAt: now,
+        pickupSlot: "Today, Counter Pickup (SAC Counter #2)",
+        pickupLocation: "UniMandi SAC Central Store Counter #2",
+        qrDataPayload: null,
+        statusHistory: [{ status: "pending_payment", at: now, note }],
+      };
 
-    orderData.items.forEach((item) => {
-      const prod = products.find((p) => p.id === item.productId);
-      if (prod && prod.stockCount !== undefined) {
+      orders.unshift(newOrder);
+      saveDB();
+      return newOrder;
+    });
+  },
+
+  async attachRazorpayOrderId(orderId, razorpayOrderId) {
+    return withStoreLock(async () => {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return null;
+      order.razorpayOrderId = razorpayOrderId;
+      saveDB();
+      return order;
+    });
+  },
+
+  async finalizePaidOrder({
+    orderId = null,
+    razorpayOrderId = null,
+    paymentId = "",
+    eventId = null,
+    note = "Payment verified",
+  }) {
+    return withStoreLock(async () => {
+      if (eventId && webhookEvents.some((e) => e.eventId === eventId)) {
+        const existingOrder = orders.find(
+          (o) => (orderId && o.id === orderId) || (razorpayOrderId && o.razorpayOrderId === razorpayOrderId)
+        );
+        return { duplicate: true, order: existingOrder || null };
+      }
+
+      const order = orders.find(
+        (o) =>
+          (orderId && o.id === orderId) ||
+          (razorpayOrderId && o.razorpayOrderId === razorpayOrderId)
+      );
+
+      if (!order) {
+        throw new RepoError(404, "ORDER_NOT_FOUND", "Order not found.");
+      }
+
+      if (["paid", "ready", "picked_up", "Ready for Pickup", "Picked Up / Completed"].includes(order.status)) {
+        if (eventId) {
+          webhookEvents.push({ eventId, orderId: order.id, processedAt: new Date().toISOString() });
+          saveDB();
+        }
+        return { alreadyPaid: true, order };
+      }
+
+      if (["cancelled", "refunded"].includes(order.status)) {
+        throw new RepoError(400, "ORDER_CANCELLED", "Cannot finalize a cancelled or refunded order.");
+      }
+
+      // Check stock atomically before decrementing
+      for (const item of order.items) {
+        const prod = products.find((p) => p.id === item.productId);
+        if (!prod || (prod.stockCount ?? 0) < item.quantity) {
+          throw new RepoError(
+            409,
+            "INSUFFICIENT_STOCK",
+            `Insufficient stock to fulfill "${item.name}".`
+          );
+        }
+      }
+
+      for (const item of order.items) {
+        const prod = products.find((p) => p.id === item.productId);
         prod.stockCount = Math.max(0, prod.stockCount - item.quantity);
         prod.inStock = prod.stockCount > 0;
       }
-    });
 
-    saveDB();
-    return newOrder;
+      const pickupCode = generateCryptographicPickupCode();
+      const pickupCodeHash = hashPickupCode(pickupCode);
+      const now = new Date().toISOString();
+
+      order.pickupCode = pickupCode;
+      order.pickupCodeHash = pickupCodeHash;
+      order.qrDataPayload = `UNIMANDI-SAC-${pickupCode}-${order.id}`;
+      order.paymentId = paymentId || order.paymentId;
+      order.paymentStatus = "paid";
+      order.status = "ready";
+      order.statusHistory = [
+        ...(order.statusHistory || []),
+        { status: "paid", at: now, note },
+        { status: "ready", at: now, note: "Pickup pass generated" },
+      ];
+
+      if (eventId) {
+        webhookEvents.push({ eventId, orderId: order.id, processedAt: now });
+      }
+
+      saveDB();
+      return { duplicate: false, alreadyPaid: false, order };
+    });
   },
 
   async verifyPickup({ id, pickupCode, qrPayload }) {
-    const order = orders.find(
-      (o) =>
-        o.id === id ||
-        (pickupCode &&
-          (o.pickupCode === pickupCode ||
-            o.pickupCode === `UM-${pickupCode}` ||
-            o.pickupCode === `KM-${pickupCode}` ||
-            o.pickupCode === `TN-${pickupCode}`)) ||
-        (qrPayload && o.qrDataPayload === qrPayload)
-    );
+    return withStoreLock(async () => {
+      const normalized = pickupCode ? normalizePickupCode(pickupCode) : "";
+      const codeHash = normalized ? hashPickupCode(normalized) : "";
 
-    if (!order) {
-      throw new RepoError(
-        404,
-        "ORDER_NOT_FOUND",
-        "Order not found with provided QR or Pickup Code."
+      const order = orders.find(
+        (o) =>
+          (id && id !== "verify" && o.id === id) ||
+          (codeHash && o.pickupCodeHash === codeHash) ||
+          (normalized && o.pickupCode === normalized) ||
+          (pickupCode && o.pickupCode === pickupCode.trim().toUpperCase()) ||
+          (qrPayload && o.qrDataPayload === qrPayload)
       );
-    }
 
-    if (order.status === "Picked Up / Completed") {
-      throw new RepoError(
-        400,
-        "ORDER_ALREADY_PICKED_UP",
-        "This order has already been verified and picked up!"
-      );
-    }
+      if (!order) {
+        throw new RepoError(
+          404,
+          "ORDER_NOT_FOUND",
+          "Order not found with provided QR or Pickup Code."
+        );
+      }
 
-    order.status = "Picked Up / Completed";
-    order.completedAt = new Date().toISOString();
-    saveDB();
-    return order;
+      if (order.status === "pending_payment") {
+        throw new RepoError(
+          400,
+          "PAYMENT_PENDING",
+          "Payment has not been confirmed for this order yet."
+        );
+      }
+
+      if (order.status === "picked_up" || order.status === "Picked Up / Completed") {
+        throw new RepoError(
+          400,
+          "ORDER_ALREADY_PICKED_UP",
+          "This pickup code has already been used and cannot be reused!"
+        );
+      }
+
+      if (order.status === "cancelled" || order.status === "refunded") {
+        throw new RepoError(
+          400,
+          "ORDER_CANCELLED",
+          "This order has been cancelled or refunded."
+        );
+      }
+
+      const now = new Date().toISOString();
+      order.status = "picked_up";
+      order.completedAt = now;
+      order.statusHistory = [
+        ...(order.statusHistory || []),
+        { status: "picked_up", at: now, note: "Verified and dispensed at SAC counter" },
+      ];
+      saveDB();
+      return order;
+    });
+  },
+
+  async cancelOrRefundOrder({ id, reason = "Cancelled by store operator", refund = false, refundId = null }) {
+    return withStoreLock(async () => {
+      const order = orders.find((o) => o.id === id);
+      if (!order) {
+        throw new RepoError(404, "ORDER_NOT_FOUND", "Order not found.");
+      }
+
+      if (order.status === "picked_up" || order.status === "Picked Up / Completed") {
+        throw new RepoError(400, "ALREADY_PICKED_UP", "Cannot cancel an order that was already picked up.");
+      }
+
+      if (order.status === "cancelled" || order.status === "refunded") {
+        throw new RepoError(400, "ALREADY_CANCELLED", "Order is already cancelled or refunded.");
+      }
+
+      const wasStockDecremented = ["paid", "ready", "Ready for Pickup"].includes(order.status);
+      if (wasStockDecremented) {
+        for (const item of order.items) {
+          const prod = products.find((p) => p.id === item.productId);
+          if (prod) {
+            prod.stockCount = (prod.stockCount || 0) + item.quantity;
+            prod.inStock = prod.stockCount > 0;
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      const nextStatus = refund ? "refunded" : "cancelled";
+      order.status = nextStatus;
+      order.cancelReason = reason;
+      order.cancelledAt = now;
+      if (refund) {
+        order.paymentStatus = "refunded";
+        order.refundedAt = now;
+        if (refundId) order.refundId = refundId;
+      }
+      order.statusHistory = [
+        ...(order.statusHistory || []),
+        { status: nextStatus, at: now, note: reason },
+      ];
+
+      saveDB();
+      return order;
+    });
   },
 };

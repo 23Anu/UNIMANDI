@@ -26,6 +26,8 @@ export const TanishMerchantDashboard = () => {
     orders,
     products,
     verifyAndDispenseOrder,
+    confirmCounterPayment,
+    cancelStoreOrder,
     addStoreProduct,
     updateStoreProduct,
     deleteStoreProduct,
@@ -50,11 +52,15 @@ export const TanishMerchantDashboard = () => {
     "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80"
   );
 
-  const pendingOrders = orders.filter((o) => o.status === "Pending Pickup");
-  const fulfilledOrders = orders.filter((o) => o.status === "Picked Up");
+  const pendingOrders = orders.filter((o) =>
+    ["pending_payment", "paid", "ready", "Ready for Pickup", "Pending Pickup"].includes(o.status)
+  );
+  const fulfilledOrders = orders.filter((o) =>
+    ["picked_up", "Picked Up / Completed", "Picked Up"].includes(o.status)
+  );
 
   const totalSalesRevenue = orders
-    .filter((o) => o.paymentStatus === "PAID")
+    .filter((o) => o.paymentStatus === "paid" || o.paymentStatus === "PAID" || o.paymentStatus === "Paid & Verified")
     .reduce((sum, o) => sum + o.totalAmount, 0);
 
   const playBeepSound = () => {
@@ -70,16 +76,18 @@ export const TanishMerchantDashboard = () => {
       gain.connect(audioCtx.destination);
       osc.start();
       osc.stop(audioCtx.currentTime + 0.2);
-    } catch (e) {}
+    } catch {
+      // ignore audio context errors
+    }
   };
 
-  const handleVerifyCode = (e, codeToVerify = null) => {
+  const handleVerifyCode = async (e, codeToVerify = null) => {
     e?.preventDefault();
     const code = codeToVerify || verifyCodeInput;
     if (!code || !code.trim()) return;
 
     playBeepSound();
-    const result = verifyAndDispenseOrder(code);
+    const result = await verifyAndDispenseOrder(code);
     setVerificationResult(result);
     if (result.success) {
       setVerifyCodeInput("");
@@ -404,11 +412,17 @@ export const TanishMerchantDashboard = () => {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-black text-lg text-[#121417] bg-slate-100 px-2.5 py-1 rounded-xl">
-                        {ord.pickupCode}
+                        {ord.pickupCode || "UNPAID"}
                       </span>
-                      <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-500/30 flex items-center gap-1">
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ${
+                          ord.status === "pending_payment"
+                            ? "text-[#FF5A1F] bg-orange-50 border-[#FF5A1F]/30"
+                            : "text-amber-700 bg-amber-50 border-amber-500/30"
+                        }`}
+                      >
                         <Clock className="w-3.5 h-3.5" />
-                        Pending Pickup
+                        {ord.status === "pending_payment" ? "Awaiting Counter UPI" : "Ready for Pickup"}
                       </span>
                     </div>
 
@@ -434,24 +448,60 @@ export const TanishMerchantDashboard = () => {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-[10px] text-slate-400 block">Payment:</span>
-                      <strong className="text-emerald-600 text-xs">
-                        ₹{ord.totalAmount} (Prepaid Verified)
+                      <strong
+                        className={`text-xs ${
+                          ord.paymentStatus === "paid" || ord.paymentStatus === "Paid & Verified"
+                            ? "text-emerald-600"
+                            : "text-[#FF5A1F]"
+                        }`}
+                      >
+                        ₹{ord.totalAmount} (
+                        {ord.status === "pending_payment" ? "Pay at Counter UPI" : "Paid Verified"})
                       </strong>
                     </div>
 
-                    <button
-                      onClick={() => {
-                        const res = verifyAndDispenseOrder(ord.pickupCode);
-                        setVerificationResult(res);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 active:scale-95"
-                    >
-                      <Check className="w-4 h-4" />
-                      <span>Dispense & Confirm</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {ord.status === "pending_payment" ? (
+                        <button
+                          onClick={async () => {
+                            const res = await confirmCounterPayment(ord.id);
+                            setVerificationResult(res);
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-[#FF5A1F] hover:bg-[#E04812] text-white font-bold text-xs shadow-xs flex items-center gap-1.5 active:scale-95"
+                        >
+                          <Check className="w-4 h-4" />
+                          <span>Confirm UPI Paid</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={async () => {
+                            const res = await verifyAndDispenseOrder(ord.pickupCode);
+                            setVerificationResult(res);
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 active:scale-95"
+                        >
+                          <Check className="w-4 h-4" />
+                          <span>Dispense</span>
+                        </button>
+                      )}
+
+                      <button
+                        onClick={async () => {
+                          const isPaid = ord.paymentStatus === "paid";
+                          const res = await cancelStoreOrder(ord.id, {
+                            reason: isPaid ? "Refunded at counter" : "Cancelled at counter",
+                            refund: isPaid,
+                          });
+                          setVerificationResult(res);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs"
+                      >
+                        {ord.paymentStatus === "paid" ? "Refund" : "Cancel"}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}

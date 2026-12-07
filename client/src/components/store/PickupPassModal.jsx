@@ -21,7 +21,12 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
 
   if (!isOpen || !order) return null;
 
-  const isPickedUp = order.status === "Picked Up";
+  const isPickedUp =
+    order.status === "picked_up" ||
+    order.status === "Picked Up / Completed" ||
+    order.status === "Picked Up";
+  const isPendingPayment = order.status === "pending_payment" || !order.pickupCode;
+  const isCancelledOrRefunded = order.status === "cancelled" || order.status === "refunded";
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(order.pickupCode);
@@ -95,7 +100,28 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
         {viewMode === "pass" ? (
           <div className="p-6 text-center space-y-4">
             
-            {/* QR Graphic Container with Animated Laser Scanner */}
+            {/* QR Graphic Container with Animated Laser Scanner (only issued once payment is verified) */}
+            {isPendingPayment ? (
+              <div className="p-6 bg-amber-50 border-2 border-dashed border-amber-300 rounded-3xl space-y-2 text-center">
+                <Clock className="w-10 h-10 text-amber-600 mx-auto" />
+                <h3 className="font-display font-bold text-base text-[#121417]">
+                  Awaiting Counter UPI Payment
+                </h3>
+                <p className="text-xs text-amber-800">
+                  Order Reference: <strong className="font-mono">{order.id}</strong>
+                </p>
+                <p className="text-[11px] text-amber-700 leading-relaxed">
+                  Please pay ₹{order.totalAmount} via UPI at SAC Counter #2. Your verified QR pickup pass will appear once the merchant confirms payment.
+                </p>
+              </div>
+            ) : isCancelledOrRefunded ? (
+              <div className="p-6 bg-rose-50 border-2 border-dashed border-rose-300 rounded-3xl space-y-2 text-center">
+                <h3 className="font-display font-bold text-base text-rose-800 uppercase">
+                  Order {order.status}
+                </h3>
+                <p className="text-xs text-rose-700">{order.cancelReason || "This order is no longer active."}</p>
+              </div>
+            ) : (
             <div className="relative inline-block p-4 bg-slate-50 border-2 border-dashed border-slate-300 rounded-3xl shadow-md overflow-hidden group">
               
               {/* Laser Scanner Bar Moving Up & Down */}
@@ -167,6 +193,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Status Badge */}
             <div>
@@ -174,6 +201,15 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-500/30">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   <span>Verified & Dispensed at Counter</span>
+                </span>
+              ) : isPendingPayment ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-50 text-[#FF5A1F] border border-[#FF5A1F]/30">
+                  <Clock className="w-4 h-4" />
+                  <span>Pending Counter UPI Payment</span>
+                </span>
+              ) : isCancelledOrRefunded ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-500/30">
+                  <span>{order.status}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-500/30 animate-pulse">

@@ -148,15 +148,30 @@ export const storeApi = {
       method: "POST",
       body: JSON.stringify(paymentData),
     }),
+  verifyPayment: (verificationData) =>
+    request("/store/verify-payment", {
+      method: "POST",
+      body: JSON.stringify(verificationData),
+    }),
   createOrder: (orderData) =>
     request("/store/orders", {
       method: "POST",
       body: JSON.stringify(orderData),
     }),
+  confirmCounterPayment: (orderId) =>
+    request(`/store/orders/${orderId}/confirm-payment`, {
+      method: "PATCH",
+      body: JSON.stringify({}),
+    }),
   verifyPickup: (orderId, pickupCode, qrPayload) =>
     request(`/store/orders/${orderId || "verify"}/pickup`, {
       method: "PATCH",
       body: JSON.stringify({ pickupCode, qrPayload }),
+    }),
+  cancelOrder: (orderId, { reason, refund = false } = {}) =>
+    request(`/store/orders/${orderId}/cancel`, {
+      method: "PATCH",
+      body: JSON.stringify({ reason, refund }),
     }),
 };
 

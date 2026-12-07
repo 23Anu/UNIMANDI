@@ -33,7 +33,7 @@ export const Navbar = ({
   const [showPersonaMenu, setShowPersonaMenu] = useState(false);
 
   const isStoreManager = currentUser?.role === "merchant" || currentUser?.id === "user_kampus_store";
-  const pendingOrdersCount = orders?.filter((o) => o.status === "Pending Pickup" || o.status === "Ready for Pickup")?.length || 0;
+  const pendingOrdersCount = orders?.filter((o) => ["pending_payment", "paid", "ready", "Pending Pickup", "Ready for Pickup"].includes(o.status))?.length || 0;
 
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 transition-all">

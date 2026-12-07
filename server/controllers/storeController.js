@@ -3,21 +3,51 @@ import crypto from "crypto";
 import { storeRepo, userRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
 
-const razorpayKeyId = process.env.RAZORPAY_KEY_ID;
-const razorpaySecret = process.env.RAZORPAY_KEY_SECRET;
+const getRazorpayConfig = () => ({
+  keyId: process.env.RAZORPAY_KEY_ID || "",
+  keySecret: process.env.RAZORPAY_KEY_SECRET || "",
+  webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || "",
+});
 
-let razorpay = null;
-if (razorpayKeyId && razorpaySecret) {
-  try {
-    razorpay = new Razorpay({
-      key_id: razorpayKeyId,
-      key_secret: razorpaySecret,
-    });
-    console.log("💳 Razorpay Payment Gateway Initialized!");
-  } catch (err) {
-    console.warn("⚠️ Razorpay init warning:", err.message);
+let razorpayInstance = null;
+const getRazorpay = () => {
+  const { keyId, keySecret } = getRazorpayConfig();
+  if (!keyId || !keySecret) return null;
+  if (!razorpayInstance) {
+    razorpayInstance = new Razorpay({ key_id: keyId, key_secret: keySecret });
   }
+  return razorpayInstance;
+};
+
+if (getRazorpay()) {
+  console.log("💳 Razorpay Payment Gateway Initialized!");
 }
+
+const timingSafeHexEqual = (aHex, bHex) => {
+  if (!aHex || !bHex || typeof aHex !== "string" || typeof bHex !== "string") return false;
+  const bufA = Buffer.from(aHex, "utf8");
+  const bufB = Buffer.from(bHex, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+};
+
+export const verifyRazorpaySignature = (razorpayOrderId, razorpayPaymentId, signature, secret) => {
+  if (!secret || !razorpayOrderId || !razorpayPaymentId || !signature) return false;
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest("hex");
+  return timingSafeHexEqual(expected, signature);
+};
+
+export const verifyRazorpayWebhookSignature = (rawBodyBuffer, signature, webhookSecret) => {
+  if (!webhookSecret || !rawBodyBuffer || !signature) return false;
+  const expected = crypto
+    .createHmac("sha256", webhookSecret)
+    .update(rawBodyBuffer)
+    .digest("hex");
+  return timingSafeHexEqual(expected, signature);
+};
 
 export const getProducts = async (req, res) => {
   const queryParams = req.validated?.query || req.query;
@@ -39,85 +69,239 @@ export const getOrders = async (req, res) => {
   return res.json({ orders: filtered, total: filtered.length });
 };
 
+// 1. Server-Priced Razorpay Order Creation
 export const createPaymentOrder = async (req, res) => {
-  const studentId = req.user.id;
-  const { items, totalAmount } = req.body;
+  try {
+    const studentId = req.user.id;
+    const { items } = req.body;
 
-  const amountInPaise = Math.round(Number(totalAmount) * 100);
-  const receipt = `um_rcpt_${Date.now()}`;
+    const rzp = getRazorpay();
+    const { keyId } = getRazorpayConfig();
+    if (!rzp || !keyId) {
+      return sendError(
+        res,
+        503,
+        "PAYMENT_GATEWAY_UNAVAILABLE",
+        "Online Razorpay payments are not configured on the server."
+      );
+    }
 
-  if (razorpay) {
-    try {
-      const order = await razorpay.orders.create({
-        amount: amountInPaise,
-        currency: "INR",
-        receipt,
-        notes: {
-          studentId,
-          itemCount: items.length,
-          store: "UniMandi Official SAC Store",
-        },
+    const { pricedItems, totalAmount } = await storeRepo.calculateOrderFromItems(items);
+    const studentUser = await userRepo.findById(studentId);
+
+    const pendingOrder = await storeRepo.createPendingOrder({
+      studentId,
+      studentName: studentUser?.name || "Campus Student",
+      studentRoll: studentUser?.rollNo || "",
+      studentBranch: studentUser?.branch || "",
+      items: pricedItems,
+      totalAmount,
+      paymentMethod: "Razorpay",
+      note: "Razorpay checkout initiated",
+    });
+
+    const amountInPaise = Math.round(totalAmount * 100);
+    const rzpOrder = await rzp.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: pendingOrder.id,
+      notes: {
+        orderId: pendingOrder.id,
+        studentId,
+      },
+    });
+
+    await storeRepo.attachRazorpayOrderId(pendingOrder.id, rzpOrder.id);
+
+    return res.json({
+      success: true,
+      mode: "live_razorpay",
+      keyId,
+      orderId: pendingOrder.id,
+      razorpayOrderId: rzpOrder.id,
+      amount: rzpOrder.amount,
+      currency: rzpOrder.currency,
+      totalAmount,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Create payment order error:", err?.message || "unknown error");
+    return sendError(res, 502, "PAYMENT_INIT_FAILED", "Could not initiate payment order.");
+  }
+};
+
+// 2. Verify Razorpay Payment Signature -> Mark Paid & Generate Pickup Code
+export const verifyPayment = async (req, res) => {
+  try {
+    const { orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
+    const { keySecret } = getRazorpayConfig();
+
+    const existingOrder = await storeRepo.findOrderById(orderId);
+    if (!existingOrder) {
+      return sendError(res, 404, "ORDER_NOT_FOUND", "Order not found.");
+    }
+
+    if (existingOrder.studentId !== req.user.id && req.user.role !== "admin") {
+      return sendError(res, 403, "FORBIDDEN", "You cannot verify another student's order.");
+    }
+
+    if (existingOrder.razorpayOrderId !== razorpayOrderId) {
+      return sendError(res, 400, "ORDER_MISMATCH", "Razorpay order ID does not match this order.");
+    }
+
+    const isValidSig = verifyRazorpaySignature(
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+      keySecret
+    );
+    if (!isValidSig) {
+      return sendError(
+        res,
+        400,
+        "INVALID_PAYMENT_SIGNATURE",
+        "Payment signature verification failed."
+      );
+    }
+
+    const result = await storeRepo.finalizePaidOrder({
+      orderId: existingOrder.id,
+      razorpayOrderId,
+      paymentId: razorpayPaymentId,
+      note: "Razorpay HMAC signature verified",
+    });
+
+    return res.json({
+      success: true,
+      order: result.order,
+      alreadyPaid: Boolean(result.alreadyPaid),
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Verify payment error:", err?.message || "unknown error");
+    return sendError(res, 500, "PAYMENT_VERIFY_ERROR", "Failed to verify payment.");
+  }
+};
+
+// 3. Idempotent Razorpay Webhook (raw body HMAC verified)
+export const razorpayWebhook = async (req, res) => {
+  try {
+    const { webhookSecret } = getRazorpayConfig();
+    if (!webhookSecret) {
+      return sendError(
+        res,
+        503,
+        "WEBHOOK_NOT_CONFIGURED",
+        "Razorpay webhook secret is not configured."
+      );
+    }
+
+    const signature = req.headers["x-razorpay-signature"];
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body || {}));
+
+    if (!verifyRazorpayWebhookSignature(rawBody, signature, webhookSecret)) {
+      return sendError(res, 400, "INVALID_WEBHOOK_SIGNATURE", "Invalid webhook signature.");
+    }
+
+    const payload = JSON.parse(rawBody.toString("utf8"));
+    const eventType = payload?.event || "";
+    const paymentEntity = payload?.payload?.payment?.entity;
+    const orderEntity = payload?.payload?.order?.entity;
+
+    const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || null;
+    const paymentId = paymentEntity?.id || "";
+    const eventId =
+      req.headers["x-razorpay-event-id"] ||
+      `${eventType}:${paymentId || razorpayOrderId || "unknown"}`;
+
+    if (eventType === "payment.captured" || eventType === "order.paid") {
+      if (!razorpayOrderId) {
+        return res.json({ received: true, ignored: true });
+      }
+
+      const result = await storeRepo.finalizePaidOrder({
+        razorpayOrderId,
+        paymentId,
+        eventId: String(eventId),
+        note: `Confirmed via Razorpay webhook (${eventType})`,
       });
 
       return res.json({
-        success: true,
-        mode: "live_razorpay",
-        keyId: razorpayKeyId,
-        orderId: order.id,
-        amount: order.amount,
-        currency: order.currency,
-        receipt,
+        received: true,
+        duplicate: Boolean(result.duplicate || result.alreadyPaid),
+        orderId: result.order?.id || null,
       });
-    } catch (err) {
-      console.error("Razorpay order creation error:", err);
     }
+
+    return res.json({ received: true, ignored: true });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Webhook processing error:", err?.message || "unknown error");
+    return sendError(res, 500, "WEBHOOK_ERROR", "Failed to process webhook.");
   }
-
-  const simulatedOrderId = `order_sim_${Date.now()}`;
-  return res.json({
-    success: true,
-    mode: "campus_upi_instant",
-    orderId: simulatedOrderId,
-    amount: amountInPaise,
-    currency: "INR",
-    receipt,
-    upiVpa: process.env.SAC_UPI_VPA || "unimandi.sac@icici",
-  });
 };
 
+// 4. Pay at Counter (UPI) — Creates pending_payment order WITHOUT trusted pickup code
 export const createOrder = async (req, res) => {
-  const studentId = req.user.id;
-  const studentUser = await userRepo.findById(studentId);
-  const {
-    studentName,
-    studentRoll,
-    studentBranch,
-    items,
-    totalAmount,
-    paymentMethod,
-    paymentId,
-  } = req.body;
+  try {
+    const studentId = req.user.id;
+    const { items } = req.body;
 
-  const randomCode = crypto.randomInt(100000, 1000000);
-  const pickupCode = `UM-${randomCode}`;
-  const qrDataPayload = `UNIMANDI-SAC-${randomCode}-${studentId}-${Date.now()}`;
+    const { pricedItems, totalAmount } = await storeRepo.calculateOrderFromItems(items);
+    const studentUser = await userRepo.findById(studentId);
 
-  const newOrder = await storeRepo.createOrder({
-    pickupCode,
-    qrDataPayload,
-    studentId,
-    studentName: studentUser?.name || studentName || "Campus Student",
-    studentRoll: studentUser?.rollNo || studentRoll || "",
-    studentBranch: studentUser?.branch || studentBranch || "",
-    items,
-    totalAmount,
-    paymentMethod,
-    paymentId,
-  });
+    const pendingOrder = await storeRepo.createPendingOrder({
+      studentId,
+      studentName: studentUser?.name || "Campus Student",
+      studentRoll: studentUser?.rollNo || "",
+      studentBranch: studentUser?.branch || "",
+      items: pricedItems,
+      totalAmount,
+      paymentMethod: "Pay at Counter (UPI)",
+      note: "Awaiting UPI payment confirmation at SAC counter",
+    });
 
-  return res.status(201).json({ success: true, order: newOrder });
+    return res.status(201).json({ success: true, order: pendingOrder });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Create counter order error:", err?.message || "unknown error");
+    return sendError(res, 500, "ORDER_CREATE_ERROR", "Failed to create order.");
+  }
 };
 
+// 5. Merchant Confirms Counter UPI Payment -> Atomically decrements stock & issues pickup code
+export const confirmCounterPayment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await storeRepo.finalizePaidOrder({
+      orderId: id,
+      paymentId: `counter_upi_${Date.now()}`,
+      note: `Counter UPI payment confirmed by merchant (${req.user.id})`,
+    });
+
+    return res.json({
+      success: true,
+      order: result.order,
+      message: `Payment confirmed for #${result.order.pickupCode}.`,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Confirm counter payment error:", err?.message || "unknown error");
+    return sendError(res, 500, "CONFIRM_PAYMENT_ERROR", "Failed to confirm counter payment.");
+  }
+};
+
+// 6. Merchant SAC Counter Verifies Pickup Pass (Single-use: ready -> picked_up)
 export const verifyPickup = async (req, res) => {
   try {
     const { id } = req.params;
@@ -133,7 +317,55 @@ export const verifyPickup = async (req, res) => {
     if (err?.status && err?.code) {
       return sendError(res, err.status, err.code, err.message);
     }
-    console.error("Pickup verify error:", err);
+    console.error("Pickup verify error:", err?.message || "unknown error");
     return sendError(res, 500, "PICKUP_VERIFY_ERROR", "Failed to verify pickup.");
+  }
+};
+
+// 7. Merchant Cancel / Refund Order (Restores stock if already decremented)
+export const cancelOrder = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason, refund = false } = req.body;
+
+    const existing = await storeRepo.findOrderById(id);
+    if (!existing) {
+      return sendError(res, 404, "ORDER_NOT_FOUND", "Order not found.");
+    }
+
+    let refundId = null;
+    if (refund && existing.paymentMethod === "Razorpay" && existing.paymentId) {
+      const rzp = getRazorpay();
+      if (rzp) {
+        try {
+          const refundRes = await rzp.payments.refund(existing.paymentId, {
+            amount: Math.round(existing.totalAmount * 100),
+            notes: { orderId: existing.id, reason: reason || "Merchant refund" },
+          });
+          refundId = refundRes?.id || null;
+        } catch (rzpErr) {
+          console.error("Razorpay refund warning:", rzpErr?.message || "refund error");
+        }
+      }
+    }
+
+    const updated = await storeRepo.cancelOrRefundOrder({
+      id: existing.id,
+      reason: reason || (refund ? "Refunded by store operator" : "Cancelled by store operator"),
+      refund: Boolean(refund),
+      refundId,
+    });
+
+    return res.json({
+      success: true,
+      order: updated,
+      message: `Order ${updated.status} successfully.`,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Cancel order error:", err?.message || "unknown error");
+    return sendError(res, 500, "CANCEL_ORDER_ERROR", "Failed to cancel/refund order.");
   }
 };

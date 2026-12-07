@@ -52,3 +52,12 @@ export const offerUserLimiter = rateLimit({
   legacyHeaders: false,
   handler: rateLimitHandler("Too many offer actions. Please wait before sending another offer."),
 });
+
+export const pickupVerifyUserLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 20,
+  keyGenerator: userKeyGenerator,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler("Too many pickup verification attempts. Please wait a few minutes."),
+});

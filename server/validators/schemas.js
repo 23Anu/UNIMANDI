@@ -190,29 +190,30 @@ export const getOrdersQuerySchema = z.object({
 
 const orderItemSchema = z.object({
   productId: nonEmptyStr(120),
-  name: optionalStr(200),
-  price: z.coerce.number().min(0).max(100000).optional(),
   quantity: z.coerce.number().int().min(1).max(100),
-  unit: optionalStr(30),
-  image: optionalStr(2000),
-  category: optionalStr(100),
 });
 
 export const createPaymentOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
-  totalAmount: z.coerce.number().positive().max(500000),
 });
 
 export const createOrderSchema = z.object({
-  studentName: optionalStr(100),
-  studentRoll: optionalStr(50),
-  studentBranch: optionalStr(100),
   items: z.array(orderItemSchema).min(1).max(50),
-  totalAmount: z.coerce.number().positive().max(500000),
-  paymentMethod: optionalStr(60),
-  paymentId: optionalStr(150),
-  razorpayOrderId: optionalStr(150),
-  razorpaySignature: z.string().trim().max(300).nullable().optional(),
+  paymentMethod: z.enum(["counter_upi"]).optional().default("counter_upi"),
+});
+
+export const verifyPaymentSchema = z.object({
+  orderId: nonEmptyStr(120),
+  razorpayOrderId: nonEmptyStr(150),
+  razorpayPaymentId: nonEmptyStr(150),
+  razorpaySignature: nonEmptyStr(300),
+});
+
+export const orderIdParamSchema = idParamSchema;
+
+export const cancelOrderSchema = z.object({
+  reason: optionalStr(300),
+  refund: z.boolean().optional().default(false),
 });
 
 export const verifyPickupParamSchema = idParamSchema;

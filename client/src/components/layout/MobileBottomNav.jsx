@@ -15,7 +15,7 @@ export const MobileBottomNav = ({
   const { wishlist } = useListings();
   const { studentOrders } = useStore();
 
-  const pendingPassesCount = studentOrders.filter((o) => o.status === "Pending Pickup").length;
+  const pendingPassesCount = studentOrders.filter((o) => ["pending_payment", "paid", "ready", "Pending Pickup", "Ready for Pickup"].includes(o.status)).length;
 
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200 pb-safe">

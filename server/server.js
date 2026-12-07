@@ -24,6 +24,7 @@ import ratingRoutes from "./routes/ratingRoutes.js";
 import safetyRoutes from "./routes/safetyRoutes.js";
 import storeRoutes from "./routes/storeRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
+import { razorpayWebhook } from "./controllers/storeController.js";
 
 dotenv.config();
 validateEnv();
@@ -58,6 +59,13 @@ app.use(
     },
     credentials: true,
   })
+);
+
+// Razorpay Webhook MUST receive exact raw body BEFORE express.json() for HMAC verification
+app.post(
+  "/api/store/webhook/razorpay",
+  express.raw({ type: "application/json", limit: "256kb" }),
+  razorpayWebhook
 );
 
 // Request Body Size Limits (images upload via multipart /api/upload to object storage)

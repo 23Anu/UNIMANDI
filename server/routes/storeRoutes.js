@@ -5,18 +5,25 @@ import {
   getOrders,
   createOrder,
   createPaymentOrder,
+  verifyPayment,
+  confirmCounterPayment,
   verifyPickup,
+  cancelOrder,
 } from "../controllers/storeController.js";
 import { authenticateJWT, requireRole } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
+import { pickupVerifyUserLimiter } from "../middleware/rateLimiters.js";
 import {
   getProductsQuerySchema,
   createProductSchema,
   getOrdersQuerySchema,
   createPaymentOrderSchema,
   createOrderSchema,
+  verifyPaymentSchema,
+  orderIdParamSchema,
   verifyPickupParamSchema,
   verifyPickupSchema,
+  cancelOrderSchema,
 } from "../validators/schemas.js";
 
 const router = express.Router();
@@ -37,12 +44,33 @@ router.post(
   validate({ body: createPaymentOrderSchema }),
   createPaymentOrder
 );
+router.post(
+  "/verify-payment",
+  authenticateJWT,
+  validate({ body: verifyPaymentSchema }),
+  verifyPayment
+);
+router.patch(
+  "/orders/:id/confirm-payment",
+  authenticateJWT,
+  requireRole("merchant", "admin"),
+  validate({ params: orderIdParamSchema }),
+  confirmCounterPayment
+);
 router.patch(
   "/orders/:id/pickup",
   authenticateJWT,
   requireRole("merchant", "admin"),
+  pickupVerifyUserLimiter,
   validate({ params: verifyPickupParamSchema, body: verifyPickupSchema }),
   verifyPickup
+);
+router.patch(
+  "/orders/:id/cancel",
+  authenticateJWT,
+  requireRole("merchant", "admin"),
+  validate({ params: orderIdParamSchema, body: cancelOrderSchema }),
+  cancelOrder
 );
 
 export default router;

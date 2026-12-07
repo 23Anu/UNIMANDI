@@ -64,6 +64,7 @@ DATABASE_URL="postgresql://..." node scripts/migrate-json-to-pg.js
 | `DEFAULT_CAMPUS_SLUG` | Optional | Defaults to `nit-pune` |
 | `RAZORPAY_KEY_ID` | Yes | Razorpay Key ID (`rzp_live_...` for launch) |
 | `RAZORPAY_KEY_SECRET` | Yes | Razorpay Key Secret |
+| `RAZORPAY_WEBHOOK_SECRET` | Yes | Razorpay Webhook Signing Secret (`POST /api/store/webhook/razorpay`) |
 
 ### Frontend (`client/.env.local` / Vercel)
 | Variable | Required | Description |

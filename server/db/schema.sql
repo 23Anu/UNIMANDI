@@ -27,10 +27,12 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
   CREATE TYPE order_status AS ENUM (
-    'Pending Payment',
-    'Ready for Pickup',
-    'Picked Up / Completed',
-    'Cancelled'
+    'pending_payment',
+    'paid',
+    'ready',
+    'picked_up',
+    'cancelled',
+    'refunded'
   );
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
@@ -282,27 +284,43 @@ CREATE INDEX IF NOT EXISTS idx_store_products_category ON store_products(categor
 CREATE TABLE IF NOT EXISTS store_orders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   external_id TEXT UNIQUE,
-  pickup_code TEXT NOT NULL UNIQUE,
+  pickup_code TEXT UNIQUE,
+  pickup_code_hash TEXT UNIQUE,
+  razorpay_order_id TEXT UNIQUE,
   student_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   student_name TEXT NOT NULL,
   student_roll TEXT NOT NULL DEFAULT '',
   student_branch TEXT NOT NULL DEFAULT '',
   total_amount INTEGER NOT NULL CHECK (total_amount >= 0),
-  status order_status NOT NULL DEFAULT 'Ready for Pickup',
+  status order_status NOT NULL DEFAULT 'pending_payment',
+  status_history JSONB NOT NULL DEFAULT '[]'::jsonb,
   pickup_slot TEXT NOT NULL DEFAULT 'Today, Counter Pickup (SAC Counter #2)',
   pickup_location TEXT NOT NULL DEFAULT 'UniMandi SAC Central Store Counter #2',
-  qr_data_payload TEXT NOT NULL,
-  payment_method TEXT NOT NULL DEFAULT 'Razorpay UPI',
+  qr_data_payload TEXT,
+  payment_method TEXT NOT NULL DEFAULT 'Razorpay',
   payment_id TEXT NOT NULL DEFAULT '',
-  payment_status payment_status NOT NULL DEFAULT 'paid',
+  payment_status payment_status NOT NULL DEFAULT 'pending_payment',
+  cancel_reason TEXT,
   placed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at TIMESTAMPTZ,
+  cancelled_at TIMESTAMPTZ,
+  refunded_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_store_orders_student_placed
   ON store_orders(student_id, placed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_store_orders_pickup_hash
+  ON store_orders(pickup_code_hash);
+
+-- ── 13b. Razorpay Webhook Idempotency Log ────────────────────────────────────
+CREATE TABLE IF NOT EXISTS razorpay_webhook_events (
+  event_id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  order_id UUID REFERENCES store_orders(id) ON DELETE SET NULL,
+  processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- ── 14. SAC Store Order Items ────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS store_order_items (
