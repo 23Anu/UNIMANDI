@@ -1,23 +1,17 @@
-import { reports, blockedUsers, saveDB } from "../data/store.js";
+import { safetyRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
 
-export const reportListingOrUser = (req, res) => {
+export const reportListingOrUser = async (req, res) => {
   const reporterId = req.user.id;
   const { targetType, targetId, reason, description } = req.body;
 
-  const report = {
-    id: `rep_${Date.now()}`,
+  const report = await safetyRepo.createReport({
     reporterId,
     targetType,
     targetId,
     reason,
-    description: description || "",
-    status: "Pending Review",
-    createdAt: new Date().toISOString(),
-  };
-
-  reports.push(report);
-  saveDB();
+    description,
+  });
 
   return res.status(201).json({
     success: true,
@@ -26,26 +20,15 @@ export const reportListingOrUser = (req, res) => {
   });
 };
 
-export const blockUser = (req, res) => {
+export const blockUser = async (req, res) => {
   const { id } = req.params;
-  const currentUserId = req.user.id;
+  const blockerId = req.user.id;
 
-  if (currentUserId === id) {
+  if (blockerId === id) {
     return sendError(res, 400, "SELF_BLOCK_NOT_ALLOWED", "You cannot block yourself.");
   }
 
-  const alreadyBlocked = blockedUsers.some(
-    (b) => b.blockerId === currentUserId && b.blockedId === id
-  );
-
-  if (!alreadyBlocked) {
-    blockedUsers.push({
-      blockerId: currentUserId,
-      blockedId: id,
-      createdAt: new Date().toISOString(),
-    });
-    saveDB();
-  }
+  await safetyRepo.blockUser({ blockerId, blockedId: id });
 
   return res.json({
     success: true,

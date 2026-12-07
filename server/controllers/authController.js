@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
-import { users, saveDB } from "../data/store.js";
+import { userRepo } from "../repositories/index.js";
 import { getJwtSecret, getStorePass, getAllowedEmailDomains } from "../config/env.js";
 import { setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
 import { sendError } from "../utils/errors.js";
@@ -23,7 +23,6 @@ const timingSafeEqualString = (a, b) => {
   return crypto.timingSafeEqual(hashA, hashB);
 };
 
-// ─── Token Helper (7-day expiry) ─────────────────────────────────────────────
 const generateToken = (user) =>
   jwt.sign(
     { id: user.id, email: user.email, role: user.role || "student" },
@@ -76,11 +75,10 @@ export const googleVerify = async (req, res) => {
       );
     }
 
-    let user = users.find((u) => u.email?.toLowerCase() === normalizedEmail);
+    let user = await userRepo.findByEmail(normalizedEmail);
 
     if (!user) {
-      user = {
-        id: `user_${Date.now()}`,
+      user = await userRepo.create({
         googleId,
         name: name || normalizedEmail.split("@")[0],
         email: normalizedEmail,
@@ -112,18 +110,14 @@ export const googleVerify = async (req, res) => {
         trustScore: 5.0,
         dealsCount: 0,
         isProfileComplete: false,
-        createdAt: new Date().toISOString(),
-      };
-      users.unshift(user);
-      saveDB();
+      });
     } else {
-      user.googleId = googleId;
-      user.isVerified = true;
-      user.isEmailVerified = true;
-      if (avatar && !user.avatar?.includes("ui-avatars")) {
-        user.avatar = avatar;
-      }
-      saveDB();
+      user = await userRepo.updateById(user.id, {
+        googleId,
+        isVerified: true,
+        isEmailVerified: true,
+        ...(avatar && !user.avatar?.includes("ui-avatars") ? { avatar } : {}),
+      });
     }
 
     const token = generateToken(user);
@@ -137,8 +131,8 @@ export const googleVerify = async (req, res) => {
 };
 
 // ─── GET MY PROFILE (from JWT) ────────────────────────────────────────────────
-export const getMe = (req, res) => {
-  const user = users.find((u) => u.id === req.user.id);
+export const getMe = async (req, res) => {
+  const user = await userRepo.findById(req.user.id);
   if (!user) {
     return sendError(res, 404, "USER_NOT_FOUND", "User not found.");
   }
@@ -146,14 +140,12 @@ export const getMe = (req, res) => {
 };
 
 // ─── COMPLETE PROFILE (Post-Google Onboarding) ───────────────────────────────
-export const completeProfile = (req, res) => {
-  const userIndex = users.findIndex((u) => u.id === req.user.id);
-  if (userIndex === -1) {
+export const completeProfile = async (req, res) => {
+  const existing = await userRepo.findById(req.user.id);
+  if (!existing) {
     return sendError(res, 404, "USER_NOT_FOUND", "User not found.");
   }
 
-  // Only allowlisted profile fields from Zod-validated body (never role, isVerified, trustScore, email, id)
-  const existing = users[userIndex];
   const {
     name,
     avatar,
@@ -177,8 +169,7 @@ export const completeProfile = (req, res) => {
     phone,
   } = req.body;
 
-  users[userIndex] = {
-    ...existing,
+  const updated = await userRepo.updateById(existing.id, {
     name,
     branch,
     year,
@@ -201,21 +192,19 @@ export const completeProfile = (req, res) => {
     ...(phone !== undefined && { phone }),
     isAddressVerified: Boolean(fullAddress || buildingName || pickupLocation),
     isProfileComplete: true,
-    updatedAt: new Date().toISOString(),
-  };
+  });
 
-  saveDB();
-  return res.json({ success: true, user: sanitizeUser(users[userIndex]), message: "Profile completed!" });
+  return res.json({ success: true, user: sanitizeUser(updated), message: "Profile completed!" });
 };
 
 // ─── GET ALL USERS (Admin Only) ──────────────────────────────────────────────
-export const getAllUsers = (_req, res) => {
-  const safeUsers = users.map(sanitizeUser);
-  return res.json({ users: safeUsers });
+export const getAllUsers = async (_req, res) => {
+  const all = await userRepo.listAll();
+  return res.json({ users: all.map(sanitizeUser) });
 };
 
 // ─── STORE OPERATOR LOGIN (Passcode-based) ────────────────────────────────────
-export const storeLogin = (req, res) => {
+export const storeLogin = async (req, res) => {
   try {
     const { passcode } = req.body;
     const expectedPass = getStorePass();
@@ -224,9 +213,9 @@ export const storeLogin = (req, res) => {
       return sendError(res, 401, "INVALID_PASSCODE", "Invalid store passcode. Access denied.");
     }
 
-    let merchant = users.find((u) => u.role === "merchant" || u.id === "user_kampus_store");
+    let merchant = await userRepo.findMerchant();
     if (!merchant) {
-      merchant = {
+      merchant = await userRepo.create({
         id: "user_kampus_store",
         name: "SAC Store Operator",
         email: "store@unimandi.campus",
@@ -240,10 +229,7 @@ export const storeLogin = (req, res) => {
         isProfileComplete: true,
         trustScore: 5.0,
         dealsCount: 0,
-        createdAt: new Date().toISOString(),
-      };
-      users.unshift(merchant);
-      saveDB();
+      });
     }
 
     const token = generateToken(merchant);

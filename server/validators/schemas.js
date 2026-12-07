@@ -78,7 +78,19 @@ export const getListingsQuerySchema = z.object({
   genderTarget: optionalStr(40),
   subcategory: optionalStr(100),
   location: optionalStr(150),
+  cursor: optionalStr(500),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2000)
+  .refine(
+    (val) => val.startsWith("https://") || val.startsWith("http://") || val.startsWith("/uploads/"),
+    { message: "Listing images must be uploaded URLs (not inline data URIs)." }
+  );
 
 export const createListingSchema = z.object({
   type: z.enum(["Rent", "Sell"]),
@@ -91,7 +103,7 @@ export const createListingSchema = z.object({
   rentDuration: z.string().trim().max(50).nullable().optional(),
   location: optionalStr(150),
   genderTarget: optionalStr(40),
-  images: z.array(z.string().trim().min(1).max(3000000)).max(5).optional(),
+  images: z.array(imageUrlSchema).max(5).optional(),
   targetBranch: optionalStr(100),
   targetYear: optionalStr(50),
 });
@@ -109,6 +121,11 @@ export const chatIdParamSchema = idParamSchema;
 
 export const getChatsQuerySchema = z.object({
   userId: optionalStr(120), // ignored server-side; retained for transitional client compatibility
+});
+
+export const getMessagesQuerySchema = z.object({
+  cursor: optionalStr(500),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const startChatSchema = z.object({

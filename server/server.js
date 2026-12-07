@@ -8,7 +8,9 @@ import { fileURLToPath } from "url";
 
 import { validateEnv, getCorsOrigins } from "./config/env.js";
 import { connectDB } from "./config/db.js";
+import { pingPostgres, isPostgresConfigured } from "./config/pg.js";
 import { isSupabaseConfigured } from "./config/supabase.js";
+import { getActiveDriver } from "./repositories/index.js";
 import { initSocket } from "./socket.js";
 import { globalIpLimiter, authIpLimiter } from "./middleware/rateLimiters.js";
 import { sendError } from "./utils/errors.js";
@@ -58,15 +60,15 @@ app.use(
   })
 );
 
-// Request Body Size Limits (Phase 2 moves listing images to object storage; 5mb temporary ceiling)
-app.use(express.json({ limit: "5mb" }));
-app.use(express.urlencoded({ extended: true, limit: "5mb" }));
+// Request Body Size Limits (images upload via multipart /api/upload to object storage)
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // Rate Limiting & Anti-Spam
 app.use("/api", globalIpLimiter);
 app.use("/api/auth", authIpLimiter);
 
-// Serve Uploaded Files statically
+// Serve Uploaded Files statically in local dev fallback
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Request logging middleware
@@ -76,12 +78,15 @@ app.use((req, _res, next) => {
 });
 
 // Health check endpoint
-app.get("/api/health", (_req, res) => {
+app.get("/api/health", async (_req, res) => {
+  const pgConnected = await pingPostgres();
   res.json({
     status: "ok",
     app: "UNIMANDI Live Campus Platform",
     version: "2.1.0-PROD",
     realtime: "Socket.io Active",
+    dbDriver: getActiveDriver(),
+    pgConnected,
     supabaseConfigured: isSupabaseConfigured(),
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
@@ -124,9 +129,20 @@ app.use((err, _req, res, _next) => {
 // Connect to Database & Start Server
 const startServer = async () => {
   await connectDB();
+  if (isPostgresConfigured()) {
+    const ok = await pingPostgres();
+    if (ok) {
+      console.log("🐘 Supabase PostgreSQL Connected Successfully!");
+    } else {
+      console.error("⚠️ DATABASE_URL is configured but Postgres ping failed.");
+      if (process.env.NODE_ENV === "production") {
+        process.exit(1);
+      }
+    }
+  }
 
   httpServer.listen(PORT, () => {
-    console.log(`🚀 UNIMANDI Server running on http://localhost:${PORT}`);
+    console.log(`🚀 UNIMANDI Server running on http://localhost:${PORT} [driver=${getActiveDriver()}]`);
     console.log(`⚡ Real-time Socket.io Gateway active on port ${PORT}`);
     console.log(`🛡️ Helmet, strict CORS, Zod validation & Rate Limiting active`);
   });

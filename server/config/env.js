@@ -49,6 +49,10 @@ export const validateEnv = () => {
     errors.push("CORS_ORIGINS must be configured in production.");
   }
 
+  if ((process.env.DB_DRIVER || "").toLowerCase() === "pg" && !process.env.DATABASE_URL?.trim()) {
+    errors.push("DATABASE_URL is required when DB_DRIVER=pg.");
+  }
+
   if (errors.length > 0) {
     const message = `Startup environment check failed:\n- ${errors.join("\n- ")}`;
     if (isProd || !process.env.JWT_SECRET || !process.env.STORE_PASS) {

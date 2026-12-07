@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../config/env.js";
-import { users } from "../data/store.js";
+import { userRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
 
 export const AUTH_COOKIE_NAME = "unimandi_token";
@@ -37,13 +37,13 @@ export const extractTokenFromRequest = (req) => {
   return null;
 };
 
-export const verifyJwtToken = (token) => {
+export const verifyJwtToken = async (token) => {
   const decoded = jwt.verify(token, getJwtSecret());
   if (!decoded?.id) {
     throw new Error("Invalid token payload");
   }
-  // Always look up current user record so role/status changes take effect immediately
-  const dbUser = users.find((u) => u.id === decoded.id);
+
+  const dbUser = await userRepo.findById(decoded.id);
   const role = VALID_ROLES.has(dbUser?.role)
     ? dbUser.role
     : VALID_ROLES.has(decoded.role)
@@ -51,7 +51,7 @@ export const verifyJwtToken = (token) => {
       : "student";
 
   return {
-    id: decoded.id,
+    id: dbUser?.id || decoded.id,
     email: dbUser?.email || decoded.email || "",
     role,
     exists: Boolean(dbUser),
@@ -64,7 +64,7 @@ export const setAuthCookie = (res, token) => {
     httpOnly: true,
     secure: isProd,
     sameSite: isProd ? "none" : "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    maxAge: 7 * 24 * 60 * 60 * 1000,
     path: "/",
   });
 };
@@ -79,14 +79,14 @@ export const clearAuthCookie = (res) => {
   });
 };
 
-export const authenticateJWT = (req, res, next) => {
+export const authenticateJWT = async (req, res, next) => {
   const token = extractTokenFromRequest(req);
   if (!token) {
     return sendError(res, 401, "UNAUTHORIZED", "Authentication required. Please sign in.");
   }
 
   try {
-    const authUser = verifyJwtToken(token);
+    const authUser = await verifyJwtToken(token);
     if (!authUser.exists) {
       return sendError(res, 401, "UNAUTHORIZED", "Account no longer exists. Please sign in again.");
     }
@@ -97,11 +97,11 @@ export const authenticateJWT = (req, res, next) => {
   }
 };
 
-export const optionalJWT = (req, _res, next) => {
+export const optionalJWT = async (req, _res, next) => {
   const token = extractTokenFromRequest(req);
   if (!token) return next();
   try {
-    const authUser = verifyJwtToken(token);
+    const authUser = await verifyJwtToken(token);
     if (authUser.exists) {
       req.user = { id: authUser.id, email: authUser.email, role: authUser.role };
     }

@@ -1,7 +1,7 @@
-import { ratings, users, chats, saveDB } from "../data/store.js";
+import { ratingRepo, dealRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
 
-export const submitRating = (req, res) => {
+export const submitRating = async (req, res) => {
   const fromUserId = req.user.id;
   const { toUserId, dealListingId, rating, tags, comment } = req.body;
 
@@ -9,17 +9,8 @@ export const submitRating = (req, res) => {
     return sendError(res, 400, "SELF_RATING_NOT_ALLOWED", "You cannot rate yourself.");
   }
 
-  // Verify a completed two-sided deal exists between fromUserId and toUserId for this listing
-  const completedDeal = chats.find(
-    (c) =>
-      c.listingId === dealListingId &&
-      c.dealConfirmation?.buyerConfirmed &&
-      c.dealConfirmation?.sellerConfirmed &&
-      ((c.buyerId === fromUserId && c.sellerId === toUserId) ||
-        (c.sellerId === fromUserId && c.buyerId === toUserId))
-  );
-
-  if (!completedDeal) {
+  const completed = await dealRepo.hasCompletedDeal(dealListingId, fromUserId, toUserId);
+  if (!completed) {
     return sendError(
       res,
       403,
@@ -28,10 +19,8 @@ export const submitRating = (req, res) => {
     );
   }
 
-  const alreadyRated = ratings.some(
-    (r) => r.dealListingId === dealListingId && r.fromUserId === fromUserId
-  );
-  if (alreadyRated) {
+  const existing = await ratingRepo.findByDealAndFromUser(dealListingId, fromUserId);
+  if (existing) {
     return sendError(
       res,
       409,
@@ -40,56 +29,24 @@ export const submitRating = (req, res) => {
     );
   }
 
-  const newRating = {
-    id: `rat_${Date.now()}`,
+  const result = await ratingRepo.createAndRecalculate({
     dealListingId,
     fromUserId,
     toUserId,
-    rating: Number(rating),
-    tags: tags || ["On time", "Item as described"],
-    comment: comment || "Smooth deal!",
-    createdAt: new Date().toISOString(),
-  };
-
-  ratings.push(newRating);
-
-  const targetRatings = ratings.filter((r) => r.toUserId === toUserId);
-  const avg = targetRatings.reduce((sum, r) => sum + r.rating, 0) / targetRatings.length;
-
-  const targetUser = users.find((u) => u.id === toUserId);
-  if (targetUser) {
-    targetUser.trustScore = Math.round(avg * 10) / 10;
-  }
-
-  saveDB();
+    rating,
+    tags,
+    comment,
+  });
 
   return res.status(201).json({
     success: true,
-    rating: newRating,
-    updatedTrustScore: targetUser ? targetUser.trustScore : rating,
+    rating: result.rating,
+    updatedTrustScore: result.updatedTrustScore,
   });
 };
 
-export const getUserRatingSummary = (req, res) => {
+export const getUserRatingSummary = async (req, res) => {
   const { userId } = req.params;
-  const userRatings = ratings.filter((r) => r.toUserId === userId);
-
-  const total = userRatings.length;
-  const avg =
-    total > 0 ? (userRatings.reduce((sum, r) => sum + r.rating, 0) / total).toFixed(1) : "5.0";
-
-  const tagCounts = {};
-  userRatings.forEach((r) => {
-    (r.tags || []).forEach((tag) => {
-      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-    });
-  });
-
-  return res.json({
-    userId,
-    averageRating: Number(avg),
-    totalReviews: total,
-    tagCounts,
-    reviews: userRatings,
-  });
+  const summary = await ratingRepo.listForUser(userId);
+  return res.json(summary);
 };

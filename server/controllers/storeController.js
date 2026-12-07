@@ -1,6 +1,6 @@
 import Razorpay from "razorpay";
 import crypto from "crypto";
-import { products, orders, users, saveDB } from "../data/store.js";
+import { storeRepo, userRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
 
 const razorpayKeyId = process.env.RAZORPAY_KEY_ID;
@@ -19,72 +19,26 @@ if (razorpayKeyId && razorpaySecret) {
   }
 }
 
-export const getProducts = (req, res) => {
-  const { category, search } = req.validated?.query || req.query;
-  let filtered = [...products];
-
-  if (category && category !== "All") {
-    filtered = filtered.filter((p) => p.category.toLowerCase() === category.toLowerCase());
-  }
-
-  if (search) {
-    const q = search.toLowerCase();
-    filtered = filtered.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
-    );
-  }
-
-  return res.json({ products: filtered, total: filtered.length });
+export const getProducts = async (req, res) => {
+  const queryParams = req.validated?.query || req.query;
+  const items = await storeRepo.listProducts(queryParams);
+  return res.json({ products: items, total: items.length });
 };
 
-export const createProduct = (req, res) => {
-  const { name, category, price, originalPrice, stockCount, unit, image, description } = req.body;
-
-  const newProduct = {
-    id: `sac_prod_${Date.now()}`,
-    name,
-    category,
-    price: Number(price),
-    originalPrice: originalPrice ? Number(originalPrice) : Number(price),
-    inStock: stockCount === undefined ? true : Number(stockCount) > 0,
-    stockCount: stockCount !== undefined ? Number(stockCount) : 50,
-    unit: unit || "piece",
-    image:
-      image ||
-      "https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?w=600&auto=format&fit=crop&q=80",
-    description: description || "",
-    isBestseller: false,
-    createdAt: new Date().toISOString(),
-  };
-
-  products.push(newProduct);
-  saveDB();
-
-  return res.status(201).json({ success: true, product: newProduct });
+export const createProduct = async (req, res) => {
+  const product = await storeRepo.createProduct(req.body);
+  return res.status(201).json({ success: true, product });
 };
 
-export const getOrders = (req, res) => {
+export const getOrders = async (req, res) => {
   const { studentId, status } = req.validated?.query || req.query;
   const isStaff = req.user.role === "merchant" || req.user.role === "admin";
+  const effectiveStudentId = isStaff ? studentId : req.user.id;
 
-  let filtered = [...orders];
-
-  // Students can only view their own orders; merchant/admin can view all or filter by studentId
-  if (!isStaff) {
-    filtered = filtered.filter((o) => o.studentId === req.user.id);
-  } else if (studentId) {
-    filtered = filtered.filter((o) => o.studentId === studentId);
-  }
-
-  if (status) {
-    filtered = filtered.filter((o) => o.status.toLowerCase() === status.toLowerCase());
-  }
-
-  filtered.sort((a, b) => new Date(b.placedAt) - new Date(a.placedAt));
+  const filtered = await storeRepo.listOrders({ studentId: effectiveStudentId, status });
   return res.json({ orders: filtered, total: filtered.length });
 };
 
-// Initiate Razorpay / UPI Payment for Stationery Pre-Order
 export const createPaymentOrder = async (req, res) => {
   const studentId = req.user.id;
   const { items, totalAmount } = req.body;
@@ -131,10 +85,9 @@ export const createPaymentOrder = async (req, res) => {
   });
 };
 
-// Place / Confirm Order with QR generation
-export const createOrder = (req, res) => {
+export const createOrder = async (req, res) => {
   const studentId = req.user.id;
-  const studentUser = users.find((u) => u.id === studentId);
+  const studentUser = await userRepo.findById(studentId);
   const {
     studentName,
     studentRoll,
@@ -149,81 +102,38 @@ export const createOrder = (req, res) => {
   const pickupCode = `UM-${randomCode}`;
   const qrDataPayload = `UNIMANDI-SAC-${randomCode}-${studentId}-${Date.now()}`;
 
-  const newOrder = {
-    id: `ord_${Date.now()}`,
+  const newOrder = await storeRepo.createOrder({
     pickupCode,
+    qrDataPayload,
     studentId,
     studentName: studentUser?.name || studentName || "Campus Student",
     studentRoll: studentUser?.rollNo || studentRoll || "",
     studentBranch: studentUser?.branch || studentBranch || "",
     items,
-    totalAmount: Number(totalAmount),
-    status: "Ready for Pickup",
-    placedAt: new Date().toISOString(),
-    pickupSlot: "Today, Counter Pickup (SAC Counter #2)",
-    pickupLocation: "UniMandi SAC Central Store Counter #2",
-    qrDataPayload,
-    paymentMethod: paymentMethod || "Razorpay UPI",
-    paymentId: paymentId || `pay_sim_${Date.now()}`,
-    paymentStatus: "Paid & Verified",
-  };
-
-  orders.unshift(newOrder);
-
-  items.forEach((item) => {
-    const prod = products.find((p) => p.id === item.productId);
-    if (prod && prod.stockCount !== undefined) {
-      prod.stockCount = Math.max(0, prod.stockCount - item.quantity);
-      prod.inStock = prod.stockCount > 0;
-    }
+    totalAmount,
+    paymentMethod,
+    paymentId,
   });
-
-  saveDB();
 
   return res.status(201).json({ success: true, order: newOrder });
 };
 
-// Merchant SAC Counter Verifies QR Code
-export const verifyPickup = (req, res) => {
-  const { id } = req.params;
-  const { pickupCode, qrPayload } = req.body;
+export const verifyPickup = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { pickupCode, qrPayload } = req.body;
 
-  const order = orders.find(
-    (o) =>
-      o.id === id ||
-      (pickupCode &&
-        (o.pickupCode === pickupCode ||
-          o.pickupCode === `UM-${pickupCode}` ||
-          o.pickupCode === `KM-${pickupCode}` ||
-          o.pickupCode === `TN-${pickupCode}`)) ||
-      (qrPayload && o.qrDataPayload === qrPayload)
-  );
-
-  if (!order) {
-    return sendError(
-      res,
-      404,
-      "ORDER_NOT_FOUND",
-      "Order not found with provided QR or Pickup Code."
-    );
+    const order = await storeRepo.verifyPickup({ id, pickupCode, qrPayload });
+    return res.json({
+      success: true,
+      message: `Order #${order.pickupCode} verified! Handed over to ${order.studentName} (${order.studentRoll}). Total: ₹${order.totalAmount}`,
+      order,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Pickup verify error:", err);
+    return sendError(res, 500, "PICKUP_VERIFY_ERROR", "Failed to verify pickup.");
   }
-
-  if (order.status === "Picked Up / Completed") {
-    return sendError(
-      res,
-      400,
-      "ORDER_ALREADY_PICKED_UP",
-      "This order has already been verified and picked up!"
-    );
-  }
-
-  order.status = "Picked Up / Completed";
-  order.completedAt = new Date().toISOString();
-  saveDB();
-
-  return res.json({
-    success: true,
-    message: `Order #${order.pickupCode} verified! Handed over to ${order.studentName} (${order.studentRoll}). Total: ₹${order.totalAmount}`,
-    order,
-  });
 };

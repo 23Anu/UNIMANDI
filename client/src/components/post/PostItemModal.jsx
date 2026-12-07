@@ -23,6 +23,7 @@ import {
 import { CATEGORIES, BRANCHES, YEARS, CATEGORY_TREE } from "../../data/seedListings";
 import { useListings } from "../../context/ListingsContext";
 import { useAuth } from "../../context/AuthContext";
+import { uploadApi } from "../../services/api";
 
 const SAMPLE_CAMPUS_IMAGES = [
   { label: "Textbook / Notes", url: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80" },
@@ -56,6 +57,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
   const [selectedImages, setSelectedImages] = useState([]);
   const [customImageUrl, setCustomImageUrl] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [showStockImages, setShowStockImages] = useState(false);
 
   const [targetBranch, setTargetBranch] = useState(currentUser?.branch || "Computer Engineering");
@@ -66,26 +68,38 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
 
   if (!isOpen) return null;
 
-  // File Upload Handlers
-  const handleFileSelect = (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
+  const uploadFilesToServer = async (files) => {
+    const validImages = files.filter((file) => file.type.startsWith("image/"));
+    if (validImages.length === 0) {
+      alert("Please upload valid image files (PNG, JPG, JPEG, WebP).");
+      return;
+    }
 
-    files.forEach((file) => {
-      if (!file.type.startsWith("image/")) {
-        alert("Please upload valid image files (PNG, JPG, JPEG, WebP).");
-        return;
+    const remainingSlots = Math.max(0, 5 - selectedImages.length);
+    if (remainingSlots === 0) {
+      alert("You can upload up to 5 images per listing.");
+      return;
+    }
+
+    setIsUploadingImages(true);
+    try {
+      const res = await uploadApi.uploadMultiple(validImages.slice(0, remainingSlots));
+      if (res?.urls?.length) {
+        setSelectedImages((prev) => [...prev, ...res.urls].slice(0, 5));
       }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setSelectedImages((prev) => [...prev, event.target.result]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    // Reset input
+    } catch (err) {
+      alert(err.message || "Failed to upload image(s). Please try again.");
+    } finally {
+      setIsUploadingImages(false);
+    }
+  };
+
+  // File Upload Handlers
+  const handleFileSelect = async (e) => {
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
+    if (!files.length) return;
+    await uploadFilesToServer(files);
   };
 
   const handleDragOver = (e) => {
@@ -97,22 +111,12 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
     setIsDragging(false);
   };
 
-  const handleDrop = (e) => {
+  const handleDrop = async (e) => {
     e.preventDefault();
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files || []);
     if (!files.length) return;
-
-    files.forEach((file) => {
-      if (!file.type.startsWith("image/")) return;
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setSelectedImages((prev) => [...prev, event.target.result]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+    await uploadFilesToServer(files);
   };
 
   const handleRemoveImage = (indexToRemove) => {
@@ -463,14 +467,15 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
 
                       <button
                         type="button"
+                        disabled={isUploadingImages}
                         onClick={(e) => {
                           e.stopPropagation();
                           fileInputRef.current?.click();
                         }}
-                        className="btn-primary text-xs py-2 px-4 shadow-sm font-bold mt-1"
+                        className="btn-primary text-xs py-2 px-4 shadow-sm font-bold mt-1 disabled:opacity-50"
                       >
                         <Camera className="w-3.5 h-3.5" />
-                        <span>Choose Photos</span>
+                        <span>{isUploadingImages ? "Uploading..." : "Choose Photos"}</span>
                       </button>
                     </div>
 

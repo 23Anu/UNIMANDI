@@ -1,5 +1,5 @@
 import { Server } from "socket.io";
-import { chats, listings, users, saveDB } from "./data/store.js";
+import { chatRepo, listingRepo, userRepo, dealRepo } from "./repositories/index.js";
 import { getCorsOrigins } from "./config/env.js";
 import { AUTH_COOKIE_NAME, parseCookies, verifyJwtToken } from "./middleware/auth.js";
 
@@ -42,13 +42,13 @@ export const initSocket = (httpServer) => {
   });
 
   // Authenticate every socket connection via JWT (cookie or handshake auth token)
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = extractSocketToken(socket);
     if (!token) {
       return next(new Error("UNAUTHORIZED: Missing authentication token"));
     }
     try {
-      const authUser = verifyJwtToken(token);
+      const authUser = await verifyJwtToken(token);
       if (!authUser.exists) {
         return next(new Error("UNAUTHORIZED: Account not found"));
       }
@@ -64,102 +64,89 @@ export const initSocket = (httpServer) => {
     socket.userId = authedUserId;
     socket.join(`user_${authedUserId}`);
 
-    // Legacy register_user event: never allow joining another user's notification room
     socket.on("register_user", () => {
       socket.join(`user_${authedUserId}`);
     });
 
-    // Join specific chat room — verified against chat participants
-    socket.on("join_chat", (chatId, ack) => {
-      const chat = chats.find((c) => c.id === chatId);
-      if (!chat || !isParticipant(chat, authedUserId)) {
-        const errPayload = {
-          code: "FORBIDDEN",
-          message: "You are not authorized to join this chat room.",
-        };
-        socket.emit("error", errPayload);
-        if (typeof ack === "function") ack({ ok: false, error: errPayload });
-        return;
+    socket.on("join_chat", async (chatId, ack) => {
+      try {
+        const chat = await chatRepo.findById(chatId);
+        if (!chat || !isParticipant(chat, authedUserId)) {
+          const errPayload = {
+            code: "FORBIDDEN",
+            message: "You are not authorized to join this chat room.",
+          };
+          socket.emit("error", errPayload);
+          if (typeof ack === "function") ack({ ok: false, error: errPayload });
+          return;
+        }
+        socket.join(`chat_${chat.id}`);
+        if (typeof ack === "function") ack({ ok: true, chatId: chat.id });
+      } catch {
+        if (typeof ack === "function") {
+          ack({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to join chat." } });
+        }
       }
-      socket.join(`chat_${chatId}`);
-      if (typeof ack === "function") ack({ ok: true, chatId });
     });
 
-    // Leave chat room
     socket.on("leave_chat", (chatId) => {
       if (chatId) {
         socket.leave(`chat_${chatId}`);
       }
     });
 
-    // Real-time Message Send — senderId always derived from socket.user.id
-    socket.on("send_message", ({ id, chatId, text, type = "text", offerAmount = null }) => {
+    socket.on("send_message", async ({ id, chatId, text, type = "text", offerAmount = null }) => {
       try {
         if (!chatId || typeof text !== "string" || !text.trim() || text.trim().length > 2000) {
           return;
         }
 
         const senderId = authedUserId;
-        const chat = chats.find((c) => c.id === chatId);
+        const chat = await chatRepo.findById(chatId);
         if (!chat || !isParticipant(chat, senderId)) {
           socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
           return;
         }
 
-        const cleanText = text.trim();
-        const msgId = id || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-
-        const isDuplicate = chat.messages.some(
-          (m) =>
-            m.id === msgId ||
-            (m.senderId === senderId &&
-              m.text === cleanText &&
-              Math.abs(new Date(m.timestamp).getTime() - Date.now()) < 3000)
-        );
-
-        if (isDuplicate) return;
-
-        const newMessage = {
-          id: msgId,
+        const result = await chatRepo.appendMessage(chat.id, {
+          id,
           senderId,
-          text: cleanText,
+          text,
           type: type === "offer" || type === "text" ? type : "text",
           offerAmount: offerAmount !== null ? Number(offerAmount) : null,
-          timestamp: new Date().toISOString(),
-        };
+        });
 
-        chat.messages.push(newMessage);
-        chat.updatedAt = new Date().toISOString();
-        saveDB();
+        if (!result || result.deduplicated) return;
 
-        io.to(`chat_${chatId}`).emit("new_message", {
-          chatId,
-          message: newMessage,
-          chat,
+        io.to(`chat_${chat.id}`).emit("new_message", {
+          chatId: chat.id,
+          message: result.message,
+          chat: result.chat,
         });
 
         const recipientId = chat.buyerId === senderId ? chat.sellerId : chat.buyerId;
-        const sender = users.find((u) => u.id === senderId);
-        const listing = listings.find((l) => l.id === chat.listingId);
+        const [sender, listing] = await Promise.all([
+          userRepo.findById(senderId),
+          listingRepo.findById(chat.listingId),
+        ]);
 
         io.to(`user_${recipientId}`).emit("chat_notification", {
-          chatId,
+          chatId: chat.id,
           senderName: sender?.name || "Campus Peer",
           senderAvatar: sender?.avatar,
           listingTitle: listing?.title || "Item Discussion",
-          text: newMessage.text,
-          timestamp: newMessage.timestamp,
+          text: result.message.text,
+          timestamp: result.message.timestamp,
         });
       } catch (err) {
         console.error("Socket send_message error:", err);
       }
     });
 
-    // Real-time "Make an Offer" — offeredBy derived from socket.user.id
-    socket.on("send_offer", ({ chatId, amount, note = "", isFinalPrice = false }) => {
+    socket.on("send_offer", async ({ chatId, amount, note = "", isFinalPrice = false }) => {
       try {
         const offeredBy = authedUserId;
-        const chat = chats.find((c) => c.id === chatId);
+        const chat = await chatRepo.findById(chatId);
         if (!chat || !isParticipant(chat, offeredBy)) {
           socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
           return;
@@ -171,53 +158,32 @@ export const initSocket = (httpServer) => {
           return;
         }
 
-        const listing = listings.find((l) => l.id === chat.listingId);
+        const listing = await listingRepo.findById(chat.listingId);
         if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
           socket.emit("error", { code: "LISTING_CLOSED", message: "Listing is already closed." });
           return;
         }
 
         const safeNote = typeof note === "string" ? note.trim().slice(0, 300) : "";
-        const sender = users.find((u) => u.id === offeredBy);
+        const result = await chatRepo.createOffer(chat.id, {
+          offeredBy,
+          amount: numAmount,
+          note: safeNote,
+          isFinalPrice,
+        });
+
+        const sender = await userRepo.findById(offeredBy);
         const recipientId = chat.buyerId === offeredBy ? chat.sellerId : chat.buyerId;
 
-        chat.activeOffer = {
-          amount: numAmount,
-          offeredBy,
-          status: "pending",
-          counterAmount: null,
-          isFinalPrice: !!isFinalPrice,
-          note: safeNote,
-        };
-
-        const offerMsgText = safeNote
-          ? `🤝 ${isFinalPrice ? "Set Final Deal Price" : "Proposed Offer"}: ₹${numAmount.toLocaleString("en-IN")} ("${safeNote}")`
-          : `🤝 ${isFinalPrice ? "Set Final Deal Price" : "Proposed Offer"}: ₹${numAmount.toLocaleString("en-IN")}`;
-
-        const offerMessage = {
-          id: `msg_offer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          senderId: offeredBy,
-          type: "offer",
-          offerAmount: numAmount,
-          isFinalPrice: !!isFinalPrice,
-          note: safeNote,
-          text: offerMsgText,
-          timestamp: new Date().toISOString(),
-        };
-
-        chat.messages.push(offerMessage);
-        chat.updatedAt = new Date().toISOString();
-        saveDB();
-
-        io.to(`chat_${chatId}`).emit("offer_updated", {
-          chatId,
-          activeOffer: chat.activeOffer,
-          message: offerMessage,
-          chat,
+        io.to(`chat_${chat.id}`).emit("offer_updated", {
+          chatId: chat.id,
+          activeOffer: result.activeOffer,
+          message: result.message,
+          chat: result.chat,
         });
 
         io.to(`user_${recipientId}`).emit("offer_notification", {
-          chatId,
+          chatId: chat.id,
           type: "new_offer",
           senderName: sender?.name || "Campus Peer",
           amount: numAmount,
@@ -230,11 +196,10 @@ export const initSocket = (httpServer) => {
       }
     });
 
-    // Real-time Offer Response — responderId derived from socket.user.id
-    socket.on("respond_offer", ({ chatId, action, counterAmount = null, note = "" }) => {
+    socket.on("respond_offer", async ({ chatId, action, counterAmount = null, note = "" }) => {
       try {
         const responderId = authedUserId;
-        const chat = chats.find((c) => c.id === chatId);
+        const chat = await chatRepo.findById(chatId);
         if (!chat || !chat.activeOffer || !isParticipant(chat, responderId)) {
           socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
           return;
@@ -249,61 +214,45 @@ export const initSocket = (httpServer) => {
           return;
         }
 
-        const safeNote = typeof note === "string" ? note.trim().slice(0, 300) : "";
-        const responder = users.find((u) => u.id === responderId);
-        const recipientId = chat.buyerId === responderId ? chat.sellerId : chat.buyerId;
-        const listing = listings.find((l) => l.id === chat.listingId);
-
-        let systemMsgText = "";
-
-        if (action === "accept") {
-          chat.activeOffer.status = "accepted";
-          chat.finalAmount = chat.activeOffer.amount;
-          systemMsgText = `🎉 Final Price Agreed: ₹${chat.activeOffer.amount.toLocaleString("en-IN")} accepted by ${responder?.name || "Peer"}! Both parties can now Lock Deal.`;
-        } else if (action === "decline") {
-          chat.activeOffer.status = "declined";
-          systemMsgText = `❌ Offer of ₹${chat.activeOffer.amount.toLocaleString("en-IN")} was declined.`;
-        } else if (action === "counter") {
+        if (action === "counter") {
           const numCounter = Number(counterAmount);
           if (!Number.isFinite(numCounter) || numCounter <= 0 || numCounter > 500000) {
             socket.emit("error", { code: "VALIDATION_ERROR", message: "Invalid counter amount." });
             return;
           }
-          chat.activeOffer.status = "pending";
-          chat.activeOffer.amount = numCounter;
-          chat.activeOffer.counterAmount = numCounter;
-          chat.activeOffer.offeredBy = responderId;
-          chat.activeOffer.note = safeNote;
-          systemMsgText = `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responder?.name || "Peer"}${safeNote ? ` ("${safeNote}")` : ""}.`;
         }
 
-        const responseMsg = {
-          id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          senderId: "system",
-          type: "system",
-          text: systemMsgText,
-          timestamp: new Date().toISOString(),
-        };
+        const safeNote = typeof note === "string" ? note.trim().slice(0, 300) : "";
+        const [responder, listing] = await Promise.all([
+          userRepo.findById(responderId),
+          listingRepo.findById(chat.listingId),
+        ]);
 
-        chat.messages.push(responseMsg);
-        chat.updatedAt = new Date().toISOString();
-        saveDB();
+        const result = await chatRepo.respondOffer(chat.id, {
+          responderId,
+          responderName: responder?.name || "Peer",
+          action,
+          counterAmount,
+          note: safeNote,
+        });
 
-        io.to(`chat_${chatId}`).emit("offer_updated", {
-          chatId,
-          activeOffer: chat.activeOffer,
-          message: responseMsg,
-          chat,
-          finalAmount: chat.finalAmount,
+        const recipientId = chat.buyerId === responderId ? chat.sellerId : chat.buyerId;
+
+        io.to(`chat_${chat.id}`).emit("offer_updated", {
+          chatId: chat.id,
+          activeOffer: result.activeOffer,
+          message: result.message,
+          chat: result.chat,
+          finalAmount: result.finalAmount,
         });
 
         io.to(`user_${recipientId}`).emit("offer_notification", {
-          chatId,
+          chatId: chat.id,
           type: `offer_${action}`,
           senderName: responder?.name || "Campus Peer",
-          amount: action === "counter" ? Number(counterAmount) : chat.activeOffer.amount,
+          amount: action === "counter" ? Number(counterAmount) : result.activeOffer.amount,
           listingTitle: listing?.title || "Item",
-          actionText: systemMsgText,
+          actionText: result.message.text,
           timestamp: new Date().toISOString(),
         });
       } catch (err) {
@@ -311,123 +260,61 @@ export const initSocket = (httpServer) => {
       }
     });
 
-    // Real-time Two-Sided Deal Confirmation — userId derived from socket.user.id
-    socket.on("confirm_deal", ({ chatId, agreedPrice = null }) => {
+    socket.on("confirm_deal", async ({ chatId, agreedPrice = null }) => {
       try {
-        const userId = authedUserId;
-        const chat = chats.find((c) => c.id === chatId);
-        if (!chat || !isParticipant(chat, userId)) {
+        const chat = await chatRepo.findById(chatId);
+        if (!chat || !isParticipant(chat, authedUserId)) {
           socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
           return;
         }
 
-        const listing = listings.find((l) => l.id === chat.listingId);
-        if (!listing) return;
-
-        if (chat.dealConfirmation?.buyerConfirmed && chat.dealConfirmation?.sellerConfirmed) {
-          return;
-        }
-        if (listing.status === "Sold" || listing.status === "Rented Out") {
-          return;
-        }
-
-        if (agreedPrice && Number(agreedPrice) > 0 && Number(agreedPrice) <= 500000) {
-          chat.finalAmount = Number(agreedPrice);
-        } else if (!chat.finalAmount && chat.activeOffer?.amount) {
-          chat.finalAmount = chat.activeOffer.amount;
-        } else if (!chat.finalAmount) {
-          chat.finalAmount = listing.price;
-        }
-
-        if (!chat.dealConfirmation) {
-          chat.dealConfirmation = {
-            buyerConfirmed: false,
-            sellerConfirmed: false,
-            completedAt: null,
-          };
-        }
-
-        if (chat.buyerId === userId) {
-          chat.dealConfirmation.buyerConfirmed = true;
-        } else if (chat.sellerId === userId) {
-          chat.dealConfirmation.sellerConfirmed = true;
-        }
-
-        const isBothConfirmed =
-          chat.dealConfirmation.buyerConfirmed && chat.dealConfirmation.sellerConfirmed;
-
-        if (isBothConfirmed) {
-          chat.dealConfirmation.completedAt = new Date().toISOString();
-          listing.status = listing.type === "Rent" ? "Rented Out" : "Sold";
-
-          const buyer = users.find((u) => u.id === chat.buyerId);
-          const seller = users.find((u) => u.id === chat.sellerId);
-          if (buyer) buyer.dealsCount = (buyer.dealsCount || 0) + 1;
-          if (seller) seller.dealsCount = (seller.dealsCount || 0) + 1;
-
-          const dealPriceFormatted = chat.finalAmount
-            ? `₹${chat.finalAmount.toLocaleString("en-IN")}`
-            : `₹${listing.price.toLocaleString("en-IN")}`;
-          const sysMsg = {
-            id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            senderId: "system",
-            type: "system",
-            text: `🎉 Deal Sealed at ${dealPriceFormatted}! Both parties verified the handoff. You can now view your digital deal receipt and leave campus ratings.`,
-            timestamp: new Date().toISOString(),
-          };
-          chat.messages.push(sysMsg);
-        } else {
-          const confirmerName = users.find((u) => u.id === userId)?.name || "One party";
-          const dealPriceFormatted = chat.finalAmount
-            ? ` at ₹${chat.finalAmount.toLocaleString("en-IN")}`
-            : "";
-          const sysMsg = {
-            id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            senderId: "system",
-            type: "system",
-            text: `⏳ ${confirmerName} confirmed & locked the deal${dealPriceFormatted}. Awaiting confirmation from the other party to seal the deal!`,
-            timestamp: new Date().toISOString(),
-          };
-          chat.messages.push(sysMsg);
-        }
-
-        chat.updatedAt = new Date().toISOString();
-        saveDB();
-
-        io.to(`chat_${chatId}`).emit("deal_status_updated", {
-          chatId,
-          dealConfirmation: chat.dealConfirmation,
-          isBothConfirmed,
-          listingStatus: listing.status,
-          listing,
-          finalAmount: chat.finalAmount,
+        const result = await dealRepo.confirmDeal({
+          listingId: chat.listingId,
+          chatId: chat.id,
+          userId: authedUserId,
+          agreedPrice:
+            agreedPrice && Number(agreedPrice) > 0 && Number(agreedPrice) <= 500000
+              ? Number(agreedPrice)
+              : null,
         });
 
-        if (isBothConfirmed) {
-          io.emit("listing_updated", listing);
+        io.to(`chat_${chat.id}`).emit("deal_status_updated", {
+          chatId: chat.id,
+          dealConfirmation: result.dealConfirmation,
+          isBothConfirmed: result.isBothConfirmed,
+          listingStatus: result.listingStatus,
+          listing: result.listing,
+          finalAmount: result.finalAmount,
+        });
+
+        if (result.isBothConfirmed) {
+          io.emit("listing_updated", result.listing);
         }
       } catch (err) {
+        if (err?.status && err?.code) {
+          socket.emit("error", { code: err.code, message: err.message });
+          return;
+        }
         console.error("Socket confirm_deal error:", err);
       }
     });
 
-    // Real-time Typing Indicators — verified chat participant, userId from socket.user.id
-    socket.on("typing", ({ chatId }) => {
-      const chat = chats.find((c) => c.id === chatId);
+    socket.on("typing", async ({ chatId }) => {
+      const chat = await chatRepo.findById(chatId);
       if (!chat || !isParticipant(chat, authedUserId)) return;
-      const user = users.find((u) => u.id === authedUserId);
-      socket.to(`chat_${chatId}`).emit("user_typing", {
-        chatId,
+      const user = await userRepo.findById(authedUserId);
+      socket.to(`chat_${chat.id}`).emit("user_typing", {
+        chatId: chat.id,
         userId: authedUserId,
         userName: user?.name || "Peer",
       });
     });
 
-    socket.on("stop_typing", ({ chatId }) => {
-      const chat = chats.find((c) => c.id === chatId);
+    socket.on("stop_typing", async ({ chatId }) => {
+      const chat = await chatRepo.findById(chatId);
       if (!chat || !isParticipant(chat, authedUserId)) return;
-      socket.to(`chat_${chatId}`).emit("user_stop_typing", {
-        chatId,
+      socket.to(`chat_${chat.id}`).emit("user_stop_typing", {
+        chatId: chat.id,
         userId: authedUserId,
       });
     });

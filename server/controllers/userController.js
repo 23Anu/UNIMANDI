@@ -1,4 +1,4 @@
-import { users, ratings, listings, saveDB } from "../data/store.js";
+import { userRepo, listingRepo, ratingRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
 
 const toPublicUser = (user) => ({
@@ -20,35 +20,37 @@ const sanitizeSelfUser = (user) => {
   return safe;
 };
 
-export const getUserProfile = (req, res) => {
+export const getUserProfile = async (req, res) => {
   const { id } = req.params;
-  const user = users.find((u) => u.id === id);
+  const user = await userRepo.findById(id);
   if (!user) {
     return sendError(res, 404, "USER_NOT_FOUND", "User not found.");
   }
 
-  const userListings = listings.filter((l) => l.userId === id);
-  const userRatings = ratings.filter((r) => r.toUserId === id);
+  const [listingsCount, ratingSummary] = await Promise.all([
+    listingRepo.countByUserId(user.id),
+    ratingRepo.listForUser(user.id),
+  ]);
 
-  const isSelfOrAdmin = req.user?.id === id || req.user?.role === "admin";
+  const isSelfOrAdmin = req.user?.id === user.id || req.user?.role === "admin";
   const baseUser = isSelfOrAdmin ? sanitizeSelfUser(user) : toPublicUser(user);
 
   return res.json({
     ...baseUser,
-    listingsCount: userListings.length,
-    ratingsReceived: userRatings,
+    listingsCount,
+    ratingsReceived: ratingSummary.reviews,
   });
 };
 
-export const updateUserProfile = (req, res) => {
+export const updateUserProfile = async (req, res) => {
   const { id } = req.params;
 
   if (req.user.id !== id && req.user.role !== "admin") {
     return sendError(res, 403, "FORBIDDEN", "You can only update your own profile.");
   }
 
-  const userIndex = users.findIndex((u) => u.id === id);
-  if (userIndex === -1) {
+  const existing = await userRepo.findById(id);
+  if (!existing) {
     return sendError(res, 404, "USER_NOT_FOUND", "User not found.");
   }
 
@@ -75,8 +77,7 @@ export const updateUserProfile = (req, res) => {
     hostel,
   } = req.body;
 
-  users[userIndex] = {
-    ...users[userIndex],
+  const updated = await userRepo.updateById(existing.id, {
     ...(name !== undefined && { name }),
     ...(branch !== undefined && { branch }),
     ...(year !== undefined && { year }),
@@ -98,17 +99,15 @@ export const updateUserProfile = (req, res) => {
     ...(fullAddress !== undefined && { fullAddress }),
     ...(hostel !== undefined && { hostel }),
     isAddressVerified: Boolean(
-      fullAddress || buildingName || pickupLocation || users[userIndex].isAddressVerified
+      fullAddress || buildingName || pickupLocation || existing.isAddressVerified
     ),
-    updatedAt: new Date().toISOString(),
-  };
+  });
 
-  saveDB();
-  return res.json({ success: true, user: sanitizeSelfUser(users[userIndex]) });
+  return res.json({ success: true, user: sanitizeSelfUser(updated) });
 };
 
-export const getUserRatings = (req, res) => {
+export const getUserRatings = async (req, res) => {
   const { id } = req.params;
-  const userRatings = ratings.filter((r) => r.toUserId === id);
-  return res.json({ ratings: userRatings });
+  const summary = await ratingRepo.listForUser(id);
+  return res.json({ ratings: summary.reviews });
 };

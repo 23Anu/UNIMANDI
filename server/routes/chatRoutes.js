@@ -13,6 +13,7 @@ import { sendMessageUserLimiter, offerUserLimiter } from "../middleware/rateLimi
 import {
   chatIdParamSchema,
   getChatsQuerySchema,
+  getMessagesQuerySchema,
   startChatSchema,
   sendMessageSchema,
   makeOfferSchema,
@@ -25,7 +26,11 @@ router.use(authenticateJWT);
 
 router.get("/", validate({ query: getChatsQuerySchema }), getChatsForUser);
 router.post("/", validate({ body: startChatSchema }), startOrGetChat);
-router.get("/:id/messages", validate({ params: chatIdParamSchema }), getMessages);
+router.get(
+  "/:id/messages",
+  validate({ params: chatIdParamSchema, query: getMessagesQuerySchema }),
+  getMessages
+);
 router.post(
   "/:id/messages",
   sendMessageUserLimiter,
