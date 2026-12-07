@@ -87,6 +87,11 @@ export const listingsApi = {
       method: "PATCH",
       body: JSON.stringify({ status }),
     }),
+  renewListing: (id) =>
+    request(`/listings/${id}/renew`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   deleteListing: (id) =>
     request(`/listings/${id}`, {
       method: "DELETE",
@@ -256,4 +261,29 @@ export const uploadApi = {
     if (!res.ok) throw new Error(extractErrorMessage(data, res));
     return data;
   },
+};
+
+// 9. Wishlist API
+export const wishlistApi = {
+  getWishlist: () => request("/wishlist"),
+  saveItem: (listingId) =>
+    request("/wishlist", {
+      method: "POST",
+      body: JSON.stringify({ listingId }),
+    }),
+  removeItem: (listingId) =>
+    request(`/wishlist/${listingId}`, {
+      method: "DELETE",
+    }),
+};
+
+// 10. Users & Reviews API
+export const userApi = {
+  getProfile: (id) => request(`/users/${id}`),
+  updateProfile: (id, updates) =>
+    request(`/users/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(updates),
+    }),
+  getRatings: (id) => request(`/users/${id}/ratings`),
 };

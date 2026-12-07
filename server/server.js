@@ -25,6 +25,7 @@ import safetyRoutes from "./routes/safetyRoutes.js";
 import storeRoutes from "./routes/storeRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
 import pushRoutes from "./routes/pushRoutes.js";
+import wishlistRoutes from "./routes/wishlistRoutes.js";
 import { razorpayWebhook } from "./controllers/storeController.js";
 
 dotenv.config();
@@ -113,6 +114,7 @@ app.use("/api/safety", safetyRoutes);
 app.use("/api/store", storeRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/push", pushRoutes);
+app.use("/api/wishlist", wishlistRoutes);
 
 // Serve Frontend client (Production unified setup)
 const clientBuildPath = path.join(__dirname, "../client/dist");

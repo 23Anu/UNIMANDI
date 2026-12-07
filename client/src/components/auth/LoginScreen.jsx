@@ -1,12 +1,50 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
-import { useAuth } from "../../context/AuthContext";
+import { useQuery } from "@tanstack/react-query";
 import {
   ShieldCheck,
   GraduationCap,
   Loader2,
   AlertCircle,
+  MessageSquare,
+  Handshake,
+  QrCode,
+  Sparkles,
+  CheckCircle2,
+  MapPin,
 } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { listingsApi } from "../../services/api";
+import { Badge, Card, Skeleton } from "../ui";
+
+const HOW_IT_WORKS = [
+  {
+    step: "1",
+    title: "Verify College Email",
+    desc: "Sign in once with your campus Google account — zero fake outsiders.",
+    icon: ShieldCheck,
+  },
+  {
+    step: "2",
+    title: "Chat & Make Offer",
+    desc: "Negotiate fair prices live and agree on a public campus meetup spot.",
+    icon: MessageSquare,
+  },
+  {
+    step: "3",
+    title: "Inspect & Seal Deal",
+    desc: "Confirm the handover together or grab SAC Store items via QR pass.",
+    icon: Handshake,
+  },
+];
+
+const TRUST_POINTS = [
+  "Campus email verification",
+  "Two-sided deal confirmation",
+  "Public campus meetup spots",
+  "5-star student trust ratings",
+];
 
 export const LoginScreen = ({ onNavigateStoreLogin }) => {
   const { loginWithGoogle } = useAuth();
@@ -14,13 +52,24 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const previewQuery = useQuery({
+    queryKey: ["landing", "preview"],
+    queryFn: () => listingsApi.getListings({ limit: 4 }),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const previewListings = (previewQuery.data?.listings || []).slice(0, 4);
+
   const handleGoogleSuccess = async (credentialResponse) => {
     setError("");
     setLoading(true);
     try {
       await loginWithGoogle(credentialResponse.credential);
     } catch (err) {
-      setError(err.message || "Sign-in failed. Please try again.");
+      setError(
+        err.message || "Sign-in failed. Please use your approved college Google account."
+      );
     } finally {
       setLoading(false);
     }
@@ -30,80 +79,119 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
     setError("Google sign-in was cancelled or failed. Please try again.");
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-slate-100 flex flex-col">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-[#FF8A2A]/8 blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-[#0F1E36]/6 blur-3xl" />
-      </div>
+  const isDomainRejection =
+    error.toLowerCase().includes("domain") ||
+    error.toLowerCase().includes("college") ||
+    error.toLowerCase().includes("allowed");
 
+  return (
+    <div className="min-h-screen bg-[#FDFDFB] text-[#1B2A47] flex flex-col">
       {/* Top Brand Header */}
-      <header className="w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3 border-b border-slate-200/70">
+        <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
             alt="UNIMANDI Logo"
-            className="w-10 h-10 object-contain rounded-xl shadow-sm bg-white p-0.5 border border-slate-200"
+            className="w-10 h-10 object-contain rounded-xl shadow-xs bg-white p-0.5 border border-slate-200"
           />
           <div>
-            <span className="font-display font-black text-xl text-[#0F1E36] tracking-tight">
+            <span className="font-heading font-black text-xl text-[#1B2A47] tracking-tight">
               UNI<span className="text-[#FF8A2A]">MANDI</span>
             </span>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Buy · Sell · Rent · Connect
+            <p className="text-[11px] text-slate-600 font-medium">
+              Buy • Sell • Rent • Connect
             </p>
           </div>
         </div>
-        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 bg-white/80 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200/80 shadow-xs">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-          <span>Trusted Campus Marketplace</span>
+
+        <div className="flex items-center gap-2">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B2A47] bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-2xs">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            Campus Verified
+          </span>
+          {onNavigateStoreLogin && (
+            <button
+              type="button"
+              onClick={onNavigateStoreLogin}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#1B2A47] hover:bg-slate-100 border border-slate-200 transition-colors"
+            >
+              SAC Store Staff
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Main Centered Card */}
-      <main className="flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md">
-          <div className="bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
-            <div className="p-8 sm:p-10">
-              <div className="text-center">
-                <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-[#FF8A2A] to-[#E57416] text-white flex items-center justify-center shadow-lg shadow-orange-500/20">
-                  <GraduationCap className="w-7 h-7" />
+      {/* Main Landing + Login Hero */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-10">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+          {/* Left Hero Promise & Trust Points */}
+          <div className="lg:col-span-7 space-y-5 text-left">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-[#FF8A2A]/30 text-xs font-bold text-[#C25A0A]">
+              <Sparkles className="w-3.5 h-3.5 text-[#FF8A2A]" />
+              <span>Built exclusively for verified college students</span>
+            </div>
+
+            <h1 className="font-heading font-black text-3xl sm:text-4xl lg:text-5xl text-[#1B2A47] leading-[1.12] tracking-tight">
+              Buy, sell and rent with students you can{" "}
+              <span className="text-[#FF8A2A]">trust</span>.
+            </h1>
+
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+              Pass down textbooks, calculators, cycles, and lab gear inside your own campus
+              network — or pre-order SAC Store essentials with instant QR pickup passes.
+            </p>
+
+            {/* Trust Points Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              {TRUST_POINTS.map((point) => (
+                <div
+                  key={point}
+                  className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[#1B2A47] bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/80 shadow-2xs"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{point}</span>
                 </div>
-                <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#0F1E36] tracking-tight">
-                  Welcome to UniMandi
-                </h1>
-                <p className="text-sm text-slate-500 mt-1.5">
-                  Sign in with your college Google account to get started
+              ))}
+            </div>
+          </div>
+
+          {/* Right Google Sign-In Card */}
+          <div className="lg:col-span-5">
+            <Card padding="lg" className="border-slate-200 shadow-card-hover">
+              <div className="text-center space-y-2">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-[#1B2A47] text-[#FF8A2A] flex items-center justify-center shadow-sm">
+                  <GraduationCap className="w-6 h-6" />
+                </div>
+                <h2 className="font-heading font-extrabold text-xl text-[#1B2A47]">
+                  Sign in with College Email
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Use your institutional Google account to browse full listings, chat, and buy.
                 </p>
               </div>
 
-              <div className="mt-6 space-y-2.5 text-left bg-slate-50 rounded-2xl p-4 border border-slate-100">
-                {[
-                  "Buy, sell & rent textbooks, calculators & gadgets",
-                  "Real-time chat & price offers with verified peers",
-                  "Pre-order SAC Store stationery with QR pickup pass",
-                ].map((f) => (
-                  <div key={f} className="flex items-center gap-2.5 text-sm text-slate-600">
-                    <span className="w-5 h-5 rounded-full bg-[#FF8A2A]/10 text-[#FF8A2A] flex items-center justify-center text-xs font-bold shrink-0">
-                      ✓
-                    </span>
-                    <span>{f}</span>
-                  </div>
-                ))}
-              </div>
-
               {error && (
-                <div className="mt-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+                <div
+                  role="alert"
+                  className="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1 text-left"
+                >
+                  <div className="flex items-start gap-2 font-bold">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <span>
+                      {isDomainRejection
+                        ? "College Email Required"
+                        : "Sign-in could not be completed"}
+                    </span>
+                  </div>
+                  <p className="pl-6 text-rose-700 leading-relaxed">{error}</p>
                 </div>
               )}
 
-              <div className="mt-6 flex flex-col items-center">
+              <div className="mt-5 flex flex-col items-center">
                 {loading ? (
-                  <div className="w-full py-3.5 rounded-xl bg-slate-100 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600">
+                  <div className="w-full min-h-[44px] py-3 rounded-xl bg-slate-100 flex items-center justify-center gap-2 text-sm font-semibold text-[#1B2A47]">
                     <Loader2 className="w-4 h-4 animate-spin text-[#FF8A2A]" />
-                    <span>Signing you in...</span>
+                    <span>Verifying campus account...</span>
                   </div>
                 ) : (
                   <div className="w-full flex justify-center">
@@ -114,36 +202,152 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
                       size="large"
                       text="continue_with"
                       shape="pill"
-                      width="320"
+                      width="280"
                       logo_alignment="left"
                     />
                   </div>
                 )}
               </div>
 
-              <div className="mt-6 pt-5 border-t border-slate-100 text-center space-y-2">
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  Verified campus-only access via Google OAuth 2.0.
-                  <br />
-                  By continuing, you agree to UniMandi&apos;s campus community guidelines.
+              <div className="mt-5 pt-4 border-t border-slate-100 text-center space-y-2">
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Only approved college email domains can join. By signing in, you agree to our{" "}
+                  <Link to="/terms" className="underline text-[#1B2A47] font-medium">
+                    Terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link to="/privacy" className="underline text-[#1B2A47] font-medium">
+                    Privacy Policy
+                  </Link>
+                  .
                 </p>
                 {onNavigateStoreLogin && (
                   <button
                     type="button"
                     onClick={onNavigateStoreLogin}
-                    className="text-xs font-semibold text-slate-500 hover:text-[#FF8A2A] transition-colors"
+                    className="min-h-[44px] px-3 text-xs font-semibold text-[#1B2A47] hover:text-[#FF8A2A] transition-colors inline-flex items-center gap-1"
                   >
-                    SAC Store Operator? Sign in here →
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>SAC Store Operator? Sign in here &rarr;</span>
                   </button>
                 )}
               </div>
-            </div>
+            </Card>
           </div>
-        </div>
+        </section>
+
+        {/* 3-Step Explainer */}
+        <section className="space-y-4 text-left">
+          <h2 className="font-heading font-bold text-lg sm:text-xl text-[#1B2A47]">
+            How UniMandi Works in 3 Simple Steps
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {HOW_IT_WORKS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Card key={item.step} padding="md" className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-orange-50 text-[#FF8A2A] border border-[#FF8A2A]/30 flex items-center justify-center shrink-0 font-heading font-bold">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Step {item.step}
+                    </span>
+                    <h3 className="font-heading font-bold text-sm text-[#1B2A47]">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">{item.desc}</p>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Recent Campus Listings Preview */}
+        <section className="space-y-4 text-left">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-heading font-bold text-lg sm:text-xl text-[#1B2A47]">
+                Fresh on Campus Right Now
+              </h2>
+              <p className="text-xs text-slate-600">
+                Sign in with your college email to inspect photos, message sellers, or make offers.
+              </p>
+            </div>
+            <Badge variant="orange">Live Campus Preview</Badge>
+          </div>
+
+          {previewQuery.isLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Card key={i} padding="sm" className="space-y-2.5">
+                  <Skeleton className="w-full h-36 rounded-xl" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/3" />
+                </Card>
+              ))}
+            </div>
+          ) : previewListings.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {previewListings.map((item) => (
+                <Card key={item.id} padding="none" className="overflow-hidden flex flex-col">
+                  <div className="relative aspect-[4/3] bg-slate-100">
+                    <img
+                      src={
+                        item.images?.[0] ||
+                        "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80"
+                      }
+                      alt={item.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-2 left-2">
+                      <Badge variant={item.type === "Rent" ? "orange" : "navy"}>
+                        {item.type}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h3 className="font-heading font-bold text-sm text-[#1B2A47] line-clamp-1">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span>{item.location || "Campus Hub"}</span>
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="font-heading font-black text-base text-[#1B2A47]">
+                        ₹{Number(item.price || 0).toLocaleString("en-IN")}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {item.condition}
+                      </span>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : null}
+        </section>
       </main>
 
-      <footer className="py-4 text-center text-xs text-slate-400">
-        UniMandi Campus Marketplace · Safe, Verified, Peer-to-Peer
+      <footer className="py-5 px-4 border-t border-slate-200/80 text-center text-xs text-slate-500 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+        <span>© 2026 UniMandi Campus Marketplace</span>
+        <Link to="/about" className="hover:text-[#1B2A47] underline">
+          About
+        </Link>
+        <Link to="/faq" className="hover:text-[#1B2A47] underline">
+          FAQ
+        </Link>
+        <Link to="/privacy" className="hover:text-[#1B2A47] underline">
+          Privacy
+        </Link>
+        <Link to="/terms" className="hover:text-[#1B2A47] underline">
+          Terms
+        </Link>
       </footer>
     </div>
   );

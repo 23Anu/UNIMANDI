@@ -355,6 +355,18 @@ CREATE TABLE IF NOT EXISTS store_order_items (
 
 CREATE INDEX IF NOT EXISTS idx_store_order_items_order_id ON store_order_items(order_id);
 
+-- ── 15. Saved Wishlist Items ─────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS wishlist_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  listing_id UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_wishlist_user_listing UNIQUE (user_id, listing_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wishlist_user_created
+  ON wishlist_items(user_id, created_at DESC);
+
 -- ── Updated-At Trigger Helper ────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$

@@ -14,6 +14,8 @@ import {
   Handshake,
   CreditCard,
   X,
+  ZoomIn,
+  MessageCircle,
 } from "lucide-react";
 import { StatusBadge, TypeBadge } from "../components/common/Badge";
 import { SellerCard } from "../components/item/SellerCard";
@@ -33,6 +35,8 @@ export function ItemDetailPage({ onOpenReportModal }) {
   const { listings, deleteListing, updateListingStatus } = useListings();
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [touchStartX, setTouchStartX] = useState(null);
   const [customOfferPrice, setCustomOfferPrice] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [generatedPass, setGeneratedPass] = useState(null);
@@ -175,6 +179,18 @@ export function ItemDetailPage({ onOpenReportModal }) {
 
         <div className="flex items-center gap-2">
           <TypeBadge type={listing.type} />
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(
+              `Check out "${listing.title}" (₹${originalPrice}) on UniMandi: ${window.location.href}`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            aria-label="Share on WhatsApp"
+          >
+            <MessageCircle className="w-4 h-4 text-emerald-600" />
+            <span className="hidden sm:inline">WhatsApp</span>
+          </a>
           <Button variant="secondary" size="sm" onClick={handleShare} aria-label="Share listing link">
             <Share2 className="w-4 h-4" />
             <span>{copiedLink ? "Copied!" : "Share"}</span>
@@ -183,14 +199,38 @@ export function ItemDetailPage({ onOpenReportModal }) {
       </div>
 
       <Card padding="none" className="overflow-hidden">
-        {/* Photo Gallery */}
+        {/* Photo Gallery (Swipe + Zoom) */}
         <div className="p-4 sm:p-6 space-y-3 border-b border-slate-100">
-          <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+          <div
+            className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 select-none"
+            onTouchStart={(e) => setTouchStartX(e.touches?.[0]?.clientX ?? null)}
+            onTouchEnd={(e) => {
+              if (touchStartX === null || images.length <= 1) return;
+              const endX = e.changedTouches?.[0]?.clientX ?? touchStartX;
+              const delta = endX - touchStartX;
+              if (delta > 40) {
+                setActiveImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
+              } else if (delta < -40) {
+                setActiveImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
+              }
+              setTouchStartX(null);
+            }}
+          >
             <img
               src={images[activeImageIndex] || images[0]}
               alt={listing.title}
-              className="w-full h-full object-cover"
+              onClick={() => setIsZoomOpen(true)}
+              className="w-full h-full object-cover cursor-zoom-in"
             />
+            <button
+              type="button"
+              onClick={() => setIsZoomOpen(true)}
+              aria-label="Zoom image"
+              className="absolute bottom-3 right-3 min-w-[40px] min-h-[40px] px-2.5 rounded-xl bg-[#1B2A47]/75 text-white text-xs font-semibold inline-flex items-center gap-1 backdrop-blur-sm"
+            >
+              <ZoomIn className="w-4 h-4" />
+              <span>Zoom</span>
+            </button>
 
             <div className="absolute top-3 right-3 flex items-center gap-2">
               {listing.isUrgent && (
@@ -535,6 +575,31 @@ export function ItemDetailPage({ onOpenReportModal }) {
           onClose={() => setGeneratedPass(null)}
           order={generatedPass}
         />
+      )}
+
+      {isZoomOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Zoomed photo preview"
+          className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4"
+          onClick={() => setIsZoomOpen(false)}
+        >
+          <button
+            type="button"
+            aria-label="Close zoom view"
+            onClick={() => setIsZoomOpen(false)}
+            className="absolute top-4 right-4 min-w-[44px] min-h-[44px] rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"
+          >
+            <X className="w-6 h-6" />
+          </button>
+          <img
+            src={images[activeImageIndex] || images[0]}
+            alt={listing.title}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] object-contain rounded-xl"
+          />
+        </div>
       )}
     </div>
   );

@@ -343,6 +343,18 @@ export const listingRepo = {
     return this.findById(res.rows[0].id);
   },
 
+  async renew(id) {
+    const res = await query(
+      `UPDATE listings
+       SET status = 'Available', created_at = NOW(), updated_at = NOW()
+       WHERE ${isUuid(id) ? "id = $1" : "external_id = $1"}
+       RETURNING id`,
+      [id]
+    );
+    if (!res.rows[0]) return null;
+    return this.findById(res.rows[0].id);
+  },
+
   async deleteById(id) {
     const res = await query(
       `DELETE FROM listings WHERE ${isUuid(id) ? "id = $1" : "external_id = $1"} RETURNING id`,

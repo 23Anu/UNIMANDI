@@ -4,8 +4,8 @@ import { Navbar } from "./components/layout/Navbar";
 import { MobileBottomNav } from "./components/layout/MobileBottomNav";
 import { Footer } from "./components/layout/Footer";
 import { HeroBanner } from "./components/feed/HeroBanner";
-import { LiveActivityTicker } from "./components/feed/LiveActivityTicker";
 import { CategoryBar } from "./components/feed/CategoryBar";
+import { StickyFilterChips } from "./components/feed/StickyFilterChips";
 import { SearchFilterBar } from "./components/feed/SearchFilterBar";
 import { ListingCard } from "./components/feed/ListingCard";
 import { InFeedSellBanner } from "./components/feed/InFeedSellBanner";
@@ -36,11 +36,15 @@ import {
 import { useListings } from "./context/ListingsContext";
 import { useChat } from "./context/ChatContext";
 import { useAuth } from "./context/AuthContext";
-import { Sparkles, Heart, Compass, ShieldAlert } from "lucide-react";
+import { Sparkles, Heart, Compass, ShieldAlert, Plus } from "lucide-react";
+
+const PAGE_BATCH_SIZE = 12;
 
 function FeedView({ mode = "home" }) {
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
   const {
+    listings,
     filteredListings,
     isLoading,
     isError,
@@ -48,15 +52,32 @@ function FeedView({ mode = "home" }) {
     refreshListings,
     resetFilters,
   } = useListings();
+  const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_BATCH_SIZE);
+  }, [filteredListings.length]);
 
   const openItem = (listing) => {
     if (listing?.id) navigate(`/item/${listing.id}`);
   };
 
+  const forYouListings = listings
+    .filter(
+      (item) =>
+        item.status === "Available" &&
+        currentUser &&
+        (item.targetBranch === currentUser.branch || item.targetYear === currentUser.year)
+    )
+    .slice(0, 4);
+
+  const visibleListings = filteredListings.slice(0, visibleCount);
+  const hasMoreListings = visibleCount < filteredListings.length;
+
   if (mode === "browse") {
     return (
       <div className="animate-reveal-up text-left">
-        <div className="mb-6">
+        <div className="mb-4">
           <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1B2A47]">
             Browse Campus Catalog
           </h1>
@@ -65,6 +86,7 @@ function FeedView({ mode = "home" }) {
           </p>
         </div>
 
+        <StickyFilterChips />
         <CategoryBar />
         <SearchFilterBar />
 
@@ -88,11 +110,24 @@ function FeedView({ mode = "home" }) {
             onSecondaryAction={resetFilters}
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-            {filteredListings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+              {visibleListings.map((listing) => (
+                <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
+              ))}
+            </div>
+            {hasMoreListings && (
+              <div className="mt-8 flex justify-center">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => setVisibleCount((c) => c + PAGE_BATCH_SIZE)}
+                >
+                  Load more ({filteredListings.length - visibleCount} remaining)
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -102,10 +137,29 @@ function FeedView({ mode = "home" }) {
     <div className="animate-reveal-up">
       <HeroBanner onBrowseClick={() => navigate("/browse")} onPostClick={() => navigate("/post")} />
 
-      <LiveActivityTicker />
-
+      <StickyFilterChips />
       <CategoryBar />
       <SearchFilterBar />
+
+      {/* For your branch and year row */}
+      {!isLoading && forYouListings.length > 0 && (
+        <section className="mb-8 text-left space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#FF8A2A]" />
+              <h2 className="font-heading font-bold text-base sm:text-lg text-[#1B2A47]">
+                For your branch &amp; year ({currentUser?.branch?.split(" ")[0] || "Campus"} •{" "}
+                {currentUser?.year || "Peers"})
+              </h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {forYouListings.map((listing) => (
+              <ListingCard key={`foryou-${listing.id}`} listing={listing} onSelectListing={openItem} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Official UniMandi SAC Store Quick Card */}
       <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#1B2A47] to-[#243658] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#31476E] shadow-card text-left">
@@ -168,17 +222,31 @@ function FeedView({ mode = "home" }) {
           onSecondaryAction={resetFilters}
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-          {filteredListings.slice(0, 4).map((listing) => (
-            <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
-          ))}
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+            {visibleListings.slice(0, 4).map((listing) => (
+              <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
+            ))}
 
-          <InFeedSellBanner onPostClick={() => navigate("/post")} />
+            <InFeedSellBanner onPostClick={() => navigate("/post")} />
 
-          {filteredListings.slice(4).map((listing) => (
-            <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
-          ))}
-        </div>
+            {visibleListings.slice(4).map((listing) => (
+              <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
+            ))}
+          </div>
+
+          {hasMoreListings && (
+            <div className="mt-8 flex justify-center">
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => setVisibleCount((c) => c + PAGE_BATCH_SIZE)}
+              >
+                Load more items ({filteredListings.length - visibleCount} remaining)
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -436,6 +504,19 @@ function MainContent() {
       />
 
       <FloatingChatButton onOpenChat={() => setIsChatOpen(true)} />
+
+      {/* Mobile Floating "Sell" CTA */}
+      {!isChatOpen && location.pathname !== "/post" && (
+        <button
+          type="button"
+          onClick={() => navigate("/post")}
+          aria-label="Sell an item"
+          className="md:hidden fixed bottom-20 left-4 z-40 min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs shadow-xl flex items-center gap-1.5 active:scale-95 transition-transform"
+        >
+          <Plus className="w-4 h-4 stroke-[3]" />
+          <span>Sell</span>
+        </button>
+      )}
 
       <MobileBottomNav
         onOpenPostModal={() => navigate("/post")}

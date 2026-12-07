@@ -5,8 +5,7 @@ import { ArrowLeft, ShieldCheck, GraduationCap, Star } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { ProfileView } from "../components/profile/ProfileView";
 import { Avatar, Badge, Button, Card, EmptyState, Skeleton } from "../components/ui";
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+import { userApi } from "../services/api";
 
 export function ProfilePage() {
   const { id } = useParams();
@@ -17,11 +16,7 @@ export function ProfilePage() {
 
   const peerQuery = useQuery({
     queryKey: ["user", id],
-    queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/users/${id}`, { credentials: "include" });
-      if (!res.ok) throw new Error("Student profile not found");
-      return res.json();
-    },
+    queryFn: () => userApi.getProfile(id),
     enabled: !isOwnProfile && Boolean(id),
     retry: 1,
   });
@@ -39,7 +34,7 @@ export function ProfilePage() {
     );
   }
 
-  const peer = peerQuery.data?.user;
+  const peer = peerQuery.data?.user || (peerQuery.data?.id ? peerQuery.data : null);
   if (!peer || peerQuery.isError) {
     return (
       <div className="py-8">
@@ -90,6 +85,25 @@ export function ProfilePage() {
           </div>
         </div>
       </Card>
+
+      {Array.isArray(peer.ratingsReceived) && peer.ratingsReceived.length > 0 && (
+        <Card padding="lg" className="space-y-3">
+          <h2 className="font-heading font-bold text-base text-[#1B2A47]">
+            Campus Reviews ({peer.ratingsReceived.length})
+          </h2>
+          <div className="space-y-2.5">
+            {peer.ratingsReceived.map((rev) => (
+              <div key={rev.id} className="p-3 rounded-xl bg-[#FDFDFB] border border-slate-200 text-xs space-y-1">
+                <div className="flex items-center justify-between font-bold text-[#1B2A47]">
+                  <span>{rev.fromUser?.name || "Student"}</span>
+                  <span className="text-amber-600">★ {rev.rating}</span>
+                </div>
+                {rev.comment && <p className="text-slate-600">{rev.comment}</p>}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

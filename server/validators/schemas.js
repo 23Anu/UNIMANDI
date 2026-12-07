@@ -248,6 +248,15 @@ export const reportSchema = z.object({
   description: optionalStr(1000),
 });
 
+// ─── Wishlist Schemas ────────────────────────────────────────────────────────
+export const wishlistAddSchema = z.object({
+  listingId: nonEmptyStr(120),
+});
+
+export const wishlistParamSchema = z.object({
+  listingId: nonEmptyStr(120),
+});
+
 export const blockUserParamSchema = idParamSchema;
 
 // ─── Web Push Schemas ────────────────────────────────────────────────────────

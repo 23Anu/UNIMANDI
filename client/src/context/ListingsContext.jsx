@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { CATEGORY_TREE } from "../data/seedListings";
 import { useAuth } from "./AuthContext";
-import { listingsApi } from "../services/api";
+import { listingsApi, wishlistApi } from "../services/api";
 import { getSocket } from "../services/socket";
 
 const ListingsContext = createContext();
@@ -77,7 +77,7 @@ export const ListingsProvider = ({ children }) => {
     }
   }, [listings]);
 
-  // Wishlist / Favorites State
+  // Wishlist / Favorites State (backed by /api/wishlist when authenticated)
   const [wishlist, setWishlist] = useState(() => {
     try {
       const saved = localStorage.getItem("unimandi_wishlist");
@@ -86,6 +86,19 @@ export const ListingsProvider = ({ children }) => {
       return [];
     }
   });
+
+  const wishlistQuery = useQuery({
+    queryKey: ["wishlist", currentUser?.id],
+    queryFn: () => wishlistApi.getWishlist(),
+    enabled: Boolean(currentUser),
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (Array.isArray(wishlistQuery.data?.listingIds)) {
+      setWishlist(wishlistQuery.data.listingIds);
+    }
+  }, [wishlistQuery.data]);
 
   // URL-backed feed filters
   const selectedCategory = searchParams.get("cat") || DEFAULT_FILTERS.cat;
@@ -189,10 +202,23 @@ export const ListingsProvider = ({ children }) => {
     }
   }, [wishlist]);
 
-  const toggleWishlist = (listingId) => {
+  const toggleWishlist = async (listingId) => {
+    const currentlySaved = wishlist.includes(listingId);
     setWishlist((prev) =>
-      prev.includes(listingId) ? prev.filter((id) => id !== listingId) : [...prev, listingId]
+      currentlySaved ? prev.filter((id) => id !== listingId) : [...prev, listingId]
     );
+    if (!currentUser) return;
+    try {
+      const res = currentlySaved
+        ? await wishlistApi.removeItem(listingId)
+        : await wishlistApi.saveItem(listingId);
+      if (Array.isArray(res?.listingIds)) {
+        setWishlist(res.listingIds);
+        queryClient.setQueryData(["wishlist", currentUser.id], res);
+      }
+    } catch (err) {
+      console.warn("Wishlist sync warning:", err.message);
+    }
   };
 
   const isItemSaved = (listingId) => wishlist.includes(listingId);
@@ -461,6 +487,17 @@ export const ListingsProvider = ({ children }) => {
     );
   };
 
+  const renewListing = async (id) => {
+    const res = await listingsApi.renewListing(id);
+    const updated = res?.listing;
+    if (updated) {
+      setListingsCache((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...updated } : item))
+      );
+    }
+    return updated;
+  };
+
   const deleteListing = async (id) => {
     await listingsApi.deleteListing(id);
     setListingsCache((prev) => prev.filter((item) => item.id !== id));
@@ -503,6 +540,7 @@ export const ListingsProvider = ({ children }) => {
         addListing,
         updateListing,
         updateListingStatus,
+        renewListing,
         deleteListing,
         refreshListings: () => listingsQuery.refetch(),
       }}

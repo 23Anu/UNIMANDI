@@ -63,6 +63,21 @@ export const updateListingStatus = async (req, res) => {
   return res.json({ success: true, listing: updated });
 };
 
+export const renewListing = async (req, res) => {
+  const { id } = req.params;
+  const existing = await listingRepo.findById(id);
+  if (!existing) {
+    return sendError(res, 404, "LISTING_NOT_FOUND", "Listing not found.");
+  }
+
+  if (existing.userId !== req.user.id && req.user.role !== "admin") {
+    return sendError(res, 403, "FORBIDDEN", "You can only renew your own listings.");
+  }
+
+  const updated = await listingRepo.renew(existing.id);
+  return res.json({ success: true, listing: updated });
+};
+
 export const deleteListing = async (req, res) => {
   const { id } = req.params;
   const existing = await listingRepo.findById(id);

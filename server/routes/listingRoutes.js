@@ -5,6 +5,7 @@ import {
   createListing,
   updateListing,
   updateListingStatus,
+  renewListing,
   deleteListing,
 } from "../controllers/listingController.js";
 import { authenticateJWT } from "../middleware/auth.js";
@@ -40,6 +41,12 @@ router.patch(
   authenticateJWT,
   validate({ params: listingIdParamSchema, body: updateListingStatusSchema }),
   updateListingStatus
+);
+router.post(
+  "/:id/renew",
+  authenticateJWT,
+  validate({ params: listingIdParamSchema }),
+  renewListing
 );
 router.delete("/:id", authenticateJWT, validate({ params: listingIdParamSchema }), deleteListing);
 

@@ -240,6 +240,18 @@ export const listingRepo = {
     return listing;
   },
 
+  async renew(id) {
+    const listing = listings.find((l) => l.id === id);
+    if (!listing) return null;
+
+    const now = new Date().toISOString();
+    listing.status = "Available";
+    listing.createdAt = now;
+    listing.updatedAt = now;
+    saveDB();
+    return listing;
+  },
+
   async deleteById(id) {
     const index = listings.findIndex((l) => l.id === id);
     if (index === -1) return false;

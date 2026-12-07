@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   ShieldCheck,
   Star,
@@ -23,6 +25,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useStore } from "../../context/StoreContext";
 import { VerifiedBadge } from "../common/Badge";
 import { PickupPassModal } from "../store/PickupPassModal";
+import { MyListingsTabs } from "./MyListingsTabs";
+import { userApi } from "../../services/api";
 import { BRANCHES, YEARS, RESIDENCE_TYPES, INDIAN_STATES } from "../../data/seedListings";
 
 const SEMESTERS = [
@@ -39,8 +43,17 @@ const PREFERRED_MEETUPS = [
 ];
 
 export const ProfileView = ({ onNavigateMyListings }) => {
+  const navigate = useNavigate();
   const { currentUser, updateProfile, verifyCollegeEmail, logout } = useAuth();
   const { studentOrders, activePickupPass, setActivePickupPass } = useStore();
+
+  const ratingsQuery = useQuery({
+    queryKey: ["user", "ratings", currentUser?.id],
+    queryFn: () => userApi.getRatings(currentUser.id),
+    enabled: Boolean(currentUser?.id),
+    staleTime: 60_000,
+  });
+  const reviewsReceived = ratingsQuery.data?.ratings || [];
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(currentUser?.name || "");
@@ -554,6 +567,53 @@ export const ProfileView = ({ onNavigateMyListings }) => {
           </div>
         )}
       </div>
+
+      {/* Reviews Received Section */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card text-left">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-display font-bold text-base text-[#1B2A47] flex items-center gap-2">
+            <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+            <span>Peer Reviews Received ({reviewsReceived.length})</span>
+          </h3>
+        </div>
+        {reviewsReceived.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {reviewsReceived.map((rev) => (
+              <div key={rev.id} className="p-4 rounded-2xl border border-slate-200 bg-[#FDFDFB] space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-[#1B2A47]">
+                    {rev.fromUser?.name || "Verified Peer"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    {rev.rating}
+                  </span>
+                </div>
+                {rev.comment && <p className="text-xs text-slate-600 leading-relaxed">{rev.comment}</p>}
+                {Array.isArray(rev.tags) && rev.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {rev.tags.map((t) => (
+                      <span key={t} className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-semibold text-[#1B2A47]">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">
+            No reviews yet — complete a campus deal handshake to build verified peer reviews!
+          </p>
+        )}
+      </div>
+
+      {/* Active / Sold / Saved Tabs directly in Profile */}
+      <MyListingsTabs
+        onOpenPostModal={() => navigate("/post")}
+        onSelectListing={(item) => navigate(`/item/${item.id}`)}
+      />
 
       {/* Shortcut to My Listings */}
       <div className="p-6 rounded-3xl bg-cream-200/60 border border-cream-300 flex items-center justify-between">
