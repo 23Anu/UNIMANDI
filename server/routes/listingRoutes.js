@@ -7,14 +7,40 @@ import {
   updateListingStatus,
   deleteListing,
 } from "../controllers/listingController.js";
+import { authenticateJWT } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { createListingUserLimiter } from "../middleware/rateLimiters.js";
+import {
+  listingIdParamSchema,
+  getListingsQuerySchema,
+  createListingSchema,
+  updateListingSchema,
+  updateListingStatusSchema,
+} from "../validators/schemas.js";
 
 const router = express.Router();
 
-router.get("/", getListings);
-router.get("/:id", getListingById);
-router.post("/", createListing);
-router.put("/:id", updateListing);
-router.patch("/:id/status", updateListingStatus);
-router.delete("/:id", deleteListing);
+router.get("/", validate({ query: getListingsQuerySchema }), getListings);
+router.get("/:id", validate({ params: listingIdParamSchema }), getListingById);
+router.post(
+  "/",
+  authenticateJWT,
+  createListingUserLimiter,
+  validate({ body: createListingSchema }),
+  createListing
+);
+router.put(
+  "/:id",
+  authenticateJWT,
+  validate({ params: listingIdParamSchema, body: updateListingSchema }),
+  updateListing
+);
+router.patch(
+  "/:id/status",
+  authenticateJWT,
+  validate({ params: listingIdParamSchema, body: updateListingStatusSchema }),
+  updateListingStatus
+);
+router.delete("/:id", authenticateJWT, validate({ params: listingIdParamSchema }), deleteListing);
 
 export default router;

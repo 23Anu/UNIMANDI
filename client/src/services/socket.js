@@ -18,7 +18,8 @@ export const getSocket = () => {
 
     socketInstance = io(socketUrl, {
       transports: ["websocket", "polling"],
-      autoConnect: true,
+      withCredentials: true,
+      autoConnect: false,
       reconnectionAttempts: 10,
       reconnectionDelay: 1500,
     });
@@ -39,23 +40,38 @@ export const getSocket = () => {
   return socketInstance;
 };
 
-export const registerUserSocket = (userId) => {
+export const connectSocket = () => {
   const socket = getSocket();
-  if (socket && userId) {
-    socket.emit("register_user", userId);
+  if (!socket.connected) {
+    socket.connect();
+  }
+  return socket;
+};
+
+export const resetSocket = () => {
+  if (socketInstance) {
+    socketInstance.disconnect();
+    socketInstance = null;
+  }
+};
+
+export const registerUserSocket = () => {
+  const socket = getSocket();
+  if (socket && socket.connected) {
+    socket.emit("register_user");
   }
 };
 
 export const joinChatRoom = (chatId) => {
   const socket = getSocket();
-  if (socket && chatId) {
+  if (socket && chatId && socket.connected) {
     socket.emit("join_chat", chatId);
   }
 };
 
 export const leaveChatRoom = (chatId) => {
   const socket = getSocket();
-  if (socket && chatId) {
+  if (socket && chatId && socket.connected) {
     socket.emit("leave_chat", chatId);
   }
 };

@@ -1,23 +1,35 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
+const extractErrorMessage = (data, res) => {
+  if (data?.error && typeof data.error === "object" && data.error.message) {
+    return data.error.message;
+  }
+  if (typeof data?.error === "string") {
+    return data.error;
+  }
+  if (data?.message) {
+    return data.message;
+  }
+  return `API Error: ${res.status}`;
+};
+
 const request = async (url, options = {}) => {
-  const token = localStorage.getItem("unimandi_auth_token");
   const headers = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
 
   try {
     const res = await fetch(`${API_BASE}${url}`, {
       ...options,
+      credentials: "include",
       headers,
     });
 
     let data;
     try {
       data = await res.json();
-    } catch (parseError) {
+    } catch {
       if (!res.ok) {
         throw new Error(`Server returned ${res.status}: ${res.statusText}`);
       }
@@ -25,7 +37,7 @@ const request = async (url, options = {}) => {
     }
 
     if (!res.ok) {
-      throw new Error(data.error || data.message || `API Error: ${res.status}`);
+      throw new Error(extractErrorMessage(data, res));
     }
     return data;
   } catch (error) {
@@ -44,6 +56,7 @@ export const authApi = {
   getAllUsers: () => request("/auth/users"),
   storeLogin: (passcode) =>
     request("/auth/store-login", { method: "POST", body: JSON.stringify({ passcode }) }),
+  logout: () => request("/auth/logout", { method: "POST" }),
 };
 
 // 2. Listings API
@@ -82,40 +95,40 @@ export const listingsApi = {
 
 // 3. Chat & Offer Negotiation API
 export const chatApi = {
-  getUserChats: (userId) => request(`/chats?userId=${userId}`),
-  startOrGetChat: (listingId, buyerId) =>
+  getUserChats: () => request("/chats"),
+  startOrGetChat: (listingId) =>
     request("/chats", {
       method: "POST",
-      body: JSON.stringify({ listingId, buyerId }),
+      body: JSON.stringify({ listingId }),
     }),
   getMessages: (chatId) => request(`/chats/${chatId}/messages`),
-  sendMessage: (chatId, { senderId, text, type = "text", offerAmount = null }) =>
+  sendMessage: (chatId, { id, text, type = "text", offerAmount = null }) =>
     request(`/chats/${chatId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ senderId, text, type, offerAmount }),
+      body: JSON.stringify({ id, text, type, offerAmount }),
     }),
-  makeOffer: (chatId, { offeredBy, amount, note }) =>
+  makeOffer: (chatId, { amount, note, isFinalPrice = false }) =>
     request(`/chats/${chatId}/offer`, {
       method: "POST",
-      body: JSON.stringify({ offeredBy, amount, note }),
+      body: JSON.stringify({ amount, note, isFinalPrice }),
     }),
-  respondOffer: (chatId, { responderId, action, counterAmount }) =>
+  respondOffer: (chatId, { action, counterAmount, note }) =>
     request(`/chats/${chatId}/offer/respond`, {
       method: "POST",
-      body: JSON.stringify({ responderId, action, counterAmount }),
+      body: JSON.stringify({ action, counterAmount, note }),
     }),
 };
 
 // 4. Two-Sided Deals API
 export const dealApi = {
-  confirmDeal: (listingId, userId) =>
+  confirmDeal: (listingId, payload = {}) =>
     request(`/deals/${listingId}/confirm`, {
       method: "POST",
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify(payload),
     }),
 };
 
-// 5. Kampus SAC Store & Essentials API
+// 5. SAC Store & Essentials API
 export const storeApi = {
   getProducts: (params = {}) => {
     const query = new URLSearchParams(params).toString();
@@ -154,20 +167,20 @@ export const ratingApi = {
       method: "POST",
       body: JSON.stringify(ratingData),
     }),
-  getUserRatingSummary: (userId) => request(`/ratings/user/${userId}`),
+  getUserRatingSummary: (userId) => request(`/ratings/${userId}`),
 };
 
 // 7. Safety & Moderation API
 export const safetyApi = {
   report: (reportData) =>
-    request("/safety/report", {
+    request("/safety/reports", {
       method: "POST",
       body: JSON.stringify(reportData),
     }),
-  blockUser: (targetUserId, currentUserId) =>
-    request(`/safety/block/${targetUserId}`, {
+  blockUser: (targetUserId) =>
+    request(`/safety/users/${targetUserId}/block`, {
       method: "POST",
-      body: JSON.stringify({ currentUserId }),
+      body: JSON.stringify({}),
     }),
 };
 
@@ -179,10 +192,11 @@ export const uploadApi = {
 
     const res = await fetch(`${API_BASE}/upload/single`, {
       method: "POST",
+      credentials: "include",
       body: formData,
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Upload failed");
+    if (!res.ok) throw new Error(extractErrorMessage(data, res));
     return data;
   },
   uploadMultiple: async (files) => {
@@ -193,10 +207,11 @@ export const uploadApi = {
 
     const res = await fetch(`${API_BASE}/upload/multiple`, {
       method: "POST",
+      credentials: "include",
       body: formData,
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Upload failed");
+    if (!res.ok) throw new Error(extractErrorMessage(data, res));
     return data;
   },
 };

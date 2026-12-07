@@ -26,7 +26,7 @@ export const Navbar = ({
   onSelectTab,
   activeTab
 }) => {
-  const { currentUser, registeredUsers, switchUser, logout } = useAuth();
+  const { currentUser, registeredUsers = [], switchUser, logout } = useAuth();
   const { chats } = useChat();
   const { wishlist } = useListings();
   const { orders } = useStore();

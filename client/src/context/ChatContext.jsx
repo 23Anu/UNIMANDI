@@ -152,8 +152,8 @@ export const ChatProvider = ({ children }) => {
   const fetchLiveChats = async () => {
     if (!currentUser) return;
     try {
-      const res = await chatApi.getUserChats(currentUser.id);
-      if (res?.chats && res.chats.length > 0) {
+      const res = await chatApi.getUserChats();
+      if (res?.chats) {
         setChats(res.chats);
       }
     } catch (err) {
@@ -309,7 +309,7 @@ export const ChatProvider = ({ children }) => {
     setIsChatOpen(true);
 
     try {
-      const res = await chatApi.startOrGetChat(listingId, currentUser.id);
+      const res = await chatApi.startOrGetChat(listingId);
       const chat = res.chat;
 
       setChats((prev) => {
@@ -490,7 +490,7 @@ export const ChatProvider = ({ children }) => {
     // Call REST API
     const chat = chats.find((c) => c.id === chatId);
     if (chat) {
-      dealApi.confirmDeal(chat.listingId, { userId: currentUser.id, agreedPrice: numPrice }).catch((err) =>
+      dealApi.confirmDeal(chat.listingId, { chatId: chat.id, agreedPrice: numPrice }).catch((err) =>
         console.warn("Deal confirm API error:", err.message)
       );
     }

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { authApi } from "../services/api";
-import { registerUserSocket, getSocket } from "../services/socket";
+import { connectSocket, resetSocket, registerUserSocket } from "../services/socket";
 
 const AuthContext = createContext();
 
@@ -9,7 +9,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const saved = sessionStorage.getItem("unimandi_session_user");
       return saved ? JSON.parse(saved) : null;
-    } catch (e) {
+    } catch {
       return null;
     }
   });
@@ -19,98 +19,120 @@ export const AuthProvider = ({ children }) => {
       const saved = sessionStorage.getItem("unimandi_session_user");
       const user = saved ? JSON.parse(saved) : null;
       return user ? !user.isProfileComplete : false;
-    } catch (e) {
+    } catch {
       return false;
     }
   });
 
-  // Sync user state and register socket
+  // Verify active httpOnly cookie session on initial load
+  useEffect(() => {
+    let cancelled = false;
+    // Remove any legacy localStorage token from prior versions
+    try {
+      localStorage.removeItem("unimandi_auth_token");
+    } catch {
+      // ignore storage errors
+    }
+
+    authApi
+      .getMe()
+      .then((res) => {
+        if (!cancelled && res?.user) {
+          setCurrentUser(res.user);
+          setNeedsProfileSetup(!res.user.isProfileComplete);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCurrentUser(null);
+          setNeedsProfileSetup(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Sync user state and authenticated socket connection
   useEffect(() => {
     try {
       if (currentUser) {
         sessionStorage.setItem("unimandi_session_user", JSON.stringify(currentUser));
         setNeedsProfileSetup(!currentUser.isProfileComplete);
 
-        const socket = getSocket();
-        socket.on("connect", () => {
-          registerUserSocket(currentUser.id);
-        });
-        registerUserSocket(currentUser.id);
+        const socket = connectSocket();
+        socket.on("connect", registerUserSocket);
+        if (socket.connected) {
+          registerUserSocket();
+        }
+        return () => {
+          socket.off("connect", registerUserSocket);
+        };
       } else {
         sessionStorage.removeItem("unimandi_session_user");
         setNeedsProfileSetup(false);
+        resetSocket();
       }
-    } catch (e) { }
+    } catch {
+      // ignore storage errors
+    }
+    return undefined;
   }, [currentUser]);
 
-  // ── Google OAuth Login (Real) ────────────────────────────────────────────────
+  // ── Google OAuth Login (Students) ────────────────────────────────────────────
   const loginWithGoogle = async (credential) => {
-    try {
-      const res = await authApi.googleVerify(credential);
-      if (res.token) {
-        localStorage.setItem("unimandi_auth_token", res.token);
-      }
-      const user = res.user;
-      setCurrentUser(user);
-      setNeedsProfileSetup(!user.isProfileComplete);
-      return user;
-    } catch (err) {
-      console.error("Google login error:", err);
-      throw err;
-    }
+    const res = await authApi.googleVerify(credential);
+    resetSocket();
+    const user = res.user;
+    setCurrentUser(user);
+    setNeedsProfileSetup(!user.isProfileComplete);
+    return user;
   };
 
-  // ── Store Operator Passcode Login ────────────────────────────────────────────
+  // ── Store Operator Passcode Login (/store-login) ─────────────────────────────
   const loginAsStoreOperator = async (passcode) => {
-    try {
-      const res = await authApi.storeLogin(passcode);
-      if (res.token) {
-        localStorage.setItem("unimandi_auth_token", res.token);
-      }
-      const user = res.user;
-      setCurrentUser(user);
-      setNeedsProfileSetup(false);
-      return user;
-    } catch (err) {
-      console.error("Store login error:", err);
-      throw err;
+    const res = await authApi.storeLogin(passcode);
+    resetSocket();
+    const user = res.user;
+    setCurrentUser(user);
+    setNeedsProfileSetup(false);
+    if (window.location.pathname === "/store-login") {
+      window.history.replaceState({}, "", "/");
     }
+    return user;
   };
 
   // ── Complete Onboarding Profile ──────────────────────────────────────────────
   const completeFullProfile = async (profileData) => {
     if (!currentUser) return;
-    try {
-      const res = await authApi.completeProfile({
-        userId: currentUser.id,
-        ...profileData,
-      });
-      const updated = res.user || {
-        ...currentUser,
-        ...profileData,
-        isProfileComplete: true,
-      };
-      setCurrentUser(updated);
-      setNeedsProfileSetup(false);
-    } catch (err) {
-      console.error("Complete profile error:", err);
-      const updated = { ...currentUser, ...profileData, isProfileComplete: true };
-      setCurrentUser(updated);
-      setNeedsProfileSetup(false);
-    }
+    const res = await authApi.completeProfile(profileData);
+    const updated = res.user || {
+      ...currentUser,
+      ...profileData,
+      isProfileComplete: true,
+    };
+    setCurrentUser(updated);
+    setNeedsProfileSetup(false);
+    return updated;
   };
 
-  // ── Update Profile (local) ───────────────────────────────────────────────────
+  // ── Update Profile (local sync after API save) ───────────────────────────────
   const updateProfile = (updates) => {
     if (!currentUser) return;
     setCurrentUser((prev) => ({ ...prev, ...updates }));
   };
 
   // ── Logout ───────────────────────────────────────────────────────────────────
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Clear local session regardless
+    }
+    resetSocket();
     setCurrentUser(null);
     setNeedsProfileSetup(false);
-    localStorage.removeItem("unimandi_auth_token");
     sessionStorage.removeItem("unimandi_session_user");
   };
 

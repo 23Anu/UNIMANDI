@@ -3,6 +3,8 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
+import { authenticateJWT } from "../middleware/auth.js";
+import { sendError } from "../utils/errors.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,22 +14,32 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+const ALLOWED_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
+
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
+  destination: (_req, _file, cb) => {
     cb(null, uploadDir);
   },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname) || ".jpg";
+  filename: (_req, file, cb) => {
+    const rawExt = path.extname(file.originalname || "").toLowerCase();
+    const ext = ALLOWED_EXTS.has(rawExt) ? rawExt : ".jpg";
     const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
     cb(null, uniqueSuffix);
   },
 });
 
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith("image/")) {
+const fileFilter = (_req, file, cb) => {
+  if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error("Only image files are allowed"), false);
+    cb(new Error("Only JPEG, PNG, WEBP, and GIF images are allowed"), false);
   }
 };
 
@@ -39,33 +51,39 @@ const upload = multer({
 
 const router = express.Router();
 
+router.use(authenticateJWT);
+
 // Single image upload
 router.post("/single", upload.single("image"), (req, res) => {
   if (!req.file) {
-    return res.status(400).json({ error: "No image file provided" });
+    return sendError(res, 400, "NO_FILE", "No image file provided.");
   }
 
   const fileUrl = `/uploads/${req.file.filename}`;
-  res.json({
+  return res.json({
     success: true,
     url: fileUrl,
     filename: req.file.filename,
-    size: req.file.size
+    size: req.file.size,
   });
 });
 
 // Multiple image upload (up to 5 images per listing)
 router.post("/multiple", upload.array("images", 5), (req, res) => {
   if (!req.files || req.files.length === 0) {
-    return res.status(400).json({ error: "No image files provided" });
+    return sendError(res, 400, "NO_FILES", "No image files provided.");
   }
 
   const urls = req.files.map((file) => `/uploads/${file.filename}`);
-  res.json({
+  return res.json({
     success: true,
     urls,
-    count: urls.length
+    count: urls.length,
   });
+});
+
+router.use((err, _req, res, _next) => {
+  return sendError(res, 400, "UPLOAD_ERROR", err.message || "File upload failed.");
 });
 
 export default router;

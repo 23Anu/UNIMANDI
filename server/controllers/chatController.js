@@ -1,13 +1,26 @@
 import { chats, listings, users, saveDB } from "../data/store.js";
 import { getIO } from "../socket.js";
+import { sendError } from "../utils/errors.js";
+
+const toPublicChatPeer = (user) =>
+  user
+    ? {
+        id: user.id,
+        name: user.name,
+        branch: user.branch,
+        year: user.year,
+        isVerified: Boolean(user.isVerified),
+        avatar: user.avatar,
+        trustScore: user.trustScore,
+      }
+    : null;
+
+const isChatParticipant = (chat, userId) =>
+  chat.buyerId === userId || chat.sellerId === userId;
 
 export const getChatsForUser = (req, res) => {
-  const { userId } = req.query;
-  if (!userId) {
-    return res.status(400).json({ error: "userId query parameter is required" });
-  }
-
-  const userChats = chats.filter((c) => c.buyerId === userId || c.sellerId === userId);
+  const userId = req.user.id;
+  const userChats = chats.filter((c) => isChatParticipant(c, userId));
 
   const enriched = userChats.map((c) => {
     const listing = listings.find((l) => l.id === c.listingId);
@@ -17,38 +30,27 @@ export const getChatsForUser = (req, res) => {
     return {
       ...c,
       listing: listing || null,
-      otherUser: otherUser ? {
-        id: otherUser.id,
-        name: otherUser.name,
-        branch: otherUser.branch,
-        isVerified: otherUser.isVerified,
-        avatar: otherUser.avatar,
-        trustScore: otherUser.trustScore
-      } : null,
-      lastMessage: c.messages[c.messages.length - 1] || null
+      otherUser: toPublicChatPeer(otherUser),
+      lastMessage: c.messages[c.messages.length - 1] || null,
     };
   });
 
-  // Sort by recent activity
   enriched.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
 
-  res.json({ chats: enriched });
+  return res.json({ chats: enriched });
 };
 
 export const startOrGetChat = (req, res) => {
-  const { listingId, buyerId } = req.body;
+  const buyerId = req.user.id;
+  const { listingId } = req.body;
   const listing = listings.find((l) => l.id === listingId);
 
   if (!listing) {
-    return res.status(404).json({ error: "Listing not found" });
+    return sendError(res, 404, "LISTING_NOT_FOUND", "Listing not found.");
   }
 
-  // If user is owner testing their own listing, pair with another student or find existing chat
-  let targetBuyerId = buyerId;
-  let targetSellerId = listing.userId;
-
   if (listing.userId === buyerId) {
-    // Find if someone else chatted about this item
+    // Allow seller to retrieve an existing inquiry on their listing if one exists, otherwise reject self-chat
     const existing = chats.find((c) => c.listingId === listingId && c.sellerId === buyerId);
     if (existing) {
       const otherUser = users.find((u) => u.id === existing.buyerId);
@@ -57,28 +59,33 @@ export const startOrGetChat = (req, res) => {
         chat: {
           ...existing,
           listing,
-          otherUser,
+          otherUser: toPublicChatPeer(otherUser),
         },
       });
     }
-    // Otherwise create demo inquiry from another student
-    targetBuyerId = buyerId === "user_1" ? "user_3" : "user_1";
-    targetSellerId = buyerId;
+    return sendError(
+      res,
+      400,
+      "SELF_CHAT_NOT_ALLOWED",
+      "You cannot start a buyer chat on your own listing."
+    );
   }
+
+  const sellerId = listing.userId;
 
   let chat = chats.find(
     (c) =>
       c.listingId === listingId &&
-      ((c.buyerId === targetBuyerId && c.sellerId === targetSellerId) ||
-        (c.buyerId === targetSellerId && c.sellerId === targetBuyerId))
+      c.buyerId === buyerId &&
+      c.sellerId === sellerId
   );
 
   if (!chat) {
     chat = {
       id: `chat_${Date.now()}`,
       listingId,
-      buyerId: targetBuyerId,
-      sellerId: targetSellerId,
+      buyerId,
+      sellerId,
       activeOffer: null,
       dealConfirmation: {
         buyerConfirmed: false,
@@ -88,7 +95,7 @@ export const startOrGetChat = (req, res) => {
       messages: [
         {
           id: `msg_${Date.now()}`,
-          senderId: targetBuyerId,
+          senderId: buyerId,
           type: "text",
           text: `Hi! I am interested in your "${listing.title}". Is it still available?`,
           timestamp: new Date().toISOString(),
@@ -100,22 +107,20 @@ export const startOrGetChat = (req, res) => {
     saveDB();
   }
 
-  const otherUserId = chat.buyerId === buyerId ? chat.sellerId : chat.buyerId;
-  const otherUser = users.find((u) => u.id === otherUserId) || {
-    id: otherUserId,
-    name: "Campus Student",
-    branch: "Engineering",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-    isVerified: true,
-    trustScore: 4.8,
-  };
+  const otherUser = users.find((u) => u.id === sellerId);
 
-  res.json({
+  return res.json({
     success: true,
     chat: {
       ...chat,
       listing,
-      otherUser,
+      otherUser: toPublicChatPeer(otherUser) || {
+        id: sellerId,
+        name: "Campus Student",
+        branch: "Engineering",
+        isVerified: true,
+        trustScore: 4.8,
+      },
     },
   });
 };
@@ -125,29 +130,38 @@ export const getMessages = (req, res) => {
   const chat = chats.find((c) => c.id === id);
 
   if (!chat) {
-    return res.status(404).json({ error: "Chat not found" });
+    return sendError(res, 404, "CHAT_NOT_FOUND", "Chat not found.");
+  }
+
+  if (!isChatParticipant(chat, req.user.id) && req.user.role !== "admin") {
+    return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
   }
 
   const listing = listings.find((l) => l.id === chat.listingId);
   const buyer = users.find((u) => u.id === chat.buyerId);
   const seller = users.find((u) => u.id === chat.sellerId);
 
-  res.json({
+  return res.json({
     chat,
     listing,
-    buyer,
-    seller,
-    messages: chat.messages
+    buyer: toPublicChatPeer(buyer),
+    seller: toPublicChatPeer(seller),
+    messages: chat.messages,
   });
 };
 
 export const sendMessage = (req, res) => {
   const { id } = req.params;
-  const { senderId, text, type = "text", offerAmount = null } = req.body;
+  const senderId = req.user.id;
+  const { text, type = "text", offerAmount = null } = req.body;
 
   const chat = chats.find((c) => c.id === id);
   if (!chat) {
-    return res.status(404).json({ error: "Chat not found" });
+    return sendError(res, 404, "CHAT_NOT_FOUND", "Chat not found.");
+  }
+
+  if (!isChatParticipant(chat, senderId)) {
+    return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
   }
 
   const cleanText = text.trim();
@@ -163,19 +177,18 @@ export const sendMessage = (req, res) => {
   }
 
   const newMessage = {
-    id: req.body.id || `msg_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+    id: req.body.id || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     senderId,
     type,
     offerAmount,
     text: cleanText,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   };
 
   chat.messages.push(newMessage);
   chat.updatedAt = new Date().toISOString();
   saveDB();
 
-  // Socket notification
   const io = getIO();
   if (io) {
     io.to(`chat_${id}`).emit("new_message", { chatId: id, message: newMessage, chat });
@@ -183,20 +196,30 @@ export const sendMessage = (req, res) => {
     io.to(`user_${recipientId}`).emit("chat_notification", {
       chatId: id,
       text: newMessage.text,
-      timestamp: newMessage.timestamp
+      timestamp: newMessage.timestamp,
     });
   }
 
-  res.status(201).json({ success: true, message: newMessage, chat });
+  return res.status(201).json({ success: true, message: newMessage, chat });
 };
 
 export const makeOffer = (req, res) => {
   const { id } = req.params;
-  const { offeredBy, amount, note, isFinalPrice = false } = req.body;
+  const offeredBy = req.user.id;
+  const { amount, note, isFinalPrice = false } = req.body;
 
   const chat = chats.find((c) => c.id === id);
   if (!chat) {
-    return res.status(404).json({ error: "Chat not found" });
+    return sendError(res, 404, "CHAT_NOT_FOUND", "Chat not found.");
+  }
+
+  if (!isChatParticipant(chat, offeredBy)) {
+    return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
+  }
+
+  const listing = listings.find((l) => l.id === chat.listingId);
+  if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
+    return sendError(res, 400, "LISTING_CLOSED", "Cannot make an offer on a completed listing.");
   }
 
   const numAmount = Number(amount);
@@ -206,20 +229,20 @@ export const makeOffer = (req, res) => {
     status: "pending",
     counterAmount: null,
     isFinalPrice: !!isFinalPrice,
-    note: note || ""
+    note: note || "",
   };
 
   const offerMessage = {
-    id: `msg_offer_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+    id: `msg_offer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     senderId: offeredBy,
     type: "offer",
     offerAmount: numAmount,
     isFinalPrice: !!isFinalPrice,
     note: note || "",
-    text: note 
+    text: note
       ? `🤝 ${isFinalPrice ? "Set Final Deal Price" : "Proposed Offer"}: ₹${numAmount.toLocaleString("en-IN")} ("${note}")`
       : `🤝 ${isFinalPrice ? "Set Final Deal Price" : "Proposed Offer"}: ₹${numAmount.toLocaleString("en-IN")}`,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   };
 
   chat.messages.push(offerMessage);
@@ -228,7 +251,12 @@ export const makeOffer = (req, res) => {
 
   const io = getIO();
   if (io) {
-    io.to(`chat_${id}`).emit("offer_updated", { chatId: id, activeOffer: chat.activeOffer, message: offerMessage, chat });
+    io.to(`chat_${id}`).emit("offer_updated", {
+      chatId: id,
+      activeOffer: chat.activeOffer,
+      message: offerMessage,
+      chat,
+    });
     const recipientId = chat.buyerId === offeredBy ? chat.sellerId : chat.buyerId;
     io.to(`user_${recipientId}`).emit("offer_notification", {
       chatId: id,
@@ -236,20 +264,33 @@ export const makeOffer = (req, res) => {
       amount: numAmount,
       isFinalPrice: !!isFinalPrice,
       note: note || "",
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   }
 
-  res.json({ success: true, activeOffer: chat.activeOffer, message: offerMessage });
+  return res.json({ success: true, activeOffer: chat.activeOffer, message: offerMessage });
 };
 
 export const respondOffer = (req, res) => {
   const { id } = req.params;
-  const { responderId, action, counterAmount, note } = req.body;
+  const responderId = req.user.id;
+  const { action, counterAmount, note } = req.body;
 
   const chat = chats.find((c) => c.id === id);
   if (!chat || !chat.activeOffer) {
-    return res.status(404).json({ error: "Chat or active offer not found" });
+    return sendError(res, 404, "OFFER_NOT_FOUND", "Chat or active offer not found.");
+  }
+
+  if (!isChatParticipant(chat, responderId)) {
+    return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
+  }
+
+  if (chat.activeOffer.status !== "pending") {
+    return sendError(res, 400, "OFFER_NOT_PENDING", "This offer has already been resolved.");
+  }
+
+  if (chat.activeOffer.offeredBy === responderId) {
+    return sendError(res, 403, "FORBIDDEN", "You cannot respond to your own offer.");
   }
 
   const responder = users.find((u) => u.id === responderId);
@@ -273,11 +314,11 @@ export const respondOffer = (req, res) => {
   }
 
   const responseMsg = {
-    id: `msg_sys_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+    id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     senderId: "system",
     type: "system",
     text: systemMsgText,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   };
 
   chat.messages.push(responseMsg);
@@ -286,8 +327,19 @@ export const respondOffer = (req, res) => {
 
   const io = getIO();
   if (io) {
-    io.to(`chat_${id}`).emit("offer_updated", { chatId: id, activeOffer: chat.activeOffer, message: responseMsg, chat, finalAmount: chat.finalAmount });
+    io.to(`chat_${id}`).emit("offer_updated", {
+      chatId: id,
+      activeOffer: chat.activeOffer,
+      message: responseMsg,
+      chat,
+      finalAmount: chat.finalAmount,
+    });
   }
 
-  res.json({ success: true, activeOffer: chat.activeOffer, message: responseMsg, finalAmount: chat.finalAmount });
+  return res.json({
+    success: true,
+    activeOffer: chat.activeOffer,
+    message: responseMsg,
+    finalAmount: chat.finalAmount,
+  });
 };

@@ -309,10 +309,7 @@ export const ListingsProvider = ({ children }) => {
 
   const addListing = async (newListingData) => {
     try {
-      const res = await listingsApi.createListing({
-        userId: currentUser?.id || "user_1",
-        ...newListingData,
-      });
+      const res = await listingsApi.createListing(newListingData);
       const createdItem = res.listing;
       setListings((prev) => [createdItem, ...prev]);
       return createdItem;

@@ -87,7 +87,7 @@ export const StoreProvider = ({ children }) => {
     try {
       const [prodRes, orderRes] = await Promise.all([
         storeApi.getProducts().catch(() => ({ products: [] })),
-        storeApi.getOrders().catch(() => ({ orders: [] })),
+        currentUser ? storeApi.getOrders().catch(() => ({ orders: [] })) : Promise.resolve({ orders: [] }),
       ]);
 
       if (prodRes.products && prodRes.products.length > 0) {

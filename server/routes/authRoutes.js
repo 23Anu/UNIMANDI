@@ -5,19 +5,35 @@ import {
   completeProfile,
   getAllUsers,
   storeLogin,
+  logout,
 } from "../controllers/authController.js";
+import { authenticateJWT, requireRole } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import {
+  googleVerifySchema,
+  storeLoginSchema,
+  completeProfileSchema,
+} from "../validators/schemas.js";
 
 const router = express.Router();
 
-// ── Google OAuth (Primary Auth) ───────────────────────────────────────────────
-router.post("/google-verify", googleVerify); // POST /api/auth/google-verify
+// ── Google OAuth (Primary Student Auth) ──────────────────────────────────────
+router.post("/google-verify", validate({ body: googleVerifySchema }), googleVerify);
 
-// ── Store Operator Passcode Login ─────────────────────────────────────────────
-router.post("/store-login", storeLogin);     // POST /api/auth/store-login
+// ── Store Operator Passcode Login ────────────────────────────────────────────
+router.post("/store-login", validate({ body: storeLoginSchema }), storeLogin);
 
-// ── Session & Profile ─────────────────────────────────────────────────────────
-router.get("/me", getMe);                    // GET  /api/auth/me
-router.post("/complete-profile", completeProfile); // POST /api/auth/complete-profile
-router.get("/users", getAllUsers);           // GET  /api/auth/users
+// ── Logout ───────────────────────────────────────────────────────────────────
+router.post("/logout", logout);
+
+// ── Session & Profile ────────────────────────────────────────────────────────
+router.get("/me", authenticateJWT, getMe);
+router.post(
+  "/complete-profile",
+  authenticateJWT,
+  validate({ body: completeProfileSchema }),
+  completeProfile
+);
+router.get("/users", authenticateJWT, requireRole("admin"), getAllUsers);
 
 export default router;

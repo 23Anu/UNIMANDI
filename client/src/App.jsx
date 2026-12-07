@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Navbar } from "./components/layout/Navbar";
 import { MobileBottomNav } from "./components/layout/MobileBottomNav";
 import { Footer } from "./components/layout/Footer";
@@ -17,6 +17,7 @@ import { RatingModal } from "./components/profile/RatingModal";
 import { ReportBlockModal } from "./components/safety/ReportBlockModal";
 import { EmptyState } from "./components/common/EmptyState";
 import { LoginScreen } from "./components/auth/LoginScreen";
+import { StoreLoginScreen } from "./components/auth/StoreLoginScreen";
 import { CompleteProfileScreen } from "./components/auth/CompleteProfileScreen";
 import { TanishStoreView } from "./components/store/TanishStoreView";
 import { TanishMerchantDashboard } from "./components/store/TanishMerchantDashboard";
@@ -43,10 +44,25 @@ function MainContent() {
   const [selectedListing, setSelectedListing] = useState(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [reportListing, setReportListing] = useState(null);
+  const [authPath, setAuthPath] = useState(() => window.location.pathname);
 
-  // If user is not authenticated, show Login / Onboarding screen first!
+  useEffect(() => {
+    const handlePopState = () => setAuthPath(window.location.pathname);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const navigateAuthPath = (path) => {
+    window.history.pushState({}, "", path);
+    setAuthPath(path);
+  };
+
+  // If user is not authenticated, show Student Login or /store-login
   if (!currentUser) {
-    return <LoginScreen />;
+    if (authPath === "/store-login") {
+      return <StoreLoginScreen onBackToStudentLogin={() => navigateAuthPath("/")} />;
+    }
+    return <LoginScreen onNavigateStoreLogin={() => navigateAuthPath("/store-login")} />;
   }
 
   // If student needs to complete their full profile (email & phone verification, hostel, roll no, branch)
