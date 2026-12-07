@@ -20,8 +20,10 @@ export const getSocket = () => {
       transports: ["websocket", "polling"],
       withCredentials: true,
       autoConnect: false,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1500,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
     });
 
     socketInstance.on("connect", () => {

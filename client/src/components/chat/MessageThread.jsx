@@ -20,7 +20,10 @@ import {
   FileCheck,
   ChevronDown,
   Info,
-  Flame
+  Flame,
+  Flag,
+  AlertTriangle,
+  WifiOff
 } from "lucide-react";
 import { QuickReplies } from "./QuickReplies";
 import { DealReceiptModal } from "./DealReceiptModal";
@@ -30,7 +33,15 @@ import { useAuth } from "../../context/AuthContext";
 import { useChat } from "../../context/ChatContext";
 import { useListings } from "../../context/ListingsContext";
 import { StatusBadge } from "../common/Badge";
-import { storeApi } from "../../services/api";
+import { storeApi, safetyApi } from "../../services/api";
+
+const CAMPUS_MEETUP_SPOTS = [
+  "Central Library Entrance",
+  "SAC Counter #2",
+  "Main Canteen",
+  "Academic Block Quad",
+  "Hostel Main Gate",
+];
 
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80";
 
@@ -41,10 +52,19 @@ const formatINR = (val) => {
 
 export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
   const { currentUser } = useAuth();
-  const { sendMessage, makeOffer, respondToOffer, confirmDeal, isTyping } = useChat();
+  const {
+    sendMessage,
+    makeOffer,
+    respondToOffer,
+    confirmDeal,
+    isTyping,
+    remoteTypingUser,
+    connectionStatus,
+    outboxCount,
+    chatError,
+    clearChatError,
+  } = useChat();
   const { updateListingStatus } = useListings();
-
-  if (!chat) return null;
 
   const currentUserId = currentUser?.id || "guest";
   const [inputMessage, setInputMessage] = useState("");
@@ -52,9 +72,11 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [showPickupPassModal, setShowPickupPassModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showMeetupPicker, setShowMeetupPicker] = useState(false);
+  const [reportedMsgIds, setReportedMsgIds] = useState({});
 
-  const listingPrice = chat.listing?.price ? Number(chat.listing.price) : 0;
-  const currentProposed = (chat.activeOffer?.amount != null)
+  const listingPrice = chat?.listing?.price ? Number(chat.listing.price) : 0;
+  const currentProposed = (chat?.activeOffer?.amount != null)
     ? Number(chat.activeOffer.amount)
     : (listingPrice > 0 ? Math.round(listingPrice * 0.9) : 100);
 
@@ -71,6 +93,46 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
   const [isGeneratingPass, setIsGeneratingPass] = useState(false);
 
   const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chat?.messages, isTyping, remoteTypingUser]);
+
+  useEffect(() => {
+    if (chat?.activeOffer?.amount != null) {
+      setNegotiatePrice(Number(chat.activeOffer.amount));
+    } else if (chat?.listing?.price) {
+      setNegotiatePrice(Math.round(Number(chat.listing.price) * 0.85));
+    }
+  }, [chat?.activeOffer?.amount, chat?.listing?.price]);
+
+  if (!chat) return null;
+
+  const isBuyer = chat.buyerId === currentUserId;
+  const isSeller = chat.sellerId === currentUserId;
+
+  const userConfirmed = isBuyer
+    ? chat.dealConfirmation?.buyerConfirmed
+    : chat.dealConfirmation?.sellerConfirmed;
+
+  const otherConfirmed = isBuyer
+    ? chat.dealConfirmation?.sellerConfirmed
+    : chat.dealConfirmation?.buyerConfirmed;
+
+  const isBothConfirmed =
+    Boolean(chat.dealConfirmation?.buyerConfirmed && chat.dealConfirmation?.sellerConfirmed);
+
+  const finalAgreedAmount =
+    chat.finalAmount ||
+    (chat.activeOffer?.status === "accepted" && chat.activeOffer?.amount != null
+      ? chat.activeOffer.amount
+      : null);
+
+  const isOfferExpired = Boolean(
+    chat.activeOffer?.status === "expired" ||
+      (chat.activeOffer?.expiresAt &&
+        new Date(chat.activeOffer.expiresAt).getTime() <= Date.now())
+  );
 
   const handleDummyPayment = () => {
     const finalPrice = Number(finalAgreedAmount || chat.listing?.price || 0);
@@ -110,50 +172,48 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
     rzp.open();
   };
 
-  const isBuyer = chat.buyerId === currentUserId;
-  const isSeller = chat.sellerId === currentUserId;
-
-  const userConfirmed = isBuyer
-    ? chat.dealConfirmation?.buyerConfirmed
-    : chat.dealConfirmation?.sellerConfirmed;
-
-  const otherConfirmed = isBuyer
-    ? chat.dealConfirmation?.sellerConfirmed
-    : chat.dealConfirmation?.buyerConfirmed;
-
-  const isBothConfirmed =
-    Boolean(chat.dealConfirmation?.buyerConfirmed && chat.dealConfirmation?.sellerConfirmed);
-
-  const finalAgreedAmount = chat.finalAmount || (chat.activeOffer?.status === "accepted" && chat.activeOffer?.amount != null ? chat.activeOffer.amount : null);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [chat.messages, isTyping]);
-
-  useEffect(() => {
-    if (chat.activeOffer?.amount != null) {
-      setNegotiatePrice(Number(chat.activeOffer.amount));
-    } else if (chat.listing?.price) {
-      setNegotiatePrice(Math.round(Number(chat.listing.price) * 0.85));
-    }
-  }, [chat.activeOffer?.amount, chat.listing?.price]);
-
-  const handleSend = (e) => {
+  const handleSend = async (e) => {
     e?.preventDefault();
     if (!inputMessage.trim()) return;
-    sendMessage(chat.id, inputMessage);
+    const textToSend = inputMessage;
     setInputMessage("");
+    const res = await sendMessage(chat.id, textToSend);
+    if (res?.ok === false) {
+      setInputMessage(textToSend);
+    }
   };
 
   const handlePromptSelect = (prompt) => {
     sendMessage(chat.id, prompt);
   };
 
-  const handleSubmitNegotiation = (asFinal = false) => {
+  const handleSelectMeetupSpot = (spot) => {
+    sendMessage(chat.id, `📍 Suggested campus meetup point: ${spot}. Let me know if that works!`);
+    setShowMeetupPicker(false);
+  };
+
+  const handleReportMessage = async (msg) => {
+    if (!msg?.id || reportedMsgIds[msg.id]) return;
+    try {
+      await safetyApi.report({
+        targetType: "message",
+        targetId: msg.id,
+        reason: "Suspicious or inappropriate chat message",
+        description: String(msg.text || "").slice(0, 300),
+      });
+      setReportedMsgIds((prev) => ({ ...prev, [msg.id]: true }));
+    } catch (err) {
+      console.warn("Report message error:", err.message);
+    }
+  };
+
+  const handleSubmitNegotiation = async (asFinal = false) => {
     if (!negotiatePrice || Number(negotiatePrice) <= 0) return;
-    makeOffer(chat.id, Number(negotiatePrice), offerNote, asFinal);
-    setShowNegotiationModal(false);
-    setOfferNote("");
+    const res = await makeOffer(chat.id, Number(negotiatePrice), offerNote, asFinal);
+    if (res?.ok !== false) {
+      setShowNegotiationModal(false);
+      setOfferNote("");
+    }
   };
 
   const handleDirectLockDeal = () => {
@@ -439,6 +499,47 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
         </div>
       </div>
 
+      {/* 2B. RECONNECT + CAMPUS SAFETY + ERROR BANNERS */}
+      {connectionStatus !== "connected" && (
+        <div className="px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-amber-900 text-[11px] font-semibold flex items-center justify-between gap-2 shrink-0">
+          <span className="flex items-center gap-1.5">
+            <WifiOff className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>
+              {connectionStatus === "disconnected"
+                ? "Offline — messages are queued and will sync when you reconnect."
+                : "Reconnecting... syncing missed messages"}
+            </span>
+          </span>
+          {outboxCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-200/70 text-[10px] font-bold">
+              {outboxCount} queued
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="px-4 py-1.5 bg-slate-100/90 border-b border-slate-200/80 text-slate-700 text-[11px] font-medium flex items-center gap-1.5 shrink-0">
+        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+        <span>Meet in public campus places. Never pay in advance outside the app.</span>
+      </div>
+
+      {chatError && (
+        <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-rose-800 text-[11px] font-semibold flex items-center justify-between gap-2 shrink-0">
+          <span className="flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <span>{chatError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={clearChatError}
+            className="text-rose-600 hover:text-rose-900 p-0.5 rounded"
+            aria-label="Dismiss error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* 3. MESSAGES SCROLL CANVAS */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 min-w-0">
         {chat.messages.map((msg, index) => {
@@ -532,8 +633,8 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   </p>
                 )}
 
-                {/* Recipient Action Buttons when offer is pending */}
-                {!isMe && chat.activeOffer?.status === "pending" && (
+                {/* Seller Action Buttons when offer is pending & unexpired */}
+                {isSeller && !isMe && chat.activeOffer?.status === "pending" && !isOfferExpired && (
                   <div className="pt-3 mt-3 border-t border-slate-200/80 space-y-2 animate-reveal-up">
                     <div className="flex flex-wrap gap-2">
                       <button
@@ -563,6 +664,13 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                         <span>Decline</span>
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {chat.activeOffer?.amount === msg.offerAmount && isOfferExpired && !isOfferAccepted && (
+                  <div className="mt-2 pt-2 border-t border-slate-200/70 flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Offer expired after 24h — send a fresh offer to continue.</span>
                   </div>
                 )}
 
@@ -604,22 +712,58 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
               >
                 {msg.text}
               </div>
-              <span className="text-[10px] text-slate-400 px-1 mt-0.5 font-medium">
-                {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </span>
+              <div className="flex items-center gap-1.5 px-1 mt-0.5">
+                <span className="text-[10px] text-slate-400 font-medium">
+                  {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </span>
+                {isMe ? (
+                  msg.status === "sending" ? (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-400" title="Queued / Sending">
+                      <Clock className="w-3 h-3" />
+                    </span>
+                  ) : msg.status === "read" || msg.readAt ? (
+                    <span className="inline-flex items-center" title="Read">
+                      <CheckCheck className="w-3.5 h-3.5 text-sky-500" />
+                    </span>
+                  ) : msg.status === "delivered" ? (
+                    <span className="inline-flex items-center" title="Delivered">
+                      <CheckCheck className="w-3.5 h-3.5 text-slate-400" />
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center" title="Sent">
+                      <Check className="w-3 h-3 text-slate-400" />
+                    </span>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleReportMessage(msg)}
+                    disabled={Boolean(reportedMsgIds[msg.id])}
+                    className={`inline-flex items-center gap-0.5 text-[10px] font-medium transition-colors ${
+                      reportedMsgIds[msg.id]
+                        ? "text-rose-500 cursor-default"
+                        : "text-slate-400 hover:text-rose-600"
+                    }`}
+                    title="Report suspicious message"
+                  >
+                    <Flag className="w-2.5 h-2.5" />
+                    <span>{reportedMsgIds[msg.id] ? "Reported" : "Report"}</span>
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}
 
         {/* Typing indicator */}
-        {isTyping && (
+        {(isTyping || remoteTypingUser) && (
           <div className="flex items-center gap-2 text-xs text-slate-400 animate-reveal-up py-1">
             <div className="px-3.5 py-2 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center gap-1.5">
               <span className="w-2 h-2 bg-[#FF5A1F] rounded-full animate-bounce" />
               <span className="w-2 h-2 bg-[#FF5A1F] rounded-full animate-bounce [animation-delay:0.2s]" />
               <span className="w-2 h-2 bg-[#FF5A1F] rounded-full animate-bounce [animation-delay:0.4s]" />
               <span className="text-[11px] font-medium text-slate-600 ml-1.5">
-                {chat.otherUser?.name || "Student"} is typing...
+                {remoteTypingUser || chat.otherUser?.name || "Student"} is typing...
               </span>
             </div>
           </div>
@@ -628,7 +772,25 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* 4. QUICK REPLIES BAR */}
+      {/* 4. CAMPUS MEETUP PICKER + QUICK REPLIES BAR */}
+      {showMeetupPicker && (
+        <div className="px-3 sm:px-4 py-2 bg-orange-50/80 border-t border-orange-200/70 flex flex-wrap items-center gap-1.5 shrink-0">
+          <span className="text-[10px] font-bold text-[#121417] flex items-center gap-1 mr-1">
+            <MapPin className="w-3 h-3 text-[#FF5A1F]" />
+            Pick Safe Meetup Spot:
+          </span>
+          {CAMPUS_MEETUP_SPOTS.map((spot) => (
+            <button
+              key={spot}
+              type="button"
+              onClick={() => handleSelectMeetupSpot(spot)}
+              className="px-2.5 py-1 rounded-full bg-white hover:bg-[#FF5A1F] hover:text-white text-[#121417] text-[11px] font-semibold border border-orange-200 transition-colors"
+            >
+              {spot}
+            </button>
+          ))}
+        </div>
+      )}
       <QuickReplies onSelectPrompt={handlePromptSelect} />
 
       {/* 5. BOTTOM MESSAGE DOCK */}
@@ -643,6 +805,19 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           title="Open Price Negotiation & Set Final Amount"
         >
           <SlidersHorizontal className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowMeetupPicker((v) => !v)}
+          className={`p-2.5 rounded-2xl border flex items-center justify-center transition-all shrink-0 active:scale-95 ${
+            showMeetupPicker
+              ? "bg-[#121417] text-white border-[#121417]"
+              : "bg-slate-100 hover:bg-slate-200 text-[#121417] border-slate-200"
+          }`}
+          title="Suggest Safe Campus Meetup Spot"
+        >
+          <MapPin className="w-4 h-4" />
         </button>
 
         <input

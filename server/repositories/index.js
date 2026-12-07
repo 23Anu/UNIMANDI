@@ -7,6 +7,7 @@ import { dealRepo as jsonDealRepo } from "./json/dealRepository.js";
 import { storeRepo as jsonStoreRepo } from "./json/storeRepository.js";
 import { ratingRepo as jsonRatingRepo } from "./json/ratingRepository.js";
 import { safetyRepo as jsonSafetyRepo } from "./json/safetyRepository.js";
+import { pushRepo as jsonPushRepo } from "./json/pushRepository.js";
 
 import { userRepo as pgUserRepo } from "./pg/userRepository.js";
 import { listingRepo as pgListingRepo } from "./pg/listingRepository.js";
@@ -15,6 +16,7 @@ import { dealRepo as pgDealRepo } from "./pg/dealRepository.js";
 import { storeRepo as pgStoreRepo } from "./pg/storeRepository.js";
 import { ratingRepo as pgRatingRepo } from "./pg/ratingRepository.js";
 import { safetyRepo as pgSafetyRepo } from "./pg/safetyRepository.js";
+import { pushRepo as pgPushRepo } from "./pg/pushRepository.js";
 
 const usePg = () => isPostgresConfigured();
 
@@ -27,3 +29,4 @@ export const dealRepo = new Proxy({}, { get: (_, prop) => (usePg() ? pgDealRepo 
 export const storeRepo = new Proxy({}, { get: (_, prop) => (usePg() ? pgStoreRepo : jsonStoreRepo)[prop] });
 export const ratingRepo = new Proxy({}, { get: (_, prop) => (usePg() ? pgRatingRepo : jsonRatingRepo)[prop] });
 export const safetyRepo = new Proxy({}, { get: (_, prop) => (usePg() ? pgSafetyRepo : jsonSafetyRepo)[prop] });
+export const pushRepo = new Proxy({}, { get: (_, prop) => (usePg() ? pgPushRepo : jsonPushRepo)[prop] });

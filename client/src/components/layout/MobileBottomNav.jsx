@@ -11,7 +11,7 @@ export const MobileBottomNav = ({
   onOpenChatDrawer,
   onOpenProfileView,
 }) => {
-  const { chats } = useChat();
+  const { totalUnreadCount } = useChat();
   const { wishlist } = useListings();
   const { studentOrders } = useStore();
 
@@ -82,9 +82,9 @@ export const MobileBottomNav = ({
         >
           <MessageSquare className="w-5 h-5" />
           <span className="text-[9px] mt-0.5 font-medium">Chats</span>
-          {chats.length > 0 && (
-            <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-[#FF5A1F] text-white text-[8px] font-bold rounded-full flex items-center justify-center">
-              {chats.length}
+          {totalUnreadCount > 0 && (
+            <span className="absolute top-1 right-1 min-w-[14px] h-3.5 px-0.5 bg-[#FF5A1F] text-white text-[8px] font-bold rounded-full flex items-center justify-center">
+              {totalUnreadCount > 99 ? "99+" : totalUnreadCount}
             </span>
           )}
         </button>

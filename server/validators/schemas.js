@@ -125,6 +125,7 @@ export const getChatsQuerySchema = z.object({
 
 export const getMessagesQuerySchema = z.object({
   cursor: optionalStr(500),
+  since: optionalStr(60),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
@@ -248,3 +249,16 @@ export const reportSchema = z.object({
 });
 
 export const blockUserParamSchema = idParamSchema;
+
+// ─── Web Push Schemas ────────────────────────────────────────────────────────
+export const pushSubscribeSchema = z.object({
+  endpoint: z.string().trim().url().max(2000),
+  keys: z.object({
+    p256dh: nonEmptyStr(500),
+    auth: nonEmptyStr(500),
+  }),
+});
+
+export const pushUnsubscribeSchema = z.object({
+  endpoint: z.string().trim().url().max(2000),
+});

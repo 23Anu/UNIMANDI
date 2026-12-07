@@ -65,6 +65,9 @@ DATABASE_URL="postgresql://..." node scripts/migrate-json-to-pg.js
 | `RAZORPAY_KEY_ID` | Yes | Razorpay Key ID (`rzp_live_...` for launch) |
 | `RAZORPAY_KEY_SECRET` | Yes | Razorpay Key Secret |
 | `RAZORPAY_WEBHOOK_SECRET` | Yes | Razorpay Webhook Signing Secret (`POST /api/store/webhook/razorpay`) |
+| `VAPID_PUBLIC_KEY` | Optional | Web Push VAPID public key (`npx web-push generate-vapid-keys`) |
+| `VAPID_PRIVATE_KEY` | Optional | Web Push VAPID private key |
+| `VAPID_SUBJECT` | Optional | Contact `mailto:` URI for Web Push |
 
 ### Frontend (`client/.env.local` / Vercel)
 | Variable | Required | Description |

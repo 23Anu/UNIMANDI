@@ -3,22 +3,99 @@ import {
   X,
   MessageSquare,
   ShieldCheck,
-  Clock,
-  CheckCheck,
   PackageOpen,
-  ArrowLeft,
   Search,
-  Handshake,
-  Sparkles
+  Bell,
 } from "lucide-react";
 import { useChat } from "../../context/ChatContext";
+import { pushApi } from "../../services/api";
 import { MessageThread } from "./MessageThread";
 
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80";
+const PUSH_DISMISSED_KEY = "unimandi_push_dismissed_v1";
+
+const urlBase64ToUint8Array = (base64String) => {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
+};
 
 export const ChatDrawer = ({ isOpen, onClose, onOpenRatingModal }) => {
-  const { chats, activeChatId, setActiveChatId, activeChat } = useChat();
+  const { chats, activeChatId, setActiveChatId, activeChat, totalUnreadCount } = useChat();
   const [searchQuery, setSearchQuery] = useState("");
+  const [showPushPrompt, setShowPushPrompt] = useState(false);
+  const [vapidPublicKey, setVapidPublicKey] = useState("");
+  const [pushBusy, setPushBusy] = useState(false);
+
+  // Check if Web Push opt-in banner should be shown
+  useEffect(() => {
+    if (!isOpen) return;
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      !("Notification" in window)
+    ) {
+      return;
+    }
+    if (Notification.permission !== "default") return;
+    try {
+      if (localStorage.getItem(PUSH_DISMISSED_KEY) === "1") return;
+    } catch {
+      /* ignore storage access errors */
+    }
+
+    let cancelled = false;
+    pushApi
+      .getVapidKey()
+      .then((res) => {
+        if (!cancelled && res?.enabled && res?.publicKey) {
+          setVapidPublicKey(res.publicKey);
+          setShowPushPrompt(true);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  const handleEnablePush = async () => {
+    if (!vapidPublicKey) return;
+    setPushBusy(true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setShowPushPrompt(false);
+        return;
+      }
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+      }
+      await pushApi.subscribe(subscription.toJSON());
+      setShowPushPrompt(false);
+    } catch (err) {
+      console.warn("Push subscription skipped:", err.message);
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleDismissPush = () => {
+    try {
+      localStorage.setItem(PUSH_DISMISSED_KEY, "1");
+    } catch {
+      /* ignore storage access errors */
+    }
+    setShowPushPrompt(false);
+  };
 
   // If chat modal is open and activeChatId is null, automatically select the first conversation
   useEffect(() => {
@@ -57,7 +134,7 @@ export const ChatDrawer = ({ isOpen, onClose, onOpenRatingModal }) => {
                   Campus Deals & Chat Hub
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FF5A1F]/10 text-[#FF5A1F] border border-[#FF5A1F]/20">
-                  {chats.length} Active
+                  {chats.length} Active{totalUnreadCount > 0 ? ` • ${totalUnreadCount} Unread` : ""}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 font-medium">
@@ -74,6 +151,35 @@ export const ChatDrawer = ({ isOpen, onClose, onOpenRatingModal }) => {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Optional Web Push Opt-In Banner */}
+        {showPushPrompt && (
+          <div className="px-4 sm:px-6 py-2 bg-orange-50/90 border-b border-orange-200/80 flex items-center justify-between gap-3 text-xs shrink-0">
+            <div className="flex items-center gap-2 text-[#121417]">
+              <Bell className="w-4 h-4 text-[#FF5A1F] shrink-0" />
+              <span className="font-medium">
+                Get instant browser notifications for new campus messages &amp; offers?
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={pushBusy}
+                onClick={handleEnablePush}
+                className="px-3 py-1 rounded-lg bg-[#FF5A1F] hover:bg-[#E04F1A] text-white font-bold text-[11px] transition-colors disabled:opacity-60"
+              >
+                {pushBusy ? "Enabling..." : "Enable Alerts"}
+              </button>
+              <button
+                type="button"
+                onClick={handleDismissPush}
+                className="px-2 py-1 rounded-lg text-slate-500 hover:text-[#121417] text-[11px] font-medium"
+              >
+                Not now
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Content Body: Fixed 2-Column Layout */}
         <div className="flex-1 flex overflow-hidden min-h-0">
@@ -161,23 +267,31 @@ export const ChatDrawer = ({ isOpen, onClose, onOpenRatingModal }) => {
                           </span>
                         </div>
 
-                        {/* Last message / offer status badge */}
+                        {/* Last message / offer status / unread badge */}
                         <div className="flex items-center justify-between gap-1 mt-1">
-                          <p className="text-[11px] text-slate-500 truncate max-w-[170px] font-normal">
+                          <p className={`text-[11px] truncate max-w-[155px] ${chat.unreadCount > 0 ? "font-bold text-[#121417]" : "font-normal text-slate-500"}`}>
                             {lastMsg ? lastMsg.text : "No messages yet"}
                           </p>
 
-                          {hasAcceptedOffer && (
-                            <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-500/30 shrink-0">
-                              ₹{chat.activeOffer?.amount} Agreed
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {chat.unreadCount > 0 && (
+                              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF5A1F] text-white text-[10px] font-black flex items-center justify-center">
+                                {chat.unreadCount > 99 ? "99+" : chat.unreadCount}
+                              </span>
+                            )}
 
-                          {hasPendingOffer && !hasAcceptedOffer && (
-                            <span className="text-[9px] font-bold text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded border border-orange-400/30 shrink-0">
-                              Offer ₹{chat.activeOffer?.amount}
-                            </span>
-                          )}
+                            {hasAcceptedOffer && (
+                              <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-500/30 shrink-0">
+                                ₹{chat.activeOffer?.amount} Agreed
+                              </span>
+                            )}
+
+                            {hasPendingOffer && !hasAcceptedOffer && (
+                              <span className="text-[9px] font-bold text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded border border-orange-400/30 shrink-0">
+                                Offer ₹{chat.activeOffer?.amount}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </button>

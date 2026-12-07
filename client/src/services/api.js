@@ -101,7 +101,19 @@ export const chatApi = {
       method: "POST",
       body: JSON.stringify({ listingId }),
     }),
-  getMessages: (chatId) => request(`/chats/${chatId}/messages`),
+  getMessages: (chatId, params = {}) => {
+    const search = new URLSearchParams();
+    if (params.since) search.set("since", params.since);
+    if (params.cursor) search.set("cursor", params.cursor);
+    if (params.limit) search.set("limit", String(params.limit));
+    const qs = search.toString();
+    return request(`/chats/${chatId}/messages${qs ? `?${qs}` : ""}`);
+  },
+  markRead: (chatId) =>
+    request(`/chats/${chatId}/read`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   sendMessage: (chatId, { id, text, type = "text", offerAmount = null }) =>
     request(`/chats/${chatId}/messages`, {
       method: "POST",
@@ -116,6 +128,21 @@ export const chatApi = {
     request(`/chats/${chatId}/offer/respond`, {
       method: "POST",
       body: JSON.stringify({ action, counterAmount, note }),
+    }),
+};
+
+// Web Push Subscriptions API
+export const pushApi = {
+  getVapidKey: () => request("/push/vapid-public-key"),
+  subscribe: (subscription) =>
+    request("/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify(subscription),
+    }),
+  unsubscribe: (endpoint) =>
+    request("/push/unsubscribe", {
+      method: "POST",
+      body: JSON.stringify({ endpoint }),
     }),
 };
 

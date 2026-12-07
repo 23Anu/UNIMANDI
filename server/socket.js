@@ -2,6 +2,8 @@ import { Server } from "socket.io";
 import { chatRepo, listingRepo, userRepo, dealRepo } from "./repositories/index.js";
 import { getCorsOrigins } from "./config/env.js";
 import { AUTH_COOKIE_NAME, parseCookies, verifyJwtToken } from "./middleware/auth.js";
+import { validateChatMessageText } from "./utils/textFilter.js";
+import { sendPushToUser } from "./services/pushService.js";
 
 let io = null;
 
@@ -95,18 +97,30 @@ export const initSocket = (httpServer) => {
       }
     });
 
-    socket.on("send_message", async ({ id, chatId, text, type = "text", offerAmount = null }) => {
+    // Real-time Message Send: validate -> persist FIRST -> emit
+    socket.on("send_message", async ({ id, chatId, text, type = "text", offerAmount = null }, ack) => {
       try {
-        if (!chatId || typeof text !== "string" || !text.trim() || text.trim().length > 2000) {
+        const filterCheck = validateChatMessageText(text);
+        if (!filterCheck.allowed) {
+          const errPayload = { code: "MESSAGE_BLOCKED", message: filterCheck.reason };
+          socket.emit("error", errPayload);
+          if (typeof ack === "function") ack({ ok: false, error: errPayload });
           return;
         }
+
+        if (!chatId) return;
 
         const senderId = authedUserId;
         const chat = await chatRepo.findById(chatId);
         if (!chat || !isParticipant(chat, senderId)) {
-          socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
+          const errPayload = { code: "FORBIDDEN", message: "Not authorized in this chat." };
+          socket.emit("error", errPayload);
+          if (typeof ack === "function") ack({ ok: false, error: errPayload });
           return;
         }
+
+        const recipientId = chat.buyerId === senderId ? chat.sellerId : chat.buyerId;
+        const isRecipientOnline = io.sockets.adapter.rooms.has(`user_${recipientId}`);
 
         const result = await chatRepo.appendMessage(chat.id, {
           id,
@@ -114,9 +128,12 @@ export const initSocket = (httpServer) => {
           text,
           type: type === "offer" || type === "text" ? type : "text",
           offerAmount: offerAmount !== null ? Number(offerAmount) : null,
+          status: isRecipientOnline ? "delivered" : "sent",
         });
 
-        if (!result || result.deduplicated) return;
+        if (!result) return;
+        if (typeof ack === "function") ack({ ok: true, message: result.message });
+        if (result.deduplicated) return;
 
         io.to(`chat_${chat.id}`).emit("new_message", {
           chatId: chat.id,
@@ -124,7 +141,6 @@ export const initSocket = (httpServer) => {
           chat: result.chat,
         });
 
-        const recipientId = chat.buyerId === senderId ? chat.sellerId : chat.buyerId;
         const [sender, listing] = await Promise.all([
           userRepo.findById(senderId),
           listingRepo.findById(chat.listingId),
@@ -132,17 +148,45 @@ export const initSocket = (httpServer) => {
 
         io.to(`user_${recipientId}`).emit("chat_notification", {
           chatId: chat.id,
+          senderId,
           senderName: sender?.name || "Campus Peer",
           senderAvatar: sender?.avatar,
           listingTitle: listing?.title || "Item Discussion",
           text: result.message.text,
           timestamp: result.message.timestamp,
         });
+
+        void sendPushToUser(recipientId, {
+          title: `💬 ${sender?.name || "Campus Peer"}`,
+          body: result.message.text,
+          chatId: chat.id,
+        });
       } catch (err) {
         console.error("Socket send_message error:", err);
+        if (typeof ack === "function") {
+          ack({ ok: false, error: { code: "INTERNAL_ERROR", message: "Failed to send message." } });
+        }
       }
     });
 
+    socket.on("mark_read", async ({ chatId }) => {
+      try {
+        const chat = await chatRepo.findById(chatId);
+        if (!chat || !isParticipant(chat, authedUserId)) return;
+        const result = await chatRepo.markMessagesRead(chat.id, authedUserId);
+        if (result && result.updatedCount > 0) {
+          io.to(`chat_${chat.id}`).emit("messages_read", {
+            chatId: chat.id,
+            readerId: authedUserId,
+            readAt: result.readAt,
+          });
+        }
+      } catch (err) {
+        console.error("Socket mark_read error:", err);
+      }
+    });
+
+    // Real-time "Make an Offer" — server offer rules enforced in chatRepo.createOffer
     socket.on("send_offer", async ({ chatId, amount, note = "", isFinalPrice = false }) => {
       try {
         const offeredBy = authedUserId;
@@ -152,27 +196,18 @@ export const initSocket = (httpServer) => {
           return;
         }
 
-        const numAmount = Number(amount);
-        if (!Number.isFinite(numAmount) || numAmount <= 0 || numAmount > 500000) {
-          socket.emit("error", { code: "VALIDATION_ERROR", message: "Invalid offer amount." });
-          return;
-        }
-
-        const listing = await listingRepo.findById(chat.listingId);
-        if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
-          socket.emit("error", { code: "LISTING_CLOSED", message: "Listing is already closed." });
-          return;
-        }
-
         const safeNote = typeof note === "string" ? note.trim().slice(0, 300) : "";
         const result = await chatRepo.createOffer(chat.id, {
           offeredBy,
-          amount: numAmount,
+          amount: Number(amount),
           note: safeNote,
           isFinalPrice,
         });
 
-        const sender = await userRepo.findById(offeredBy);
+        const [sender, listing] = await Promise.all([
+          userRepo.findById(offeredBy),
+          listingRepo.findById(chat.listingId),
+        ]);
         const recipientId = chat.buyerId === offeredBy ? chat.sellerId : chat.buyerId;
 
         io.to(`chat_${chat.id}`).emit("offer_updated", {
@@ -186,41 +221,37 @@ export const initSocket = (httpServer) => {
           chatId: chat.id,
           type: "new_offer",
           senderName: sender?.name || "Campus Peer",
-          amount: numAmount,
+          amount: Number(amount),
           isFinalPrice: !!isFinalPrice,
           listingTitle: listing?.title || "Item",
           timestamp: new Date().toISOString(),
         });
+
+        void sendPushToUser(recipientId, {
+          title: `🤝 New Offer: ₹${Number(amount).toLocaleString("en-IN")}`,
+          body: `${sender?.name || "Campus Peer"} made an offer on ${listing?.title || "your item"}`,
+          chatId: chat.id,
+        });
       } catch (err) {
+        if (err?.status && err?.code) {
+          socket.emit("error", { code: err.code, message: err.message });
+          return;
+        }
         console.error("Socket send_offer error:", err);
       }
     });
 
+    // Real-time Offer Response — only seller can accept/decline/counter; 24h expiry enforced
     socket.on("respond_offer", async ({ chatId, action, counterAmount = null, note = "" }) => {
       try {
         const responderId = authedUserId;
         const chat = await chatRepo.findById(chatId);
-        if (!chat || !chat.activeOffer || !isParticipant(chat, responderId)) {
+        if (!chat || !isParticipant(chat, responderId)) {
           socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
           return;
         }
 
-        if (chat.activeOffer.status !== "pending" || chat.activeOffer.offeredBy === responderId) {
-          socket.emit("error", { code: "FORBIDDEN", message: "Cannot respond to this offer." });
-          return;
-        }
-
-        if (!["accept", "decline", "counter"].includes(action)) {
-          return;
-        }
-
-        if (action === "counter") {
-          const numCounter = Number(counterAmount);
-          if (!Number.isFinite(numCounter) || numCounter <= 0 || numCounter > 500000) {
-            socket.emit("error", { code: "VALIDATION_ERROR", message: "Invalid counter amount." });
-            return;
-          }
-        }
+        if (!["accept", "decline", "counter"].includes(action)) return;
 
         const safeNote = typeof note === "string" ? note.trim().slice(0, 300) : "";
         const [responder, listing] = await Promise.all([
@@ -230,7 +261,7 @@ export const initSocket = (httpServer) => {
 
         const result = await chatRepo.respondOffer(chat.id, {
           responderId,
-          responderName: responder?.name || "Peer",
+          responderName: responder?.name || "Seller",
           action,
           counterAmount,
           note: safeNote,
@@ -249,13 +280,23 @@ export const initSocket = (httpServer) => {
         io.to(`user_${recipientId}`).emit("offer_notification", {
           chatId: chat.id,
           type: `offer_${action}`,
-          senderName: responder?.name || "Campus Peer",
+          senderName: responder?.name || "Seller",
           amount: action === "counter" ? Number(counterAmount) : result.activeOffer.amount,
           listingTitle: listing?.title || "Item",
           actionText: result.message.text,
           timestamp: new Date().toISOString(),
         });
+
+        void sendPushToUser(recipientId, {
+          title: `Offer ${action === "accept" ? "Accepted" : action === "decline" ? "Declined" : "Countered"}`,
+          body: result.message.text,
+          chatId: chat.id,
+        });
       } catch (err) {
+        if (err?.status && err?.code) {
+          socket.emit("error", { code: err.code, message: err.message });
+          return;
+        }
         console.error("Socket respond_offer error:", err);
       }
     });

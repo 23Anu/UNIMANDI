@@ -4,6 +4,7 @@ import {
   startOrGetChat,
   getMessages,
   sendMessage,
+  markChatRead,
   makeOffer,
   respondOffer,
 } from "../controllers/chatController.js";
@@ -37,6 +38,7 @@ router.post(
   validate({ params: chatIdParamSchema, body: sendMessageSchema }),
   sendMessage
 );
+router.post("/:id/read", validate({ params: chatIdParamSchema }), markChatRead);
 router.post(
   "/:id/offer",
   offerUserLimiter,

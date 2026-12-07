@@ -26,6 +26,10 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
+  CREATE TYPE message_status AS ENUM ('sent', 'delivered', 'read');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
   CREATE TYPE order_status AS ENUM (
     'pending_payment',
     'paid',
@@ -175,12 +179,27 @@ CREATE TABLE IF NOT EXISTS messages (
   offer_amount INTEGER,
   is_final_price BOOLEAN NOT NULL DEFAULT FALSE,
   note TEXT NOT NULL DEFAULT '',
+  status message_status NOT NULL DEFAULT 'sent',
+  read_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_messages_chat_created
   ON messages(chat_id, created_at ASC);
+
+-- ── 6b. Web Push Subscriptions ───────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
 
 -- ── 7. Offers ────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS offers (

@@ -1,14 +1,16 @@
 import React from "react";
-import { MessageSquare, Handshake, Sparkles } from "lucide-react";
+import { MessageSquare, Handshake } from "lucide-react";
 import { useChat } from "../../context/ChatContext";
 
 export function FloatingChatButton({ onOpenChat }) {
-  const { chats, isChatOpen } = useChat();
+  const { chats, isChatOpen, totalUnreadCount } = useChat();
 
   // If chat modal is already open, do not render floating trigger
   if (isChatOpen) return null;
 
-  const activeOffersCount = chats.filter((c) => c.activeOffer?.status === "pending" || c.activeOffer?.status === "accepted").length;
+  const activeOffersCount = chats.filter(
+    (c) => c.activeOffer?.status === "pending" || c.activeOffer?.status === "accepted"
+  ).length;
 
   return (
     <div className="fixed bottom-20 md:bottom-8 right-5 z-40 animate-bounce-subtle">
@@ -21,9 +23,9 @@ export function FloatingChatButton({ onOpenChat }) {
           <div className="w-8 h-8 rounded-xl bg-[#FF5A1F] text-white flex items-center justify-center shadow-xs">
             <MessageSquare className="w-4 h-4" />
           </div>
-          {chats.length > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#FF5A1F] text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[#121417] shadow-sm">
-              {chats.length}
+          {totalUnreadCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#FF5A1F] text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[#121417] shadow-sm">
+              {totalUnreadCount > 99 ? "99+" : totalUnreadCount}
             </span>
           )}
         </div>

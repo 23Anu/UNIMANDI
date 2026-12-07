@@ -1,6 +1,8 @@
 import { chatRepo, listingRepo, userRepo } from "../repositories/index.js";
 import { getIO } from "../socket.js";
 import { sendError } from "../utils/errors.js";
+import { validateChatMessageText } from "../utils/textFilter.js";
+import { sendPushToUser } from "../services/pushService.js";
 
 const toPublicChatPeer = (user) =>
   user
@@ -103,6 +105,11 @@ export const sendMessage = async (req, res) => {
   const senderId = req.user.id;
   const { text, type = "text", offerAmount = null } = req.body;
 
+  const filterCheck = validateChatMessageText(text);
+  if (!filterCheck.allowed) {
+    return sendError(res, 400, "MESSAGE_BLOCKED", filterCheck.reason);
+  }
+
   const chat = await chatRepo.findById(id);
   if (!chat) {
     return sendError(res, 404, "CHAT_NOT_FOUND", "Chat not found.");
@@ -112,130 +119,205 @@ export const sendMessage = async (req, res) => {
     return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
   }
 
+  const recipientId = chat.buyerId === senderId ? chat.sellerId : chat.buyerId;
+  const io = getIO();
+  const isRecipientOnline = Boolean(io?.sockets?.adapter?.rooms?.has(`user_${recipientId}`));
+
+  // 1. Persist to DB FIRST
   const result = await chatRepo.appendMessage(chat.id, {
     id: req.body.id,
     senderId,
     text,
     type,
     offerAmount,
+    status: isRecipientOnline ? "delivered" : "sent",
   });
 
   if (result.deduplicated) {
     return res.json({ success: true, message: result.message, chat: result.chat });
   }
 
-  const io = getIO();
+  // 2. Emit AFTER DB persistence
+  const [sender, listing] = await Promise.all([
+    userRepo.findById(senderId),
+    listingRepo.findById(chat.listingId),
+  ]);
+
   if (io) {
     io.to(`chat_${chat.id}`).emit("new_message", {
       chatId: chat.id,
       message: result.message,
       chat: result.chat,
     });
-    const recipientId = chat.buyerId === senderId ? chat.sellerId : chat.buyerId;
     io.to(`user_${recipientId}`).emit("chat_notification", {
       chatId: chat.id,
+      senderId,
+      senderName: sender?.name || "Campus Peer",
+      senderAvatar: sender?.avatar,
+      listingTitle: listing?.title || "Item Discussion",
       text: result.message.text,
       timestamp: result.message.timestamp,
     });
   }
 
+  void sendPushToUser(recipientId, {
+    title: `💬 ${sender?.name || "Campus Peer"}`,
+    body: result.message.text,
+    chatId: chat.id,
+  });
+
   return res.status(201).json({ success: true, message: result.message, chat: result.chat });
 };
 
-export const makeOffer = async (req, res) => {
+export const markChatRead = async (req, res) => {
   const { id } = req.params;
-  const offeredBy = req.user.id;
-  const { amount, note, isFinalPrice = false } = req.body;
-
+  const readerId = req.user.id;
   const chat = await chatRepo.findById(id);
   if (!chat) {
     return sendError(res, 404, "CHAT_NOT_FOUND", "Chat not found.");
   }
-
-  if (!isChatParticipant(chat, offeredBy)) {
+  if (!isChatParticipant(chat, readerId)) {
     return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
   }
 
-  const listing = await listingRepo.findById(chat.listingId);
-  if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
-    return sendError(res, 400, "LISTING_CLOSED", "Cannot make an offer on a completed listing.");
-  }
-
-  const result = await chatRepo.createOffer(chat.id, {
-    offeredBy,
-    amount,
-    note,
-    isFinalPrice,
-  });
-
+  const result = await chatRepo.markMessagesRead(chat.id, readerId);
   const io = getIO();
-  if (io) {
-    io.to(`chat_${chat.id}`).emit("offer_updated", {
+  if (io && result.updatedCount > 0) {
+    io.to(`chat_${chat.id}`).emit("messages_read", {
       chatId: chat.id,
-      activeOffer: result.activeOffer,
-      message: result.message,
-      chat: result.chat,
-    });
-    const recipientId = chat.buyerId === offeredBy ? chat.sellerId : chat.buyerId;
-    io.to(`user_${recipientId}`).emit("offer_notification", {
-      chatId: chat.id,
-      type: "new_offer",
-      amount: Number(amount),
-      isFinalPrice: !!isFinalPrice,
-      note: note || "",
-      timestamp: new Date().toISOString(),
+      readerId,
+      readAt: result.readAt,
     });
   }
 
-  return res.json({ success: true, activeOffer: result.activeOffer, message: result.message });
+  return res.json({ success: true, ...result });
+};
+
+export const makeOffer = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const offeredBy = req.user.id;
+    const { amount, note, isFinalPrice = false } = req.body;
+
+    const chat = await chatRepo.findById(id);
+    if (!chat) {
+      return sendError(res, 404, "CHAT_NOT_FOUND", "Chat not found.");
+    }
+
+    if (!isChatParticipant(chat, offeredBy)) {
+      return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
+    }
+
+    const result = await chatRepo.createOffer(chat.id, {
+      offeredBy,
+      amount,
+      note,
+      isFinalPrice,
+    });
+
+    const [sender, listing] = await Promise.all([
+      userRepo.findById(offeredBy),
+      listingRepo.findById(chat.listingId),
+    ]);
+    const recipientId = chat.buyerId === offeredBy ? chat.sellerId : chat.buyerId;
+
+    const io = getIO();
+    if (io) {
+      io.to(`chat_${chat.id}`).emit("offer_updated", {
+        chatId: chat.id,
+        activeOffer: result.activeOffer,
+        message: result.message,
+        chat: result.chat,
+      });
+      io.to(`user_${recipientId}`).emit("offer_notification", {
+        chatId: chat.id,
+        type: "new_offer",
+        senderName: sender?.name || "Campus Peer",
+        amount: Number(amount),
+        isFinalPrice: !!isFinalPrice,
+        listingTitle: listing?.title || "Item",
+        note: note || "",
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    void sendPushToUser(recipientId, {
+      title: `🤝 New Offer: ₹${Number(amount).toLocaleString("en-IN")}`,
+      body: `${sender?.name || "Campus Peer"} made an offer on ${listing?.title || "your item"}`,
+      chatId: chat.id,
+    });
+
+    return res.json({ success: true, activeOffer: result.activeOffer, message: result.message });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Make offer error:", err);
+    return sendError(res, 500, "OFFER_ERROR", "Failed to submit offer.");
+  }
 };
 
 export const respondOffer = async (req, res) => {
-  const { id } = req.params;
-  const responderId = req.user.id;
-  const { action, counterAmount, note } = req.body;
+  try {
+    const { id } = req.params;
+    const responderId = req.user.id;
+    const { action, counterAmount, note } = req.body;
 
-  const chat = await chatRepo.findById(id);
-  if (!chat || !chat.activeOffer) {
-    return sendError(res, 404, "OFFER_NOT_FOUND", "Chat or active offer not found.");
-  }
+    const chat = await chatRepo.findById(id);
+    if (!chat || !chat.activeOffer) {
+      return sendError(res, 404, "OFFER_NOT_FOUND", "Chat or active offer not found.");
+    }
 
-  if (!isChatParticipant(chat, responderId)) {
-    return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
-  }
+    if (!isChatParticipant(chat, responderId)) {
+      return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
+    }
 
-  if (chat.activeOffer.status !== "pending") {
-    return sendError(res, 400, "OFFER_NOT_PENDING", "This offer has already been resolved.");
-  }
+    const responder = await userRepo.findById(responderId);
+    const result = await chatRepo.respondOffer(chat.id, {
+      responderId,
+      responderName: responder?.name || "Seller",
+      action,
+      counterAmount,
+      note,
+    });
 
-  if (chat.activeOffer.offeredBy === responderId) {
-    return sendError(res, 403, "FORBIDDEN", "You cannot respond to your own offer.");
-  }
+    const recipientId = chat.buyerId === responderId ? chat.sellerId : chat.buyerId;
+    const io = getIO();
+    if (io) {
+      io.to(`chat_${chat.id}`).emit("offer_updated", {
+        chatId: chat.id,
+        activeOffer: result.activeOffer,
+        message: result.message,
+        chat: result.chat,
+        finalAmount: result.finalAmount,
+      });
+      io.to(`user_${recipientId}`).emit("offer_notification", {
+        chatId: chat.id,
+        type: `offer_${action}`,
+        senderName: responder?.name || "Seller",
+        amount: action === "counter" ? Number(counterAmount) : result.activeOffer.amount,
+        actionText: result.message.text,
+        timestamp: new Date().toISOString(),
+      });
+    }
 
-  const responder = await userRepo.findById(responderId);
-  const result = await chatRepo.respondOffer(chat.id, {
-    responderId,
-    responderName: responder?.name || "Peer",
-    action,
-    counterAmount,
-    note,
-  });
-
-  const io = getIO();
-  if (io) {
-    io.to(`chat_${chat.id}`).emit("offer_updated", {
+    void sendPushToUser(recipientId, {
+      title: `Offer ${action === "accept" ? "Accepted" : action === "decline" ? "Declined" : "Countered"}`,
+      body: result.message.text,
       chatId: chat.id,
+    });
+
+    return res.json({
+      success: true,
       activeOffer: result.activeOffer,
       message: result.message,
-      chat: result.chat,
       finalAmount: result.finalAmount,
     });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Respond offer error:", err);
+    return sendError(res, 500, "OFFER_RESPONSE_ERROR", "Failed to respond to offer.");
   }
-
-  return res.json({
-    success: true,
-    activeOffer: result.activeOffer,
-    message: result.message,
-    finalAmount: result.finalAmount,
-  });
 };

@@ -1,11 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { getSocket } from "../../services/socket";
 import { useAuth } from "../../context/AuthContext";
-import { Bell, MessageSquare, Handshake, CheckCircle2, Sparkles, X } from "lucide-react";
+import { useChat } from "../../context/ChatContext";
+import { MessageSquare, Handshake, Sparkles, X } from "lucide-react";
 
 export function ToastContainer({ onOpenChat }) {
   const { currentUser } = useAuth();
+  const { isChatOpen, activeChatId } = useChat();
   const [toasts, setToasts] = useState([]);
+  const isChatOpenRef = useRef(isChatOpen);
+  const activeChatIdRef = useRef(activeChatId);
+
+  useEffect(() => {
+    isChatOpenRef.current = isChatOpen;
+    activeChatIdRef.current = activeChatId;
+  }, [isChatOpen, activeChatId]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -24,8 +33,10 @@ export function ToastContainer({ onOpenChat }) {
       }, 6000);
     };
 
-    // 1. Live Chat Notification
+    // 1. Live Chat Notification (suppress if message is from self or already viewing that active chat)
     const handleChatNotification = (data) => {
+      if (data.senderId && data.senderId === currentUser.id) return;
+      if (isChatOpenRef.current && activeChatIdRef.current === data.chatId) return;
       addToast({
         type: "chat",
         title: `💬 New Message from ${data.senderName}`,

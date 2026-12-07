@@ -399,7 +399,8 @@ let dbState = {
   ratings: DEFAULT_RATINGS,
   reports: [],
   blockedUsers: [],
-  webhookEvents: []
+  webhookEvents: [],
+  pushSubscriptions: []
 };
 
 function loadDatabase() {
@@ -416,7 +417,8 @@ function loadDatabase() {
         ratings: parsed.ratings || DEFAULT_RATINGS,
         reports: parsed.reports || [],
         blockedUsers: parsed.blockedUsers || [],
-        webhookEvents: parsed.webhookEvents || []
+        webhookEvents: parsed.webhookEvents || [],
+        pushSubscriptions: parsed.pushSubscriptions || []
       };
       console.log("💾 Loaded Persistent Campus Database from disk:", DB_FILE);
     } else {
@@ -448,5 +450,6 @@ export const ratings = dbState.ratings;
 export const reports = dbState.reports;
 export const blockedUsers = dbState.blockedUsers;
 export const webhookEvents = dbState.webhookEvents;
+export const pushSubscriptions = dbState.pushSubscriptions;
 export const db = dbState;
 export const saveDB = saveDatabase;

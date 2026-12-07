@@ -1,5 +1,6 @@
 import { chats, listings, users, saveDB } from "../../data/store.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
+import { RepoError } from "../errors.js";
 
 const toPublicChatPeer = (user) =>
   user
@@ -14,10 +15,28 @@ const toPublicChatPeer = (user) =>
       }
     : null;
 
+const normalizeOfferExpiry = (chat) => {
+  if (
+    chat?.activeOffer &&
+    chat.activeOffer.status === "pending" &&
+    chat.activeOffer.expiresAt &&
+    new Date(chat.activeOffer.expiresAt).getTime() <= Date.now()
+  ) {
+    chat.activeOffer.status = "expired";
+    saveDB();
+  }
+};
+
+const computeUnreadCount = (chat, userId) =>
+  (chat.messages || []).filter(
+    (m) => m.senderId !== userId && m.senderId !== "system" && m.status !== "read"
+  ).length;
+
 export const chatRepo = {
   async listForUser(userId) {
     const userChats = chats.filter((c) => c.buyerId === userId || c.sellerId === userId);
     const enriched = userChats.map((c) => {
+      normalizeOfferExpiry(c);
       const listing = listings.find((l) => l.id === c.listingId);
       const otherUserId = c.buyerId === userId ? c.sellerId : c.buyerId;
       const otherUser = users.find((u) => u.id === otherUserId);
@@ -26,6 +45,7 @@ export const chatRepo = {
         ...c,
         listing: listing || null,
         otherUser: toPublicChatPeer(otherUser),
+        unreadCount: computeUnreadCount(c, userId),
         lastMessage: c.messages[c.messages.length - 1] || null,
       };
     });
@@ -35,26 +55,31 @@ export const chatRepo = {
   },
 
   async findById(id) {
-    return chats.find((c) => c.id === id) || null;
+    const chat = chats.find((c) => c.id === id) || null;
+    if (chat) normalizeOfferExpiry(chat);
+    return chat;
   },
 
   async findByListingAndParticipants(listingId, buyerId, sellerId) {
-    return (
+    const chat =
       chats.find(
         (c) => c.listingId === listingId && c.buyerId === buyerId && c.sellerId === sellerId
-      ) || null
-    );
+      ) || null;
+    if (chat) normalizeOfferExpiry(chat);
+    return chat;
   },
 
   async findExistingSellerInquiry(listingId, sellerId) {
     const existing = chats.find((c) => c.listingId === listingId && c.sellerId === sellerId);
     if (!existing) return null;
+    normalizeOfferExpiry(existing);
     const listing = listings.find((l) => l.id === listingId) || null;
     const otherUser = users.find((u) => u.id === existing.buyerId);
     return {
       ...existing,
       listing,
       otherUser: toPublicChatPeer(otherUser),
+      unreadCount: computeUnreadCount(existing, sellerId),
     };
   },
 
@@ -76,6 +101,8 @@ export const chatRepo = {
           senderId: buyerId,
           type: "text",
           text: initialMessage,
+          status: "sent",
+          readAt: null,
           timestamp: new Date().toISOString(),
         },
       ],
@@ -86,19 +113,36 @@ export const chatRepo = {
     return chat;
   },
 
-  async getMessagesPaginated(chatId, { cursor, limit = 50 } = {}) {
+  async getMessagesPaginated(chatId, { cursor, since, limit = 50 } = {}) {
     const chat = chats.find((c) => c.id === chatId);
     if (!chat) return null;
+    normalizeOfferExpiry(chat);
 
     const listing = listings.find((l) => l.id === chat.listingId) || null;
     const buyer = users.find((u) => u.id === chat.buyerId);
     const seller = users.find((u) => u.id === chat.sellerId);
-
     const allMessages = chat.messages || [];
+
+    // Reconnect catch-up by "since" ISO timestamp
+    if (since) {
+      const sinceMs = new Date(since).getTime();
+      const missed = Number.isFinite(sinceMs)
+        ? allMessages.filter((m) => new Date(m.timestamp).getTime() > sinceMs)
+        : allMessages;
+      return {
+        chat,
+        listing,
+        buyer: toPublicChatPeer(buyer),
+        seller: toPublicChatPeer(seller),
+        messages: missed,
+        nextCursor: null,
+        hasMore: false,
+      };
+    }
+
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
     const decoded = decodeCursor(cursor);
 
-    // Cursor points to the oldest loaded message (loads older messages before cursor)
     let sliceEnd = allMessages.length;
     if (decoded) {
       const idx = allMessages.findIndex((m) => m.id === decoded.id);
@@ -131,7 +175,10 @@ export const chatRepo = {
     };
   },
 
-  async appendMessage(chatId, { id, senderId, text, type = "text", offerAmount = null }) {
+  async appendMessage(
+    chatId,
+    { id, senderId, text, type = "text", offerAmount = null, status = "sent" }
+  ) {
     const chat = chats.find((c) => c.id === chatId);
     if (!chat) return null;
 
@@ -154,6 +201,8 @@ export const chatRepo = {
       type,
       offerAmount,
       text: cleanText,
+      status,
+      readAt: null,
       timestamp: new Date().toISOString(),
     };
 
@@ -163,11 +212,56 @@ export const chatRepo = {
     return { deduplicated: false, message: newMessage, chat };
   },
 
-  async createOffer(chatId, { offeredBy, amount, note = "", isFinalPrice = false }) {
+  async markMessagesRead(chatId, readerId) {
     const chat = chats.find((c) => c.id === chatId);
     if (!chat) return null;
 
+    const now = new Date().toISOString();
+    let updatedCount = 0;
+    for (const msg of chat.messages || []) {
+      if (msg.senderId !== readerId && msg.senderId !== "system" && msg.status !== "read") {
+        msg.status = "read";
+        msg.readAt = now;
+        updatedCount++;
+      }
+    }
+    if (updatedCount > 0) {
+      saveDB();
+    }
+    return { updatedCount, readAt: now };
+  },
+
+  async createOffer(chatId, { offeredBy, amount, note = "", isFinalPrice = false }) {
+    const chat = chats.find((c) => c.id === chatId);
+    if (!chat) throw new RepoError(404, "CHAT_NOT_FOUND", "Chat not found.");
+
+    const listing = listings.find((l) => l.id === chat.listingId);
+    if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
+      throw new RepoError(400, "LISTING_CLOSED", "Cannot make an offer on a Sold or Rented listing.");
+    }
+
+    normalizeOfferExpiry(chat);
+    if (chat.activeOffer && chat.activeOffer.status === "pending") {
+      throw new RepoError(
+        409,
+        "PENDING_OFFER_EXISTS",
+        "There is already a pending offer in this chat. Wait for a response or expiry."
+      );
+    }
+
     const numAmount = Number(amount);
+    const maxBound = listing?.price ? Math.max(Number(listing.price) * 5, 500000) : 500000;
+    if (!Number.isFinite(numAmount) || numAmount < 1 || numAmount > maxBound) {
+      throw new RepoError(
+        400,
+        "INVALID_OFFER_AMOUNT",
+        `Offer amount must be between ₹1 and ₹${maxBound.toLocaleString("en-IN")}.`
+      );
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+
     chat.activeOffer = {
       amount: numAmount,
       offeredBy,
@@ -175,7 +269,8 @@ export const chatRepo = {
       counterAmount: null,
       isFinalPrice: !!isFinalPrice,
       note: note || "",
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      createdAt: now.toISOString(),
+      expiresAt,
     };
 
     const offerMessage = {
@@ -185,14 +280,16 @@ export const chatRepo = {
       offerAmount: numAmount,
       isFinalPrice: !!isFinalPrice,
       note: note || "",
+      status: "sent",
+      readAt: null,
       text: note
         ? `🤝 ${isFinalPrice ? "Set Final Deal Price" : "Proposed Offer"}: ₹${numAmount.toLocaleString("en-IN")} ("${note}")`
         : `🤝 ${isFinalPrice ? "Set Final Deal Price" : "Proposed Offer"}: ₹${numAmount.toLocaleString("en-IN")}`,
-      timestamp: new Date().toISOString(),
+      timestamp: now.toISOString(),
     };
 
     chat.messages.push(offerMessage);
-    chat.updatedAt = new Date().toISOString();
+    chat.updatedAt = now.toISOString();
     saveDB();
 
     return { activeOffer: chat.activeOffer, message: offerMessage, chat };
@@ -200,31 +297,68 @@ export const chatRepo = {
 
   async respondOffer(chatId, { responderId, responderName, action, counterAmount, note = "" }) {
     const chat = chats.find((c) => c.id === chatId);
-    if (!chat || !chat.activeOffer) return null;
+    if (!chat || !chat.activeOffer) {
+      throw new RepoError(404, "OFFER_NOT_FOUND", "Chat or active offer not found.");
+    }
+
+    if (chat.sellerId !== responderId) {
+      throw new RepoError(
+        403,
+        "ONLY_SELLER_CAN_RESPOND",
+        "Only the seller can accept, decline, or counter an offer."
+      );
+    }
+
+    if (
+      chat.activeOffer.status === "pending" &&
+      chat.activeOffer.expiresAt &&
+      new Date(chat.activeOffer.expiresAt).getTime() <= Date.now()
+    ) {
+      chat.activeOffer.status = "expired";
+      saveDB();
+      throw new RepoError(400, "OFFER_EXPIRED", "This offer has expired after 24 hours.");
+    }
+
+    if (chat.activeOffer.status === "expired") {
+      throw new RepoError(400, "OFFER_EXPIRED", "This offer has expired after 24 hours.");
+    }
+
+    if (chat.activeOffer.status !== "pending") {
+      throw new RepoError(400, "OFFER_NOT_PENDING", "This offer has already been resolved.");
+    }
+
+    const listing = listings.find((l) => l.id === chat.listingId);
+    if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
+      throw new RepoError(400, "LISTING_CLOSED", "Listing is already Sold or Rented Out.");
+    }
 
     let systemMsgText = "";
     if (action === "accept") {
       chat.activeOffer.status = "accepted";
       chat.finalAmount = chat.activeOffer.amount;
-      systemMsgText = `🎉 Final Price Agreed: ₹${chat.activeOffer.amount.toLocaleString("en-IN")} accepted by ${responderName || "Peer"}! Both parties can now Lock Deal.`;
+      systemMsgText = `🎉 Final Price Agreed: ₹${chat.activeOffer.amount.toLocaleString("en-IN")} accepted by ${responderName || "Seller"}! Both parties can now Lock Deal.`;
     } else if (action === "decline") {
       chat.activeOffer.status = "declined";
       systemMsgText = `❌ Offer of ₹${chat.activeOffer.amount.toLocaleString("en-IN")} was declined.`;
     } else if (action === "counter") {
       const numCounter = Number(counterAmount);
-      chat.activeOffer.status = "pending";
-      chat.activeOffer.amount = numCounter;
+      const maxBound = listing?.price ? Math.max(Number(listing.price) * 5, 500000) : 500000;
+      if (!Number.isFinite(numCounter) || numCounter < 1 || numCounter > maxBound) {
+        throw new RepoError(400, "INVALID_OFFER_AMOUNT", "Invalid counter-offer amount.");
+      }
+      chat.activeOffer.status = "countered";
       chat.activeOffer.counterAmount = numCounter;
-      chat.activeOffer.offeredBy = responderId;
+      chat.finalAmount = numCounter;
       chat.activeOffer.note = note || "";
-      chat.activeOffer.expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-      systemMsgText = `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || "Peer"}${note ? ` ("${note}")` : ""}.`;
+      systemMsgText = `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || "Seller"}${note ? ` ("${note}")` : ""}.`;
     }
 
     const responseMsg = {
       id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       senderId: "system",
       type: "system",
+      status: "sent",
+      readAt: null,
       text: systemMsgText,
       timestamp: new Date().toISOString(),
     };
