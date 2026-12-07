@@ -59,7 +59,7 @@ export const RatingModal = ({
           <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-500/30 flex items-center justify-center mx-auto mb-3">
             <CheckCircle className="w-8 h-8" />
           </div>
-          <h3 className="font-display font-bold text-xl text-[#121417]">
+          <h3 className="font-display font-bold text-xl text-[#1B2A47]">
             Rating Submitted!
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -109,7 +109,7 @@ export const RatingModal = ({
                     onClick={() => toggleTag(tag)}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border ${
                       isSelected
-                        ? "bg-[#121417] text-white border-[#121417]"
+                        ? "bg-[#1B2A47] text-white border-[#1B2A47]"
                         : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
                     }`}
                   >
@@ -131,7 +131,7 @@ export const RatingModal = ({
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="e.g. Handed over right on time at the SAC Nescafe stall, item was clean..."
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
             />
           </div>
 

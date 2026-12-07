@@ -129,12 +129,12 @@ export const TanishMerchantDashboard = () => {
     <div className="space-y-6 text-left animate-reveal-up pb-12">
       
       {/* Merchant Header Bar */}
-      <div className="bg-[#121417] text-white p-6 sm:p-8 rounded-3xl border border-slate-700 shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="absolute right-0 top-0 w-80 h-80 bg-[#FF5A1F]/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[#1B2A47] text-white p-6 sm:p-8 rounded-3xl border border-slate-700 shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
+        <div className="absolute right-0 top-0 w-80 h-80 bg-[#FF8A2A]/15 rounded-full blur-3xl pointer-events-none" />
 
         <div className="space-y-1.5 z-10">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#FF5A1F] text-white text-[10px] font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#FF8A2A] text-white text-[10px] font-bold uppercase tracking-wider">
               <Store className="w-3 h-3" />
               <span>Merchant Terminal</span>
             </span>
@@ -171,8 +171,8 @@ export const TanishMerchantDashboard = () => {
       <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-card space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h2 className="font-display font-bold text-lg text-[#121417] flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-[#FF5A1F]" />
+            <h2 className="font-display font-bold text-lg text-[#1B2A47] flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-[#FF8A2A]" />
               <span>Instant Student Token / QR Code Verifier</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -182,9 +182,9 @@ export const TanishMerchantDashboard = () => {
 
           <button
             onClick={() => setIsScannerOpen(true)}
-            className="px-4 py-2 rounded-2xl bg-[#121417] hover:bg-black text-white text-xs font-bold transition-all flex items-center gap-2 shadow-xs border border-slate-700"
+            className="px-4 py-2 rounded-2xl bg-[#1B2A47] hover:bg-black text-white text-xs font-bold transition-all flex items-center gap-2 shadow-xs border border-slate-700"
           >
-            <Camera className="w-4 h-4 text-[#FF5A1F]" />
+            <Camera className="w-4 h-4 text-[#FF8A2A]" />
             <span>Open Camera Scanner Simulation</span>
           </button>
         </div>
@@ -196,7 +196,7 @@ export const TanishMerchantDashboard = () => {
               value={verifyCodeInput}
               onChange={(e) => setVerifyCodeInput(e.target.value)}
               placeholder="Enter student 6-digit code e.g. TN-849201 or 849201"
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-mono font-bold text-[#121417] tracking-wider focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40 uppercase"
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-mono font-bold text-[#1B2A47] tracking-wider focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/40 uppercase"
             />
           </div>
 
@@ -246,12 +246,12 @@ export const TanishMerchantDashboard = () => {
       {/* CAMERA QR SCANNER SIMULATION MODAL */}
       {isScannerOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-reveal-up">
-          <div className="relative w-full max-w-lg bg-[#121417] rounded-3xl border border-slate-700 p-6 text-white shadow-modal text-left space-y-4">
+          <div className="relative w-full max-w-lg bg-[#1B2A47] rounded-3xl border border-slate-700 p-6 text-white shadow-modal text-left space-y-4">
             
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-[#FF5A1F] text-white">
+                <div className="p-2 rounded-xl bg-[#FF8A2A] text-white">
                   <Camera className="w-5 h-5" />
                 </div>
                 <div>
@@ -273,19 +273,19 @@ export const TanishMerchantDashboard = () => {
             </div>
 
             {/* Viewfinder Graphic with Laser Beam */}
-            <div className="relative aspect-video w-full rounded-2xl bg-slate-900 border-2 border-dashed border-[#FF5A1F]/50 overflow-hidden flex flex-col items-center justify-center p-4">
+            <div className="relative aspect-video w-full rounded-2xl bg-slate-900 border-2 border-dashed border-[#FF8A2A]/50 overflow-hidden flex flex-col items-center justify-center p-4">
               {/* Corner brackets */}
-              <div className="absolute top-4 left-4 w-6 h-6 border-t-2 border-l-2 border-[#FF5A1F]" />
-              <div className="absolute top-4 right-4 w-6 h-6 border-t-2 border-r-2 border-[#FF5A1F]" />
-              <div className="absolute bottom-4 left-4 w-6 h-6 border-b-2 border-l-2 border-[#FF5A1F]" />
-              <div className="absolute bottom-4 right-4 w-6 h-6 border-b-2 border-r-2 border-[#FF5A1F]" />
+              <div className="absolute top-4 left-4 w-6 h-6 border-t-2 border-l-2 border-[#FF8A2A]" />
+              <div className="absolute top-4 right-4 w-6 h-6 border-t-2 border-r-2 border-[#FF8A2A]" />
+              <div className="absolute bottom-4 left-4 w-6 h-6 border-b-2 border-l-2 border-[#FF8A2A]" />
+              <div className="absolute bottom-4 right-4 w-6 h-6 border-b-2 border-r-2 border-[#FF8A2A]" />
 
               {/* Laser beam */}
-              <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-0.5 bg-gradient-to-r from-transparent via-[#FF5A1F] to-transparent shadow-[0_0_12px_#FF5A1F] animate-pulse" />
+              <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-0.5 bg-gradient-to-r from-transparent via-[#FF8A2A] to-transparent shadow-[0_0_12px_#FF8A2A] animate-pulse" />
 
               {isScanningActive ? (
                 <div className="text-center space-y-2 z-10 animate-pulse">
-                  <ScanLine className="w-10 h-10 text-[#FF5A1F] mx-auto animate-spin" />
+                  <ScanLine className="w-10 h-10 text-[#FF8A2A] mx-auto animate-spin" />
                   <p className="text-xs font-bold text-white">Reading QR Data & Verifying Token...</p>
                 </div>
               ) : (
@@ -314,7 +314,7 @@ export const TanishMerchantDashboard = () => {
                     <button
                       key={ord.id}
                       onClick={() => handleSimulateScan(ord)}
-                      className="w-full p-2.5 rounded-xl bg-white/5 hover:bg-[#FF5A1F]/20 border border-white/10 text-left transition-colors flex items-center justify-between group"
+                      className="w-full p-2.5 rounded-xl bg-white/5 hover:bg-[#FF8A2A]/20 border border-white/10 text-left transition-colors flex items-center justify-between group"
                     >
                       <div>
                         <div className="flex items-center gap-2">
@@ -330,7 +330,7 @@ export const TanishMerchantDashboard = () => {
                         </p>
                       </div>
 
-                      <span className="text-[10px] bg-[#FF5A1F] text-white px-2 py-1 rounded-lg font-bold group-hover:scale-105 transition-transform">
+                      <span className="text-[10px] bg-[#FF8A2A] text-white px-2 py-1 rounded-lg font-bold group-hover:scale-105 transition-transform">
                         Scan Pass
                       </span>
                     </button>
@@ -350,11 +350,11 @@ export const TanishMerchantDashboard = () => {
             onClick={() => setActiveTab("queue")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
               activeTab === "queue"
-                ? "bg-[#121417] text-white shadow-xs"
+                ? "bg-[#1B2A47] text-white shadow-xs"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
-            <Clock className="w-4 h-4 text-[#FF5A1F]" />
+            <Clock className="w-4 h-4 text-[#FF8A2A]" />
             <span>Pending Pickup Queue ({pendingOrders.length})</span>
           </button>
 
@@ -362,7 +362,7 @@ export const TanishMerchantDashboard = () => {
             onClick={() => setActiveTab("inventory")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
               activeTab === "inventory"
-                ? "bg-[#121417] text-white shadow-xs"
+                ? "bg-[#1B2A47] text-white shadow-xs"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
@@ -374,7 +374,7 @@ export const TanishMerchantDashboard = () => {
             onClick={() => setActiveTab("fulfilled")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
               activeTab === "fulfilled"
-                ? "bg-[#121417] text-white shadow-xs"
+                ? "bg-[#1B2A47] text-white shadow-xs"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
@@ -411,13 +411,13 @@ export const TanishMerchantDashboard = () => {
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-black text-lg text-[#121417] bg-slate-100 px-2.5 py-1 rounded-xl">
+                      <span className="font-mono font-black text-lg text-[#1B2A47] bg-slate-100 px-2.5 py-1 rounded-xl">
                         {ord.pickupCode || "UNPAID"}
                       </span>
                       <span
                         className={`text-xs font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ${
                           ord.status === "pending_payment"
-                            ? "text-[#FF5A1F] bg-orange-50 border-[#FF5A1F]/30"
+                            ? "text-[#FF8A2A] bg-orange-50 border-[#FF8A2A]/30"
                             : "text-amber-700 bg-amber-50 border-amber-500/30"
                         }`}
                       >
@@ -428,7 +428,7 @@ export const TanishMerchantDashboard = () => {
 
                     <div className="text-xs">
                       <span className="text-slate-400 block text-[10px] uppercase font-bold">Student:</span>
-                      <p className="font-bold text-[#121417] text-sm">
+                      <p className="font-bold text-[#1B2A47] text-sm">
                         {ord.studentName} ({ord.studentRoll})
                       </p>
                       <p className="text-slate-500 text-[11px]">{ord.studentBranch}</p>
@@ -442,7 +442,7 @@ export const TanishMerchantDashboard = () => {
                       {ord.items.map((item, idx) => (
                         <div key={idx} className="flex justify-between text-slate-700 font-semibold">
                           <span>{item.quantity}x {item.name}</span>
-                          <span className="text-[#121417]">₹{item.price * item.quantity}</span>
+                          <span className="text-[#1B2A47]">₹{item.price * item.quantity}</span>
                         </div>
                       ))}
                     </div>
@@ -455,7 +455,7 @@ export const TanishMerchantDashboard = () => {
                         className={`text-xs ${
                           ord.paymentStatus === "paid" || ord.paymentStatus === "Paid & Verified"
                             ? "text-emerald-600"
-                            : "text-[#FF5A1F]"
+                            : "text-[#FF8A2A]"
                         }`}
                       >
                         ₹{ord.totalAmount} (
@@ -470,7 +470,7 @@ export const TanishMerchantDashboard = () => {
                             const res = await confirmCounterPayment(ord.id);
                             setVerificationResult(res);
                           }}
-                          className="px-3.5 py-2 rounded-xl bg-[#FF5A1F] hover:bg-[#E04812] text-white font-bold text-xs shadow-xs flex items-center gap-1.5 active:scale-95"
+                          className="px-3.5 py-2 rounded-xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs shadow-xs flex items-center gap-1.5 active:scale-95"
                         >
                           <Check className="w-4 h-4" />
                           <span>Confirm UPI Paid</span>
@@ -529,10 +529,10 @@ export const TanishMerchantDashboard = () => {
                     <span className="text-[10px] font-bold uppercase text-slate-400 block truncate">
                       {prod.category}
                     </span>
-                    <h4 className="font-display font-bold text-sm text-[#121417] truncate">
+                    <h4 className="font-display font-bold text-sm text-[#1B2A47] truncate">
                       {prod.name}
                     </h4>
-                    <span className="font-bold text-sm text-[#121417]">₹{prod.price}</span>
+                    <span className="font-bold text-sm text-[#1B2A47]">₹{prod.price}</span>
                   </div>
                 </div>
 
@@ -592,7 +592,7 @@ export const TanishMerchantDashboard = () => {
               <div key={ord.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-sm text-[#121417]">{ord.pickupCode}</span>
+                    <span className="font-mono font-bold text-sm text-[#1B2A47]">{ord.pickupCode}</span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
                       Verified & Picked Up
                     </span>
@@ -606,7 +606,7 @@ export const TanishMerchantDashboard = () => {
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="font-display font-bold text-sm text-[#121417] block">
+                  <span className="font-display font-bold text-sm text-[#1B2A47] block">
                     ₹{ord.totalAmount}
                   </span>
                   <span className="text-[10px] text-slate-400">
@@ -624,12 +624,12 @@ export const TanishMerchantDashboard = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-reveal-up">
           <div className="bg-white rounded-3xl p-6 max-w-md w-full border border-slate-200 shadow-modal text-left space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-display font-bold text-lg text-[#121417]">
+              <h3 className="font-display font-bold text-lg text-[#1B2A47]">
                 Add Stationery Item to UniMandi Store
               </h3>
               <button
                 onClick={() => setIsAddProductOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-[#121417]"
+                className="p-1 rounded-full text-slate-400 hover:text-[#1B2A47]"
               >
                 ✕
               </button>

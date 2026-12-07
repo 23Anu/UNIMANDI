@@ -132,7 +132,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
         onClick={() => onSelectListing(listing)}
         className={`listing-card group cursor-pointer text-left h-full flex flex-col justify-between transition-all duration-300 relative ${
           listing.isFeatured
-            ? "ring-2 ring-[#FF5A1F]/30 shadow-md hover:shadow-2xl hover:ring-[#FF5A1F]/70"
+            ? "ring-2 ring-[#FF8A2A]/30 shadow-md hover:shadow-2xl hover:ring-[#FF8A2A]/70"
             : "hover:shadow-xl"
         }`}
       >
@@ -175,7 +175,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
                   </span>
                 )}
                 {listing.isFeatured && !listing.isUrgent && !listing.genderTarget?.includes("Only") && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FF5A1F] text-white shadow-md animate-pulse-subtle">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FF8A2A] text-white shadow-md animate-pulse-subtle">
                     <Sparkles className="w-3 h-3" />
                     Featured
                   </span>
@@ -183,8 +183,8 @@ export const ListingCard = ({ listing, onSelectListing }) => {
               </div>
 
               {isBranchMatch && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#121417]/90 text-[#FF7A45] border border-[#FF5A1F]/40 backdrop-blur-md shadow-xs">
-                  <Sparkles className="w-2.5 h-2.5 text-[#FF5A1F]" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#1B2A47]/90 text-[#FF7A45] border border-[#FF8A2A]/40 backdrop-blur-md shadow-xs">
+                  <Sparkles className="w-2.5 h-2.5 text-[#FF8A2A]" />
                   Branch Match
                 </span>
               )}
@@ -215,7 +215,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
               <span className="text-[11px] font-medium text-white/90 drop-shadow-sm">
                 Tap to negotiate & inspect
               </span>
-              <span className="text-[10px] font-bold bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded-full flex items-center gap-1 group-hover:bg-[#FF5A1F] transition-colors">
+              <span className="text-[10px] font-bold bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded-full flex items-center gap-1 group-hover:bg-[#FF8A2A] transition-colors">
                 <span>View</span>
                 <ArrowUpRight className="w-3 h-3" />
               </span>
@@ -229,20 +229,20 @@ export const ListingCard = ({ listing, onSelectListing }) => {
               <span className="uppercase tracking-wider font-bold text-slate-500 truncate max-w-[150px]">
                 {listing.subcategory || listing.category}
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#121417] text-[10px] font-semibold border border-slate-200">
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#1B2A47] text-[10px] font-semibold border border-slate-200">
                 {listing.condition}
               </span>
             </div>
 
             {/* Title with hover color change */}
-            <h3 className="font-display font-bold text-base text-[#121417] line-clamp-2 leading-snug group-hover:text-[#FF5A1F] transition-colors duration-200">
+            <h3 className="font-display font-bold text-base text-[#1B2A47] line-clamp-2 leading-snug group-hover:text-[#FF8A2A] transition-colors duration-200">
               {listing.title}
             </h3>
 
             {/* Price & Quick Offer Tag */}
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-baseline gap-1.5">
-                <span className="font-display font-black text-xl text-[#121417] tracking-tight group-hover:text-[#FF5A1F] transition-colors duration-200">
+                <span className="font-display font-black text-xl text-[#1B2A47] tracking-tight group-hover:text-[#FF8A2A] transition-colors duration-200">
                   ₹{listing.price != null ? Number(listing.price).toLocaleString("en-IN") : "0"}
                 </span>
                 {listing.type === "Rent" && listing.rentDuration && (
@@ -253,7 +253,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
               </div>
 
               {listing.type === "Sell" && (
-                <span className="text-[10px] text-[#FF5A1F] bg-orange-50 font-bold px-2 py-0.5 rounded-md border border-[#FF5A1F]/20 group-hover:bg-[#FF5A1F] group-hover:text-white transition-all duration-200 shadow-xs">
+                <span className="text-[10px] text-[#FF8A2A] bg-orange-50 font-bold px-2 py-0.5 rounded-md border border-[#FF8A2A]/20 group-hover:bg-[#FF8A2A] group-hover:text-white transition-all duration-200 shadow-xs">
                   Offers Open
                 </span>
               )}
@@ -275,7 +275,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
               alt={listing.seller?.name}
               className="w-5 h-5 rounded-full object-cover ring-1 ring-slate-200"
             />
-            <span className="text-xs font-semibold text-[#121417] truncate">
+            <span className="text-xs font-semibold text-[#1B2A47] truncate">
               {listing.seller?.name}
             </span>
             {listing.seller?.isVerified && (
@@ -287,7 +287,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
           </div>
 
           {/* Rating score */}
-          <div className="flex items-center gap-1 text-[11px] font-bold text-[#121417] shrink-0">
+          <div className="flex items-center gap-1 text-[11px] font-bold text-[#1B2A47] shrink-0">
             <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
             <span>{listing.seller?.trustScore || "5.0"}</span>
           </div>
@@ -314,7 +314,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
                   UniMandi Checkout
                 </p>
-                <h3 className="text-base font-display font-extrabold text-[#121417]">
+                <h3 className="text-base font-display font-extrabold text-[#1B2A47]">
                   Pay & Generate QR Pickup Pass
                 </h3>
               </div>
@@ -329,7 +329,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 mb-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500">Amount due</span>
-                <span className="font-black text-[#121417]">
+                <span className="font-black text-[#1B2A47]">
                   ₹{Number(listing.price || 0).toLocaleString("en-IN")}
                 </span>
               </div>
@@ -342,7 +342,7 @@ export const ListingCard = ({ listing, onSelectListing }) => {
             <UpiQrPayment
               amount={Number(listing.price || 0)}
               description={`UniMandi Campus Purchase - ${listing.title || "Item"}`}
-              accentColor="#FF5A1F"
+              accentColor="#FF8A2A"
               onPaymentConfirmed={async () => {
                 await handleGenerateListingPaymentPass();
               }}

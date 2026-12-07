@@ -16,15 +16,15 @@ export function FloatingChatButton({ onOpenChat }) {
     <div className="fixed bottom-20 md:bottom-8 right-5 z-40 animate-bounce-subtle">
       <button
         onClick={onOpenChat}
-        className="group relative flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#121417] hover:bg-black text-white shadow-2xl border border-slate-700 hover:border-[#FF5A1F] transition-all duration-200 active:scale-95 hover:scale-105"
+        className="group relative flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#1B2A47] hover:bg-black text-white shadow-2xl border border-slate-700 hover:border-[#FF8A2A] transition-all duration-200 active:scale-95 hover:scale-105"
         title="Open Campus Deals & Chat Hub"
       >
         <div className="relative">
-          <div className="w-8 h-8 rounded-xl bg-[#FF5A1F] text-white flex items-center justify-center shadow-xs">
+          <div className="w-8 h-8 rounded-xl bg-[#FF8A2A] text-white flex items-center justify-center shadow-xs">
             <MessageSquare className="w-4 h-4" />
           </div>
           {totalUnreadCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#FF5A1F] text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[#121417] shadow-sm">
+            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#FF8A2A] text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[#1B2A47] shadow-sm">
               {totalUnreadCount > 99 ? "99+" : totalUnreadCount}
             </span>
           )}

@@ -71,9 +71,10 @@ export const SearchFilterBar = () => {
         {/* Campus Location Cluster Dropdown (OLX City/Area Filter Adaptation) */}
         <div className="relative w-full sm:w-auto shrink-0">
           <select
+            aria-label="Filter by campus area"
             value={filterLocation}
             onChange={(e) => setFilterLocation(e.target.value)}
-            className="w-full sm:w-auto pl-8 pr-7 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-[#121417] focus:outline-none focus:ring-1 focus:ring-[#FF5A1F] appearance-none cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] pl-8 pr-7 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30 appearance-none cursor-pointer"
           >
             {CAMPUS_LOCATIONS.map((loc) => (
               <option key={loc} value={loc}>
@@ -81,7 +82,7 @@ export const SearchFilterBar = () => {
               </option>
             ))}
           </select>
-          <MapPin className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#FF5A1F] pointer-events-none" />
+          <MapPin className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#FF8A2A] pointer-events-none" />
         </div>
 
         {/* Natural Language Search Input */}
@@ -89,15 +90,16 @@ export const SearchFilterBar = () => {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
+            aria-label="Search campus listings"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search e.g. 'Girls PG near Gate 1', 'Boys single room', 'CS books'..."
-            className="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-[#121417] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30 focus:border-[#FF5A1F] transition-all"
+            className="w-full min-h-[44px] pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-[#1B2A47] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30 focus:border-[#FF8A2A] transition-all"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#121417]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1B2A47]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -109,7 +111,7 @@ export const SearchFilterBar = () => {
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="w-full sm:w-auto pl-8 pr-8 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-[#121417] focus:outline-none focus:ring-1 focus:ring-[#FF5A1F] appearance-none cursor-pointer"
+            className="w-full sm:w-auto pl-8 pr-8 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-[#1B2A47] focus:outline-none focus:ring-1 focus:ring-[#FF8A2A] appearance-none cursor-pointer"
           >
             <option value="relevance">⚡ Best Match</option>
             <option value="price_asc">💰 Price: Low to High</option>
@@ -128,8 +130,8 @@ export const SearchFilterBar = () => {
               onClick={() => setSelectedType(type)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 selectedType === type
-                  ? "bg-[#121417] text-white shadow-xs"
-                  : "text-slate-500 hover:text-[#121417]"
+                  ? "bg-[#1B2A47] text-white shadow-xs"
+                  : "text-slate-500 hover:text-[#1B2A47]"
               }`}
             >
               {type === "All" ? "All" : type}
@@ -142,14 +144,14 @@ export const SearchFilterBar = () => {
           onClick={() => setShowAdvanced(!showAdvanced)}
           className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all w-full sm:w-auto justify-center shrink-0 ${
             showAdvanced || filterBranch !== "All" || filterCondition !== "All" || filterGender !== "All"
-              ? "bg-slate-100 border-slate-400 text-[#121417]"
-              : "bg-white border-slate-200 text-slate-500 hover:text-[#121417]"
+              ? "bg-slate-100 border-slate-400 text-[#1B2A47]"
+              : "bg-white border-slate-200 text-slate-500 hover:text-[#1B2A47]"
           }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           <span>Filters</span>
           {(filterBranch !== "All" || filterCondition !== "All" || filterGender !== "All") && (
-            <span className="w-2 h-2 rounded-full bg-[#FF5A1F]"></span>
+            <span className="w-2 h-2 rounded-full bg-[#FF8A2A]"></span>
           )}
         </button>
 
@@ -160,7 +162,7 @@ export const SearchFilterBar = () => {
         <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 animate-reveal-up">
           <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none no-scrollbar">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0 flex items-center gap-1">
-              <Home className="w-3.5 h-3.5 text-[#FF5A1F]" />
+              <Home className="w-3.5 h-3.5 text-[#FF8A2A]" />
               <span>PG / Room Type:</span>
             </span>
 
@@ -179,7 +181,7 @@ export const SearchFilterBar = () => {
                         ? "bg-rose-600 text-white border-rose-600 shadow-md scale-105"
                         : isBoys
                         ? "bg-blue-600 text-white border-blue-600 shadow-md scale-105"
-                        : "bg-[#121417] text-white border-[#121417] shadow-sm scale-105"
+                        : "bg-[#1B2A47] text-white border-[#1B2A47] shadow-sm scale-105"
                       : isGirls
                       ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
                       : isBoys
@@ -196,7 +198,7 @@ export const SearchFilterBar = () => {
 
           {filterGender !== "All" && (
             <span className="text-[11px] font-bold text-slate-500">
-              Showing <strong className="text-[#121417]">{filterGender}</strong> verified listings
+              Showing <strong className="text-[#1B2A47]">{filterGender}</strong> verified listings
             </span>
           )}
         </div>
@@ -214,7 +216,7 @@ export const SearchFilterBar = () => {
             <select
               value={filterGender}
               onChange={(e) => setFilterGender(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-[#121417]"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-[#1B2A47]"
             >
               {GENDER_FILTERS.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -232,7 +234,7 @@ export const SearchFilterBar = () => {
             <select
               value={filterBranch}
               onChange={(e) => setFilterBranch(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-[#121417]"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-[#1B2A47]"
             >
               {BRANCHES.map((b) => (
                 <option key={b} value={b}>{b}</option>
@@ -248,7 +250,7 @@ export const SearchFilterBar = () => {
             <select
               value={filterCondition}
               onChange={(e) => setFilterCondition(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-[#121417]"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-[#1B2A47]"
             >
               <option value="All">All Conditions</option>
               <option value="New">Brand New / Like New</option>
@@ -262,7 +264,7 @@ export const SearchFilterBar = () => {
             <button
               onClick={resetAllFilters}
               disabled={!hasActiveFilters}
-              className="w-full px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-[#121417] hover:bg-slate-100 border border-slate-200 disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5"
+              className="w-full px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-[#1B2A47] hover:bg-slate-100 border border-slate-200 disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset All Filters</span>

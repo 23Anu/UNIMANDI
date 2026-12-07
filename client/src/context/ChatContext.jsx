@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { useListings } from "./ListingsContext";
 import { initialUsers } from "../data/seedListings";
@@ -166,15 +167,29 @@ const mergeMissedMessagesIntoChats = (existingChats, chatId, incomingMessages = 
 export const ChatProvider = ({ children }) => {
   const { currentUser, registeredUsers } = useAuth();
   const { listings, updateListingStatus } = useListings();
+  const queryClient = useQueryClient();
 
   const [chats, setChats] = useState(() => {
     try {
       const saved = localStorage.getItem("rentify_chats_v4");
       return saved ? JSON.parse(saved) : SEED_CHATS;
-    } catch (e) {
+    } catch {
       return SEED_CHATS;
     }
   });
+
+  const chatsQuery = useQuery({
+    queryKey: ["chats", currentUser?.id],
+    queryFn: () => chatApi.getUserChats(),
+    enabled: Boolean(currentUser),
+    staleTime: 15_000,
+  });
+
+  useEffect(() => {
+    if (chatsQuery.data?.chats) {
+      setChats(chatsQuery.data.chats);
+    }
+  }, [chatsQuery.data]);
 
   const [pendingOutbox, setPendingOutbox] = useState(() => {
     try {
@@ -223,20 +238,24 @@ export const ChatProvider = ({ children }) => {
     }
   }, [pendingOutbox]);
 
-  // Fetch live chats from backend
+  // Refetch live chats via TanStack Query
   const fetchLiveChats = useCallback(async () => {
     if (!currentUser) return [];
     try {
-      const res = await chatApi.getUserChats();
-      if (res?.chats) {
-        setChats(res.chats);
-        return res.chats;
+      const result = await queryClient.fetchQuery({
+        queryKey: ["chats", currentUser.id],
+        queryFn: () => chatApi.getUserChats(),
+        staleTime: 0,
+      });
+      if (result?.chats) {
+        setChats(result.chats);
+        return result.chats;
       }
     } catch (err) {
       console.warn("Could not fetch remote chats, using local cache:", err.message);
     }
     return chatsRef.current;
-  }, [currentUser]);
+  }, [currentUser, queryClient]);
 
   const syncMissedMessages = useCallback(
     async (chatList = chatsRef.current) => {
@@ -877,6 +896,8 @@ export const ChatProvider = ({ children }) => {
         connectionStatus,
         totalUnreadCount,
         outboxCount: pendingOutbox.length,
+        isChatsLoading: chatsQuery.isLoading,
+        isChatsError: chatsQuery.isError,
         chatError,
         clearChatError: () => setChatError(null),
         refreshChats: fetchLiveChats,

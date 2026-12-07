@@ -33,7 +33,7 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-slate-100 flex flex-col">
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-[#FF5A1F]/8 blur-3xl" />
+        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-[#FF8A2A]/8 blur-3xl" />
         <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-[#0F1E36]/6 blur-3xl" />
       </div>
 
@@ -47,7 +47,7 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
           />
           <div>
             <span className="font-display font-black text-xl text-[#0F1E36] tracking-tight">
-              UNI<span className="text-[#FF5A1F]">MANDI</span>
+              UNI<span className="text-[#FF8A2A]">MANDI</span>
             </span>
             <p className="text-[11px] text-slate-500 font-medium">
               Buy · Sell · Rent · Connect
@@ -66,7 +66,7 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
           <div className="bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
             <div className="p-8 sm:p-10">
               <div className="text-center">
-                <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-[#FF5A1F] to-[#E04812] text-white flex items-center justify-center shadow-lg shadow-orange-500/20">
+                <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-[#FF8A2A] to-[#E57416] text-white flex items-center justify-center shadow-lg shadow-orange-500/20">
                   <GraduationCap className="w-7 h-7" />
                 </div>
                 <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#0F1E36] tracking-tight">
@@ -84,7 +84,7 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
                   "Pre-order SAC Store stationery with QR pickup pass",
                 ].map((f) => (
                   <div key={f} className="flex items-center gap-2.5 text-sm text-slate-600">
-                    <span className="w-5 h-5 rounded-full bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center text-xs font-bold shrink-0">
+                    <span className="w-5 h-5 rounded-full bg-[#FF8A2A]/10 text-[#FF8A2A] flex items-center justify-center text-xs font-bold shrink-0">
                       ✓
                     </span>
                     <span>{f}</span>
@@ -102,7 +102,7 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
               <div className="mt-6 flex flex-col items-center">
                 {loading ? (
                   <div className="w-full py-3.5 rounded-xl bg-slate-100 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#FF5A1F]" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#FF8A2A]" />
                     <span>Signing you in...</span>
                   </div>
                 ) : (
@@ -131,7 +131,7 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
                   <button
                     type="button"
                     onClick={onNavigateStoreLogin}
-                    className="text-xs font-semibold text-slate-500 hover:text-[#FF5A1F] transition-colors"
+                    className="text-xs font-semibold text-slate-500 hover:text-[#FF8A2A] transition-colors"
                   >
                     SAC Store Operator? Sign in here →
                   </button>

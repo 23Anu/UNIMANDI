@@ -43,8 +43,8 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
       <div className="relative w-full max-w-md bg-white rounded-3xl shadow-modal border border-slate-200 overflow-hidden text-left my-6 flex flex-col">
         
         {/* Pass Top Banner */}
-        <div className="bg-[#121417] text-white p-5 text-center relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-36 h-36 bg-[#FF5A1F]/20 rounded-full blur-2xl pointer-events-none" />
+        <div className="bg-[#1B2A47] text-white p-5 text-center relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-36 h-36 bg-[#FF8A2A]/20 rounded-full blur-2xl pointer-events-none" />
 
           <button
             onClick={onClose}
@@ -53,8 +53,8 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
             <X className="w-4 h-4" />
           </button>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FF5A1F]/20 text-[#FF7A45] text-[10px] font-bold uppercase tracking-wider mb-2 border border-[#FF5A1F]/30">
-            <Sparkles className="w-3 h-3 text-[#FF5A1F]" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FF8A2A]/20 text-[#FF7A45] text-[10px] font-bold uppercase tracking-wider mb-2 border border-[#FF8A2A]/30">
+            <Sparkles className="w-3 h-3 text-[#FF8A2A]" />
             <span>Official Campus Store Pass</span>
           </div>
 
@@ -71,7 +71,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
               onClick={() => setViewMode("pass")}
               className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
                 viewMode === "pass"
-                  ? "bg-[#FF5A1F] text-white shadow-xs"
+                  ? "bg-[#FF8A2A] text-white shadow-xs"
                   : "bg-white/10 text-slate-300 hover:bg-white/20"
               }`}
             >
@@ -84,7 +84,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
               onClick={() => setViewMode("receipt")}
               className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
                 viewMode === "receipt"
-                  ? "bg-[#FF5A1F] text-white shadow-xs"
+                  ? "bg-[#FF8A2A] text-white shadow-xs"
                   : "bg-white/10 text-slate-300 hover:bg-white/20"
               }`}
             >
@@ -104,7 +104,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
             {isPendingPayment ? (
               <div className="p-6 bg-amber-50 border-2 border-dashed border-amber-300 rounded-3xl space-y-2 text-center">
                 <Clock className="w-10 h-10 text-amber-600 mx-auto" />
-                <h3 className="font-display font-bold text-base text-[#121417]">
+                <h3 className="font-display font-bold text-base text-[#1B2A47]">
                   Awaiting Counter UPI Payment
                 </h3>
                 <p className="text-xs text-amber-800">
@@ -128,48 +128,48 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
               <div className="laser-scanner-line" />
 
               <svg
-                className="w-44 h-44 mx-auto text-[#121417]"
+                className="w-44 h-44 mx-auto text-[#1B2A47]"
                 viewBox="0 0 200 200"
                 fill="currentColor"
               >
                 {/* QR Corners */}
-                <rect x="15" y="15" width="45" height="45" rx="8" fill="#121417" />
+                <rect x="15" y="15" width="45" height="45" rx="8" fill="#1B2A47" />
                 <rect x="25" y="25" width="25" height="25" rx="4" fill="white" />
-                <rect x="30" y="30" width="15" height="15" rx="2" fill="#FF5A1F" />
+                <rect x="30" y="30" width="15" height="15" rx="2" fill="#FF8A2A" />
 
-                <rect x="140" y="15" width="45" height="45" rx="8" fill="#121417" />
+                <rect x="140" y="15" width="45" height="45" rx="8" fill="#1B2A47" />
                 <rect x="150" y="25" width="25" height="25" rx="4" fill="white" />
-                <rect x="155" y="30" width="15" height="15" rx="2" fill="#FF5A1F" />
+                <rect x="155" y="30" width="15" height="15" rx="2" fill="#FF8A2A" />
 
-                <rect x="15" y="140" width="45" height="45" rx="8" fill="#121417" />
+                <rect x="15" y="140" width="45" height="45" rx="8" fill="#1B2A47" />
                 <rect x="25" y="150" width="25" height="25" rx="4" fill="white" />
-                <rect x="30" y="155" width="15" height="15" rx="2" fill="#FF5A1F" />
+                <rect x="30" y="155" width="15" height="15" rx="2" fill="#FF8A2A" />
 
                 {/* Data Pattern Dots */}
                 <rect x="75" y="20" width="12" height="12" rx="2" />
-                <rect x="95" y="20" width="12" height="12" rx="2" fill="#FF5A1F" />
+                <rect x="95" y="20" width="12" height="12" rx="2" fill="#FF8A2A" />
                 <rect x="115" y="20" width="12" height="12" rx="2" />
                 <rect x="75" y="40" width="12" height="12" rx="2" />
                 <rect x="95" y="40" width="12" height="12" rx="2" />
                 <rect x="115" y="40" width="12" height="12" rx="2" />
 
-                <rect x="20" y="75" width="12" height="12" rx="2" fill="#FF5A1F" />
+                <rect x="20" y="75" width="12" height="12" rx="2" fill="#FF8A2A" />
                 <rect x="40" y="75" width="12" height="12" rx="2" />
                 <rect x="20" y="95" width="12" height="12" rx="2" />
-                <rect x="40" y="95" width="12" height="12" rx="2" fill="#FF5A1F" />
+                <rect x="40" y="95" width="12" height="12" rx="2" fill="#FF8A2A" />
 
-                <rect x="70" y="70" width="60" height="60" rx="8" fill="#121417" />
+                <rect x="70" y="70" width="60" height="60" rx="8" fill="#1B2A47" />
                 <rect x="80" y="80" width="40" height="40" rx="4" fill="white" />
-                <rect x="90" y="90" width="20" height="20" rx="2" fill="#FF5A1F" />
+                <rect x="90" y="90" width="20" height="20" rx="2" fill="#FF8A2A" />
 
                 <rect x="145" y="75" width="12" height="12" rx="2" />
-                <rect x="165" y="75" width="12" height="12" rx="2" fill="#FF5A1F" />
+                <rect x="165" y="75" width="12" height="12" rx="2" fill="#FF8A2A" />
                 <rect x="145" y="95" width="12" height="12" rx="2" />
                 <rect x="165" y="95" width="12" height="12" rx="2" />
 
-                <rect x="75" y="145" width="12" height="12" rx="2" fill="#FF5A1F" />
+                <rect x="75" y="145" width="12" height="12" rx="2" fill="#FF8A2A" />
                 <rect x="95" y="145" width="12" height="12" rx="2" />
-                <rect x="115" y="145" width="12" height="12" rx="2" fill="#FF5A1F" />
+                <rect x="115" y="145" width="12" height="12" rx="2" fill="#FF8A2A" />
                 <rect x="145" y="145" width="12" height="12" rx="2" />
                 <rect x="165" y="145" width="12" height="12" rx="2" />
               </svg>
@@ -180,7 +180,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
                   <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
                     Pickup Token Code
                   </span>
-                  <p className="font-mono font-black text-2xl text-[#121417] tracking-widest">
+                  <p className="font-mono font-black text-2xl text-[#1B2A47] tracking-widest">
                     {order.pickupCode}
                   </p>
                 </div>
@@ -203,7 +203,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
                   <span>Verified & Dispensed at Counter</span>
                 </span>
               ) : isPendingPayment ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-50 text-[#FF5A1F] border border-[#FF5A1F]/30">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-50 text-[#FF8A2A] border border-[#FF8A2A]/30">
                   <Clock className="w-4 h-4" />
                   <span>Pending Counter UPI Payment</span>
                 </span>
@@ -223,7 +223,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left text-xs space-y-2.5">
               <div className="flex justify-between items-center border-b border-slate-200 pb-2">
                 <span className="text-slate-500 font-medium">Student:</span>
-                <strong className="text-[#121417]">{order.studentName} ({order.studentRoll})</strong>
+                <strong className="text-[#1B2A47]">{order.studentName} ({order.studentRoll})</strong>
               </div>
 
               <div className="space-y-1">
@@ -231,14 +231,14 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
                 {order.items.map((item, i) => (
                   <div key={i} className="flex justify-between text-slate-700 font-medium">
                     <span className="truncate max-w-[200px]">{item.quantity}x {item.name}</span>
-                    <span className="font-bold text-[#121417]">₹{item.price * item.quantity}</span>
+                    <span className="font-bold text-[#1B2A47]">₹{item.price * item.quantity}</span>
                   </div>
                 ))}
               </div>
 
-              <div className="flex justify-between items-center border-t border-slate-200 pt-2 font-bold text-sm text-[#121417]">
+              <div className="flex justify-between items-center border-t border-slate-200 pt-2 font-bold text-sm text-[#1B2A47]">
                 <span>Total Paid:</span>
-                <span className="text-[#FF5A1F]">₹{order.totalAmount} (Prepaid UPI)</span>
+                <span className="text-[#FF8A2A]">₹{order.totalAmount} (Prepaid UPI)</span>
               </div>
             </div>
 
@@ -259,7 +259,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
           <div className="p-6 text-left text-xs space-y-4 font-mono bg-slate-50/50">
             <div className="p-5 bg-white rounded-2xl border border-slate-300 shadow-xs space-y-3">
               <div className="text-center border-b border-dashed border-slate-300 pb-3">
-                <h3 className="font-bold text-base text-[#121417]">
+                <h3 className="font-bold text-base text-[#1B2A47]">
                   UNIMANDI SAC STORE & ESSENTIALS
                 </h3>
                 <p className="text-[11px] text-slate-500">Student Activity Center, NIT Campus</p>
@@ -269,7 +269,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
               <div className="space-y-1 text-[11px] border-b border-dashed border-slate-300 pb-2">
                 <div className="flex justify-between">
                   <span>Pass Token:</span>
-                  <strong className="text-[#121417]">{order.pickupCode}</strong>
+                  <strong className="text-[#1B2A47]">{order.pickupCode}</strong>
                 </div>
                 <div className="flex justify-between">
                   <span>Order ID:</span>
@@ -287,7 +287,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
 
               {/* Items Table */}
               <div className="space-y-1.5 border-b border-dashed border-slate-300 pb-3">
-                <div className="flex justify-between text-[11px] font-bold text-[#121417]">
+                <div className="flex justify-between text-[11px] font-bold text-[#1B2A47]">
                   <span>Item Description</span>
                   <span>Amount</span>
                 </div>
@@ -301,7 +301,7 @@ export const PickupPassModal = ({ isOpen, onClose, order }) => {
 
               {/* Total */}
               <div className="space-y-1 pt-1">
-                <div className="flex justify-between font-bold text-sm text-[#121417]">
+                <div className="flex justify-between font-bold text-sm text-[#1B2A47]">
                   <span>NET TOTAL PAID:</span>
                   <span>₹{order.totalAmount}.00</span>
                 </div>

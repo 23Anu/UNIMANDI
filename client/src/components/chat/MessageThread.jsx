@@ -154,7 +154,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
         email: currentUser?.email || "",
         contact: currentUser?.phone || "",
       },
-      theme: { color: "#FF5A1F" },
+      theme: { color: "#FF8A2A" },
       handler: (response) => {
         setIsProcessingPayment(false);
         setHasPaidLocally(true);
@@ -315,7 +315,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           {onBack && (
             <button
               onClick={onBack}
-              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-[#121417] md:hidden shrink-0"
+              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-[#1B2A47] md:hidden shrink-0"
               title="Back to conversations"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -337,7 +337,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h3 className="font-display font-bold text-sm text-[#121417] truncate">
+              <h3 className="font-display font-bold text-sm text-[#1B2A47] truncate">
                 {chat.otherUser?.name || "Campus Student"}
               </h3>
               {chat.otherUser?.isVerified && (
@@ -356,7 +356,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             <span className="font-semibold text-slate-700 truncate max-w-[110px] lg:max-w-[160px]">
               {chat.listing?.title || "Campus Item"}
             </span>
-            <span className="font-extrabold text-[#121417] bg-white px-2 py-0.5 rounded-md border border-slate-200">
+            <span className="font-extrabold text-[#1B2A47] bg-white px-2 py-0.5 rounded-md border border-slate-200">
               ₹{formatINR(chat.listing?.price)}
             </span>
           </div>
@@ -365,7 +365,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           {!isBothConfirmed && (
             <button
               onClick={() => setShowNegotiationModal(true)}
-              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E04F1A] hover:brightness-105 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs shrink-0 active:scale-95"
+              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF8A2A] to-[#E57416] hover:brightness-105 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs shrink-0 active:scale-95"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Negotiate / Set Price</span>
@@ -389,7 +389,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             </div>
           ) : (chat.activeOffer?.status === "pending" && chat.activeOffer?.amount != null) ? (
             <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-orange-50 border border-orange-400/40 text-orange-800 font-bold text-xs">
-              <Handshake className="w-3.5 h-3.5 text-[#FF5A1F]" />
+              <Handshake className="w-3.5 h-3.5 text-[#FF8A2A]" />
               <span>Pending Offer: ₹{formatINR(chat.activeOffer.amount)}</span>
             </div>
           ) : null}
@@ -406,7 +406,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           {isSeller && !isBothConfirmed && (
             <button
               onClick={handleToggleReserved}
-              className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white hover:bg-slate-100 text-[#121417] border border-slate-200 transition-colors"
+              className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white hover:bg-slate-100 text-[#1B2A47] border border-slate-200 transition-colors"
             >
               {chat.listing?.status === "Reserved" ? "Unreserve" : "Reserve Post"}
             </button>
@@ -419,7 +419,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
               disabled={userConfirmed}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs ${userConfirmed
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-500/40 cursor-default"
-                : "bg-[#121417] hover:bg-black text-white hover:scale-102 active:scale-95"
+                : "bg-[#1B2A47] hover:bg-black text-white hover:scale-102 active:scale-95"
                 }`}
             >
               {userConfirmed ? (
@@ -453,7 +453,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                     <button
                       onClick={() => setShowPaymentModal(true)}
                       disabled={isProcessingPayment || isGeneratingPass}
-                      className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#FF5A1F] hover:bg-[#E04F1A] text-white flex items-center gap-1 shadow-md transition-all active:scale-95 disabled:opacity-75"
+                      className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#FF8A2A] hover:bg-[#E57416] text-white flex items-center gap-1 shadow-md transition-all active:scale-95 disabled:opacity-75"
                     >
                       {isProcessingPayment || isGeneratingPass ? (
                         <Clock className="w-3 h-3 animate-spin" />
@@ -489,7 +489,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                     targetUserName: chat.otherUser?.name,
                   })
                 }
-                className="px-3 py-1 rounded-xl text-xs font-bold bg-[#121417] hover:bg-black text-white flex items-center gap-1.5 shadow-xs transition-all"
+                className="px-3 py-1 rounded-xl text-xs font-bold bg-[#1B2A47] hover:bg-black text-white flex items-center gap-1.5 shadow-xs transition-all"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span>Rate Deal</span>
@@ -554,7 +554,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                 key={msg.id || index}
                 className={`py-2.5 px-4 rounded-2xl text-center my-3 max-w-lg mx-auto shadow-2xs animate-reveal-up ${isCompletedSystem
                   ? "bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-500/40 text-emerald-900"
-                  : "bg-slate-200/80 border border-slate-300/60 text-[#121417]"
+                  : "bg-slate-200/80 border border-slate-300/60 text-[#1B2A47]"
                   }`}
               >
                 {isCompletedSystem && (
@@ -589,14 +589,14 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
               <div
                 key={msg.id || index}
                 className={`my-3 p-4 sm:p-5 rounded-3xl border shadow-sm transition-all animate-bubble-in max-w-[90%] sm:max-w-[75%] ${isMe
-                  ? "bg-gradient-to-br from-orange-50/90 to-amber-50/60 border-[#FF5A1F]/30 ml-auto"
+                  ? "bg-gradient-to-br from-orange-50/90 to-amber-50/60 border-[#FF8A2A]/30 ml-auto"
                   : "bg-white border-slate-200 mr-auto hover:border-slate-300"
                   }`}
               >
                 {/* Offer Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 mb-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#121417]">
-                    <div className="w-7 h-7 rounded-full bg-[#FF5A1F] text-white flex items-center justify-center shadow-xs">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#1B2A47]">
+                    <div className="w-7 h-7 rounded-full bg-[#FF8A2A] text-white flex items-center justify-center shadow-xs">
                       <Handshake className="w-4 h-4" />
                     </div>
                     <span>{isMe ? "You sent a price proposal:" : `${chat.otherUser?.name || "Peer"} proposed:`}</span>
@@ -611,7 +611,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
 
                 {/* Amount display */}
                 <div className="flex items-baseline gap-2.5 flex-wrap">
-                  <span className="font-display font-black text-2xl sm:text-3xl text-[#121417] tracking-tight">
+                  <span className="font-display font-black text-2xl sm:text-3xl text-[#1B2A47] tracking-tight">
                     ₹{formatINR(msg.offerAmount)}
                   </span>
                   {chat.listing?.price != null && (
@@ -650,7 +650,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                           setNegotiatePrice(msg.offerAmount);
                           setShowNegotiationModal(true);
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-[#121417] font-semibold text-xs flex items-center gap-1 border border-slate-200 transition-all hover:-translate-y-0.5"
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-[#1B2A47] font-semibold text-xs flex items-center gap-1 border border-slate-200 transition-all hover:-translate-y-0.5"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Counter / Adjust Price</span>
@@ -684,7 +684,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                     {!isBothConfirmed && !userConfirmed && (
                       <button
                         onClick={handleDirectLockDeal}
-                        className="px-3 py-1 rounded-xl bg-[#121417] hover:bg-black text-white text-[11px] font-bold shadow-xs transition-all"
+                        className="px-3 py-1 rounded-xl bg-[#1B2A47] hover:bg-black text-white text-[11px] font-bold shadow-xs transition-all"
                       >
                         Lock Deal Now
                       </button>
@@ -706,8 +706,8 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             >
               <div
                 className={`max-w-[85%] sm:max-w-[72%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed transition-all hover:shadow-sm ${isMe
-                  ? "bg-[#121417] text-white rounded-br-sm shadow-xs"
-                  : "bg-white text-[#121417] rounded-bl-sm border border-slate-200/90 shadow-2xs"
+                  ? "bg-[#1B2A47] text-white rounded-br-sm shadow-xs"
+                  : "bg-white text-[#1B2A47] rounded-bl-sm border border-slate-200/90 shadow-2xs"
                   }`}
               >
                 {msg.text}
@@ -759,9 +759,9 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
         {(isTyping || remoteTypingUser) && (
           <div className="flex items-center gap-2 text-xs text-slate-400 animate-reveal-up py-1">
             <div className="px-3.5 py-2 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center gap-1.5">
-              <span className="w-2 h-2 bg-[#FF5A1F] rounded-full animate-bounce" />
-              <span className="w-2 h-2 bg-[#FF5A1F] rounded-full animate-bounce [animation-delay:0.2s]" />
-              <span className="w-2 h-2 bg-[#FF5A1F] rounded-full animate-bounce [animation-delay:0.4s]" />
+              <span className="w-2 h-2 bg-[#FF8A2A] rounded-full animate-bounce" />
+              <span className="w-2 h-2 bg-[#FF8A2A] rounded-full animate-bounce [animation-delay:0.2s]" />
+              <span className="w-2 h-2 bg-[#FF8A2A] rounded-full animate-bounce [animation-delay:0.4s]" />
               <span className="text-[11px] font-medium text-slate-600 ml-1.5">
                 {remoteTypingUser || chat.otherUser?.name || "Student"} is typing...
               </span>
@@ -775,8 +775,8 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
       {/* 4. CAMPUS MEETUP PICKER + QUICK REPLIES BAR */}
       {showMeetupPicker && (
         <div className="px-3 sm:px-4 py-2 bg-orange-50/80 border-t border-orange-200/70 flex flex-wrap items-center gap-1.5 shrink-0">
-          <span className="text-[10px] font-bold text-[#121417] flex items-center gap-1 mr-1">
-            <MapPin className="w-3 h-3 text-[#FF5A1F]" />
+          <span className="text-[10px] font-bold text-[#1B2A47] flex items-center gap-1 mr-1">
+            <MapPin className="w-3 h-3 text-[#FF8A2A]" />
             Pick Safe Meetup Spot:
           </span>
           {CAMPUS_MEETUP_SPOTS.map((spot) => (
@@ -784,7 +784,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
               key={spot}
               type="button"
               onClick={() => handleSelectMeetupSpot(spot)}
-              className="px-2.5 py-1 rounded-full bg-white hover:bg-[#FF5A1F] hover:text-white text-[#121417] text-[11px] font-semibold border border-orange-200 transition-colors"
+              className="px-2.5 py-1 rounded-full bg-white hover:bg-[#FF8A2A] hover:text-white text-[#1B2A47] text-[11px] font-semibold border border-orange-200 transition-colors"
             >
               {spot}
             </button>
@@ -801,7 +801,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
         <button
           type="button"
           onClick={() => setShowNegotiationModal(true)}
-          className="p-2.5 rounded-2xl bg-orange-50 hover:bg-orange-100 text-[#FF5A1F] border border-orange-200 flex items-center justify-center transition-all shrink-0 active:scale-95"
+          className="p-2.5 rounded-2xl bg-orange-50 hover:bg-orange-100 text-[#FF8A2A] border border-orange-200 flex items-center justify-center transition-all shrink-0 active:scale-95"
           title="Open Price Negotiation & Set Final Amount"
         >
           <SlidersHorizontal className="w-4 h-4" />
@@ -812,8 +812,8 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           onClick={() => setShowMeetupPicker((v) => !v)}
           className={`p-2.5 rounded-2xl border flex items-center justify-center transition-all shrink-0 active:scale-95 ${
             showMeetupPicker
-              ? "bg-[#121417] text-white border-[#121417]"
-              : "bg-slate-100 hover:bg-slate-200 text-[#121417] border-slate-200"
+              ? "bg-[#1B2A47] text-white border-[#1B2A47]"
+              : "bg-slate-100 hover:bg-slate-200 text-[#1B2A47] border-slate-200"
           }`}
           title="Suggest Safe Campus Meetup Spot"
         >
@@ -825,14 +825,14 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           value={inputMessage}
           onChange={(e) => setInputMessage(e.target.value)}
           placeholder="Type campus message (cash on meetup)..."
-          className="flex-1 px-4 py-3 bg-slate-100/90 border border-slate-200 rounded-2xl text-xs sm:text-sm text-[#121417] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30 transition-all focus:bg-white"
+          className="flex-1 px-4 py-3 bg-slate-100/90 border border-slate-200 rounded-2xl text-xs sm:text-sm text-[#1B2A47] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30 transition-all focus:bg-white"
         />
 
         <button
           type="submit"
           disabled={!inputMessage.trim()}
           className={`w-11 h-11 rounded-2xl transition-all flex items-center justify-center shrink-0 shadow-sm ${inputMessage.trim()
-            ? "bg-[#FF5A1F] hover:bg-[#E04F1A] text-white hover:scale-105 active:scale-95"
+            ? "bg-[#FF8A2A] hover:bg-[#E57416] text-white hover:scale-105 active:scale-95"
             : "bg-slate-200 text-slate-400 cursor-not-allowed opacity-50"
             }`}
           title="Send Message"
@@ -850,11 +850,11 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-orange-100 text-[#FF5A1F] flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-xl bg-orange-100 text-[#FF8A2A] flex items-center justify-center font-bold">
                   <SlidersHorizontal className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-display font-bold text-base text-[#121417]">
+                  <h3 className="font-display font-bold text-base text-[#1B2A47]">
                     Price Negotiation & Final Amount
                   </h3>
                   <p className="text-[11px] text-slate-500 font-medium">
@@ -864,7 +864,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
               </div>
               <button
                 onClick={() => setShowNegotiationModal(false)}
-                className="p-1.5 rounded-full text-slate-400 hover:text-[#121417]"
+                className="p-1.5 rounded-full text-slate-400 hover:text-[#1B2A47]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -874,7 +874,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
               <div className="min-w-0 pr-2">
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">Listing Item</span>
-                <p className="font-bold text-[#121417] truncate">{chat.listing?.title}</p>
+                <p className="font-bold text-[#1B2A47] truncate">{chat.listing?.title}</p>
                 <p className="text-slate-500 text-[11px]">{chat.listing?.location}</p>
               </div>
               <div className="text-right shrink-0">
@@ -907,7 +907,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                 <button
                   type="button"
                   onClick={() => setNegotiatePrice((prev) => Math.max(10, Number(prev || 0) - 50))}
-                  className="w-10 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#121417] font-extrabold text-sm flex items-center justify-center transition-all border border-slate-200"
+                  className="w-10 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1B2A47] font-extrabold text-sm flex items-center justify-center transition-all border border-slate-200"
                   title="Minus ₹50"
                 >
                   -50
@@ -923,14 +923,14 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                     min="1"
                     value={negotiatePrice}
                     onChange={(e) => setNegotiatePrice(Number(e.target.value))}
-                    className="w-full pl-8 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xl font-black text-[#121417] focus:ring-2 focus:ring-[#FF5A1F]/30 focus:bg-white"
+                    className="w-full pl-8 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xl font-black text-[#1B2A47] focus:ring-2 focus:ring-[#FF8A2A]/30 focus:bg-white"
                   />
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setNegotiatePrice((prev) => Number(prev || 0) + 50)}
-                  className="w-10 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#121417] font-extrabold text-sm flex items-center justify-center transition-all border border-slate-200"
+                  className="w-10 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1B2A47] font-extrabold text-sm flex items-center justify-center transition-all border border-slate-200"
                   title="Plus ₹50"
                 >
                   +50
@@ -946,7 +946,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   step={10}
                   value={negotiatePrice}
                   onChange={(e) => setNegotiatePrice(Number(e.target.value))}
-                  className="w-full accent-[#FF5A1F] cursor-pointer h-2 bg-slate-200 rounded-lg"
+                  className="w-full accent-[#FF8A2A] cursor-pointer h-2 bg-slate-200 rounded-lg"
                 />
                 <div className="flex justify-between text-[10px] font-bold text-slate-400 px-0.5">
                   <span>Min: ₹{formatINR(Math.round(listingPrice * 0.3))}</span>
@@ -970,7 +970,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                         type="button"
                         onClick={() => setNegotiatePrice(val)}
                         className={`py-1.5 px-1 rounded-xl text-[11px] font-bold transition-all border ${isCurrent
-                          ? "bg-[#FF5A1F] text-white border-[#FF5A1F] shadow-2xs"
+                          ? "bg-[#FF8A2A] text-white border-[#FF8A2A] shadow-2xs"
                           : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
                           }`}
                       >
@@ -991,7 +991,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   placeholder="e.g. Can meet at SAC Canteen at 6 PM with cash"
                   value={offerNote}
                   onChange={(e) => setOfferNote(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                 />
               </div>
 
@@ -1001,7 +1001,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   type="button"
                   onClick={() => handleSubmitNegotiation(false)}
                   disabled={!negotiatePrice || Number(negotiatePrice) <= 0}
-                  className="w-full py-3 rounded-2xl bg-[#FF5A1F] hover:bg-[#E04F1A] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 disabled:opacity-50"
+                  className="w-full py-3 rounded-2xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 disabled:opacity-50"
                 >
                   <Handshake className="w-4 h-4" />
                   <span>Propose Offer: ₹{formatINR(negotiatePrice)}</span>
@@ -1013,7 +1013,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                     handleSubmitNegotiation(true);
                   }}
                   disabled={!negotiatePrice || Number(negotiatePrice) <= 0}
-                  className="w-full py-2.5 rounded-2xl bg-[#121417] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 transition-all border border-slate-300 shadow-2xs active:scale-95 disabled:opacity-50"
+                  className="w-full py-2.5 rounded-2xl bg-[#1B2A47] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 transition-all border border-slate-300 shadow-2xs active:scale-95 disabled:opacity-50"
                 >
                   <Lock className="w-4 h-4 text-amber-400" />
                   <span>Set as Final Agreed Price & Request Deal Lock</span>
@@ -1052,7 +1052,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             <div className="flex items-center justify-between mb-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">UniMandi SAC Checkout</p>
-                <h3 className="text-base font-display font-extrabold text-[#121417]">Pay & Generate QR Pickup Pass</h3>
+                <h3 className="text-base font-display font-extrabold text-[#1B2A47]">Pay & Generate QR Pickup Pass</h3>
               </div>
               <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
                 <X className="w-4 h-4" />
@@ -1062,7 +1062,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 mb-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500">Amount due</span>
-                <span className="font-black text-[#121417]">₹{formatINR(finalAgreedAmount || chat.listing?.price || 0)}</span>
+                <span className="font-black text-[#1B2A47]">₹{formatINR(finalAgreedAmount || chat.listing?.price || 0)}</span>
               </div>
               <div className="mt-2 text-[11px] text-slate-500">Safely pay through the official UniMandi SAC store flow and collect your QR verification pass at the counter.</div>
             </div>
@@ -1070,7 +1070,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             <UpiQrPayment
               amount={Number(finalAgreedAmount || chat.listing?.price || 0)}
               description={`UniMandi Campus Deal - ${chat.listing?.title || "Item"}`}
-              accentColor="#FF5A1F"
+              accentColor="#FF8A2A"
               onPaymentConfirmed={async (payment) => {
                 await handleGenerateSACPaymentPass();
               }}

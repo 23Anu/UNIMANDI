@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from "react-router-dom";
 import { Navbar } from "./components/layout/Navbar";
 import { MobileBottomNav } from "./components/layout/MobileBottomNav";
 import { Footer } from "./components/layout/Footer";
@@ -8,315 +9,414 @@ import { CategoryBar } from "./components/feed/CategoryBar";
 import { SearchFilterBar } from "./components/feed/SearchFilterBar";
 import { ListingCard } from "./components/feed/ListingCard";
 import { InFeedSellBanner } from "./components/feed/InFeedSellBanner";
-import { ItemDetailModal } from "./components/item/ItemDetailModal";
-import { PostItemModal } from "./components/post/PostItemModal";
 import { ChatDrawer } from "./components/chat/ChatDrawer";
-import { ProfileView } from "./components/profile/ProfileView";
 import { MyListingsTabs } from "./components/profile/MyListingsTabs";
 import { RatingModal } from "./components/profile/RatingModal";
 import { ReportBlockModal } from "./components/safety/ReportBlockModal";
-import { EmptyState } from "./components/common/EmptyState";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { StoreLoginScreen } from "./components/auth/StoreLoginScreen";
 import { CompleteProfileScreen } from "./components/auth/CompleteProfileScreen";
 import { TanishStoreView } from "./components/store/TanishStoreView";
 import { TanishMerchantDashboard } from "./components/store/TanishMerchantDashboard";
+import { ToastContainer } from "./components/common/ToastContainer";
+import { FloatingChatButton } from "./components/common/FloatingChatButton";
+import { Button, EmptyState, ListingGridSkeleton } from "./components/ui";
+import { ItemDetailPage } from "./pages/ItemDetailPage";
+import { PostItemPage } from "./pages/PostItemPage";
+import { OrdersPage } from "./pages/OrdersPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import {
+  AboutPage,
+  FaqPage,
+  TermsPage,
+  PrivacyPage,
+  ContactPage,
+} from "./pages/InfoPages";
 import { useListings } from "./context/ListingsContext";
 import { useChat } from "./context/ChatContext";
 import { useAuth } from "./context/AuthContext";
-import { ToastContainer } from "./components/common/ToastContainer";
-import { FloatingChatButton } from "./components/common/FloatingChatButton";
-import { Sparkles, Heart, Compass, Store } from "lucide-react";
+import { Sparkles, Heart, Compass, ShieldAlert } from "lucide-react";
 
-function MainContent() {
-  const { currentUser, needsProfileSetup } = useAuth();
+function FeedView({ mode = "home" }) {
+  const navigate = useNavigate();
   const {
     filteredListings,
-    savedListings,
-    selectedCategory,
-    setSelectedCategory,
-    setSearchQuery,
+    isLoading,
+    isError,
+    error,
+    refreshListings,
+    resetFilters,
   } = useListings();
-  const { isChatOpen, setIsChatOpen, dealRatingPrompt, setDealRatingPrompt } = useChat();
 
-  const isStoreMerchant = currentUser?.role === "merchant" || currentUser?.id === "user_kampus_store";
-  const [activeTab, setActiveTab] = useState(() => isStoreMerchant ? "store" : "home"); // home | browse | store | saved | mylistings | profile
-  const [selectedListing, setSelectedListing] = useState(null);
-  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
-  const [reportListing, setReportListing] = useState(null);
-  const [authPath, setAuthPath] = useState(() => window.location.pathname);
-
-  useEffect(() => {
-    const handlePopState = () => setAuthPath(window.location.pathname);
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
-  const navigateAuthPath = (path) => {
-    window.history.pushState({}, "", path);
-    setAuthPath(path);
+  const openItem = (listing) => {
+    if (listing?.id) navigate(`/item/${listing.id}`);
   };
 
-  // If user is not authenticated, show Student Login or /store-login
-  if (!currentUser) {
-    if (authPath === "/store-login") {
-      return <StoreLoginScreen onBackToStudentLogin={() => navigateAuthPath("/")} />;
-    }
-    return <LoginScreen onNavigateStoreLogin={() => navigateAuthPath("/store-login")} />;
+  if (mode === "browse") {
+    return (
+      <div className="animate-reveal-up text-left">
+        <div className="mb-6">
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1B2A47]">
+            Browse Campus Catalog
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Explore books, electronics, lab components, PG rooms, and cycles across campus
+          </p>
+        </div>
+
+        <CategoryBar />
+        <SearchFilterBar />
+
+        {isLoading ? (
+          <ListingGridSkeleton count={8} />
+        ) : isError ? (
+          <EmptyState
+            isError
+            title="Could not load campus listings"
+            message={error?.message || "Check your connection and retry."}
+            actionText="Retry"
+            onAction={refreshListings}
+          />
+        ) : filteredListings.length === 0 ? (
+          <EmptyState
+            title="No items in this category"
+            message="Be the first student to list in this category, or reset your filters."
+            actionText="Post an Item"
+            onAction={() => navigate("/post")}
+            secondaryText="Reset Filters"
+            onSecondaryAction={resetFilters}
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+            {filteredListings.map((listing) => (
+              <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
+            ))}
+          </div>
+        )}
+      </div>
+    );
   }
 
-  // If student needs to complete their full profile (email & phone verification, hostel, roll no, branch)
+  return (
+    <div className="animate-reveal-up">
+      <HeroBanner onBrowseClick={() => navigate("/browse")} onPostClick={() => navigate("/post")} />
+
+      <LiveActivityTicker />
+
+      <CategoryBar />
+      <SearchFilterBar />
+
+      {/* Official UniMandi SAC Store Quick Card */}
+      <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#1B2A47] to-[#243658] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#31476E] shadow-card text-left">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-[#FF8A2A] text-white flex items-center justify-center text-2xl shrink-0 shadow-sm">
+            🏪
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-heading font-bold text-base text-white">
+                UniMandi Official Store • SAC Counter
+              </h3>
+              <span className="text-[10px] uppercase font-bold bg-[#FF8A2A] px-2 py-0.5 rounded-full text-white">
+                Instant QR Pickup
+              </span>
+            </div>
+            <p className="text-xs text-slate-200 mt-0.5">
+              Order Drawing Kits, Official Lab Manuals, Casio Calculators or Exam Packs directly. No counter queues!
+            </p>
+          </div>
+        </div>
+        <Button onClick={() => navigate("/store")} variant="primary" size="sm" className="shrink-0">
+          <span>Visit UniMandi Store &rarr;</span>
+        </Button>
+      </div>
+
+      {/* Section Header */}
+      <div className="flex items-center justify-between mb-4 text-left">
+        <div className="flex items-center gap-2">
+          <h2 className="font-heading font-bold text-lg sm:text-xl text-[#1B2A47]">
+            Fresh Campus Recommendations
+          </h2>
+          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FF8A2A]/15 text-[#C25A0A] border border-[#FF8A2A]/30">
+            <Sparkles className="w-3 h-3 text-[#FF8A2A]" />
+            Branch &amp; Year Ranked
+          </span>
+        </div>
+        <span className="text-xs text-slate-600 font-medium">
+          {filteredListings.length} items available
+        </span>
+      </div>
+
+      {isLoading ? (
+        <ListingGridSkeleton count={8} />
+      ) : isError ? (
+        <EmptyState
+          isError
+          title="Could not load campus feed"
+          message={error?.message || "Network error while fetching listings."}
+          actionText="Retry"
+          onAction={refreshListings}
+        />
+      ) : filteredListings.length === 0 ? (
+        <EmptyState
+          title="No listings matched your criteria"
+          message="Try resetting your category or location filters, or be the first student to post!"
+          actionText="Post an Item"
+          onAction={() => navigate("/post")}
+          secondaryText="View All Items"
+          onSecondaryAction={resetFilters}
+        />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+          {filteredListings.slice(0, 4).map((listing) => (
+            <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
+          ))}
+
+          <InFeedSellBanner onPostClick={() => navigate("/post")} />
+
+          {filteredListings.slice(4).map((listing) => (
+            <ListingCard key={listing.id} listing={listing} onSelectListing={openItem} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SavedView() {
+  const navigate = useNavigate();
+  const { savedListings } = useListings();
+
+  return (
+    <div className="animate-reveal-up text-left">
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1B2A47] flex items-center gap-2">
+            <Heart className="w-7 h-7 text-[#FF8A2A] fill-[#FF8A2A]" />
+            <span>My Saved Wishlist ({savedListings.length})</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Items you have bookmarked for later comparison or deal discussions
+          </p>
+        </div>
+
+        <Button onClick={() => navigate("/browse")} variant="secondary" size="sm">
+          <Compass className="w-4 h-4" />
+          <span>Explore More</span>
+        </Button>
+      </div>
+
+      {savedListings.length === 0 ? (
+        <EmptyState
+          title="Your Wishlist is Empty"
+          message="Tap the heart icon on any listing card to save items you are interested in!"
+          actionText="Browse Campus Items"
+          onAction={() => navigate("/browse")}
+        />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+          {savedListings.map((listing) => (
+            <ListingCard
+              key={listing.id}
+              listing={listing}
+              onSelectListing={(item) => navigate(`/item/${item.id}`)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChatsRouteSync() {
+  const { id } = useParams();
+  const { setActiveChatId, setIsChatOpen } = useChat();
+
+  useEffect(() => {
+    if (id) {
+      setActiveChatId(id);
+    }
+    setIsChatOpen(true);
+  }, [id, setActiveChatId, setIsChatOpen]);
+
+  return <FeedView mode="home" />;
+}
+
+function MerchantRoute({ isMerchant }) {
+  const navigate = useNavigate();
+  if (!isMerchant) {
+    return (
+      <div className="py-10">
+        <EmptyState
+          icon={<ShieldAlert className="w-7 h-7 text-[#FF8A2A]" />}
+          title="Merchant Access Required"
+          message="Only authorized SAC Store staff can manage pickup passes and counter inventory."
+          actionText="Store Staff Login"
+          onAction={() => navigate("/store-login")}
+          secondaryText="Student SAC Store"
+          onSecondaryAction={() => navigate("/store")}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="animate-reveal-up">
+      <TanishMerchantDashboard />
+    </div>
+  );
+}
+
+function MainContent() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { currentUser, needsProfileSetup } = useAuth();
+  const { isChatOpen, setIsChatOpen, dealRatingPrompt, setDealRatingPrompt } = useChat();
+  const [reportListing, setReportListing] = useState(null);
+
+  const isStoreMerchant =
+    currentUser?.role === "merchant" || currentUser?.role === "admin" || currentUser?.id === "user_kampus_store";
+
+  const publicRoutes = (
+    <>
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/faq" element={<FaqPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+    </>
+  );
+
+  // Unauthenticated routes
+  if (!currentUser) {
+    return (
+      <Routes>
+        <Route
+          path="/store-login"
+          element={<StoreLoginScreen onBackToStudentLogin={() => navigate("/")} />}
+        />
+        <Route
+          path="/about"
+          element={
+            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <AboutPage />
+            </div>
+          }
+        />
+        <Route
+          path="/faq"
+          element={
+            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <FaqPage />
+            </div>
+          }
+        />
+        <Route
+          path="/terms"
+          element={
+            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <TermsPage />
+            </div>
+          }
+        />
+        <Route
+          path="/privacy"
+          element={
+            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <PrivacyPage />
+            </div>
+          }
+        />
+        <Route
+          path="/contact"
+          element={
+            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <ContactPage />
+            </div>
+          }
+        />
+        <Route
+          path="*"
+          element={<LoginScreen onNavigateStoreLogin={() => navigate("/store-login")} />}
+        />
+      </Routes>
+    );
+  }
+
   if (needsProfileSetup || !currentUser.isProfileComplete) {
     return <CompleteProfileScreen />;
   }
 
+  const handleCloseChatDrawer = () => {
+    setIsChatOpen(false);
+    if (location.pathname.startsWith("/chats")) {
+      navigate("/", { replace: true });
+    }
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-[#121417]">
-      {/* Real-time live notifications */}
-      <ToastContainer onOpenChat={() => setIsChatOpen(true)} />
-      
-      {/* Navbar */}
+    <div className="min-h-screen flex flex-col bg-[#FDFDFB] text-[#1B2A47]">
+      <ToastContainer onOpenChat={(chatId) => navigate(chatId ? `/chats/${chatId}` : "/chats")} />
+
       <Navbar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onOpenPostModal={() => setIsPostModalOpen(true)}
-        onOpenChatDrawer={() => setIsChatOpen(true)}
-        onOpenProfileView={() => setActiveTab("profile")}
+        onOpenPostModal={() => navigate("/post")}
+        onOpenChatDrawer={() => {
+          setIsChatOpen(true);
+          navigate("/chats");
+        }}
+        onOpenProfileView={() => navigate("/profile")}
       />
 
-      {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 md:pb-12">
-        
-        {/* VIEW: Home / Feed */}
-        {activeTab === "home" && (
-          <div className="animate-reveal-up">
-            <HeroBanner
-              onBrowseClick={() => setActiveTab("browse")}
-              onPostClick={() => setIsPostModalOpen(true)}
-            />
-
-            <LiveActivityTicker />
-
-            <CategoryBar />
-            <SearchFilterBar />
-
-
-            {/* Official UniMandi SAC Store Quick Card */}
-            <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#121417] to-[#23262F] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-700 shadow-sm text-left">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-[#FF5A1F] text-white flex items-center justify-center text-2xl shrink-0 shadow-sm">
-                  🏪
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-display font-bold text-base text-white">
-                      UniMandi Official Store • SAC Counter
-                    </h3>
-                    <span className="text-[10px] uppercase font-bold bg-[#FF5A1F] px-2 py-0.5 rounded-full text-white">
-                      Instant QR Pickup
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    Order Drawing Kits, Official Lab Manuals, Casio Calculators or Exam Packs directly. No counter queues!
-                  </p>
-                </div>
+        <Routes>
+          <Route path="/" element={<FeedView mode="home" />} />
+          <Route path="/browse" element={<FeedView mode="browse" />} />
+          <Route
+            path="/item/:id"
+            element={<ItemDetailPage onOpenReportModal={(item) => setReportListing(item)} />}
+          />
+          <Route path="/post" element={<PostItemPage />} />
+          <Route path="/chats" element={<ChatsRouteSync />} />
+          <Route path="/chats/:id" element={<ChatsRouteSync />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/:id" element={<ProfilePage />} />
+          <Route
+            path="/mylistings"
+            element={
+              <div className="animate-reveal-up">
+                <MyListingsTabs
+                  onOpenPostModal={() => navigate("/post")}
+                  onSelectListing={(item) => navigate(`/item/${item.id}`)}
+                />
               </div>
-              <button
-                onClick={() => setActiveTab("store")}
-                className="btn-primary text-xs py-2.5 px-4 shadow-sm whitespace-nowrap shrink-0"
-              >
-                <span>Visit UniMandi Store &rarr;</span>
-              </button>
-            </div>
-
-            {/* Section Header */}
-            <div className="flex items-center justify-between mb-4 text-left">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display font-bold text-lg sm:text-xl text-[#121417]">
-                  Fresh Campus Recommendations
-                </h2>
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FF5A1F]/15 text-[#FF5A1F] border border-[#FF5A1F]/30">
-                  <Sparkles className="w-3 h-3 text-[#FF5A1F]" />
-                  Branch & Year Ranked
-                </span>
+            }
+          />
+          <Route
+            path="/saved"
+            element={<SavedView />}
+          />
+          <Route
+            path="/store"
+            element={
+              <div className="animate-reveal-up">
+                {isStoreMerchant ? <TanishMerchantDashboard /> : <TanishStoreView />}
               </div>
-              <span className="text-xs text-slate-500 font-medium">
-                {filteredListings.length} items available
-              </span>
-            </div>
-
-            {/* Listings Grid with In-Feed Seller Banner */}
-            {filteredListings.length === 0 ? (
-              <EmptyState
-                title="No listings matched your criteria"
-                message="Try resetting your category or location filters, or be the first student to post!"
-                actionText="Post an Item"
-                onAction={() => setIsPostModalOpen(true)}
-                secondaryText="View All Items"
-                onSecondaryAction={() => {
-                  setSelectedCategory("All");
-                  setSearchQuery("");
-                }}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-                {filteredListings.slice(0, 4).map((listing) => (
-                  <ListingCard
-                    key={listing.id}
-                    listing={listing}
-                    onSelectListing={setSelectedListing}
-                  />
-                ))}
-
-                {/* In-Feed "Sell & Earn Cash" Banner (OLX Model) */}
-                <InFeedSellBanner onPostClick={() => setIsPostModalOpen(true)} />
-
-                {filteredListings.slice(4).map((listing) => (
-                  <ListingCard
-                    key={listing.id}
-                    listing={listing}
-                    onSelectListing={setSelectedListing}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* VIEW: Browse All Catalog */}
-        {activeTab === "browse" && (
-          <div className="animate-reveal-up text-left">
-            <div className="mb-6">
-              <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#121417]">
-                Browse Campus Catalog
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Explore books, electronics, lab components, PG rooms, and cycles across campus
-              </p>
-            </div>
-
-            <CategoryBar />
-            <SearchFilterBar />
-
-            {filteredListings.length === 0 ? (
-              <EmptyState
-                title="No items in this category"
-                message="Be the first student to list in this category!"
-                actionText="Post an Item"
-                onAction={() => setIsPostModalOpen(true)}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-                {filteredListings.map((listing) => (
-                  <ListingCard
-                    key={listing.id}
-                    listing={listing}
-                    onSelectListing={setSelectedListing}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* VIEW: Tanish Stationery Store (Student Catalog or Store Counter Dashboard) */}
-        {activeTab === "store" && (
-          <div className="animate-reveal-up">
-            {isStoreMerchant ? (
-              <TanishMerchantDashboard />
-            ) : (
-              <TanishStoreView />
-            )}
-          </div>
-        )}
-
-        {/* VIEW: Saved / Wishlist Items (OLX 1-Click Saved Tab) */}
-        {activeTab === "saved" && (
-          <div className="animate-reveal-up text-left">
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#121417] flex items-center gap-2">
-                  <Heart className="w-7 h-7 text-[#FF5A1F] fill-[#FF5A1F]" />
-                  <span>My Saved Wishlist ({savedListings.length})</span>
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  Items you have bookmarked for later comparison or deal discussions
-                </p>
-              </div>
-
-              <button
-                onClick={() => setActiveTab("browse")}
-                className="btn-secondary text-xs py-2 px-3.5"
-              >
-                <Compass className="w-4 h-4" />
-                <span>Explore More</span>
-              </button>
-            </div>
-
-            {savedListings.length === 0 ? (
-              <EmptyState
-                title="Your Wishlist is Empty"
-                message="Tap the heart icon on any listing card to save items you are interested in!"
-                actionText="Browse Campus Items"
-                onAction={() => setActiveTab("browse")}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-                {savedListings.map((listing) => (
-                  <ListingCard
-                    key={listing.id}
-                    listing={listing}
-                    onSelectListing={setSelectedListing}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* VIEW: My Listings */}
-        {activeTab === "mylistings" && (
-          <div className="animate-reveal-up">
-            <MyListingsTabs
-              onOpenPostModal={() => setIsPostModalOpen(true)}
-              onSelectListing={setSelectedListing}
-            />
-          </div>
-        )}
-
-        {/* VIEW: Profile */}
-        {activeTab === "profile" && (
-          <div className="animate-reveal-up">
-            <ProfileView
-              onNavigateMyListings={() => setActiveTab("mylistings")}
-            />
-          </div>
-        )}
-
+            }
+          />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/merchant" element={<MerchantRoute isMerchant={isStoreMerchant} />} />
+          <Route
+            path="/store-login"
+            element={<Navigate to={isStoreMerchant ? "/merchant" : "/store"} replace />}
+          />
+          {publicRoutes}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
       </main>
-
-      {/* Modals & Slide-out Drawers */}
-      <ItemDetailModal
-        listing={selectedListing}
-        isOpen={Boolean(selectedListing)}
-        onClose={() => setSelectedListing(null)}
-        onOpenReportModal={(listing) => {
-          setSelectedListing(null);
-          setReportListing(listing);
-        }}
-      />
-
-      <PostItemModal
-        isOpen={isPostModalOpen}
-        onClose={() => setIsPostModalOpen(false)}
-        onPostSuccess={(newItem) => {
-          setSelectedListing(newItem);
-        }}
-      />
 
       <ChatDrawer
         isOpen={isChatOpen}
-        onClose={() => setIsChatOpen(false)}
+        onClose={handleCloseChatDrawer}
         onOpenRatingModal={(dealInfo) => {
           setDealRatingPrompt(dealInfo);
         }}
@@ -326,9 +426,7 @@ function MainContent() {
         isOpen={Boolean(dealRatingPrompt)}
         dealInfo={dealRatingPrompt}
         onClose={() => setDealRatingPrompt(null)}
-        onSubmitRating={(ratingData) => {
-          console.log("Rating submitted:", ratingData);
-        }}
+        onSubmitRating={() => {}}
       />
 
       <ReportBlockModal
@@ -337,27 +435,22 @@ function MainContent() {
         onClose={() => setReportListing(null)}
       />
 
-      {/* Floating 1-Click Chat & Deals Button (Visible across all dashboard tabs) */}
       <FloatingChatButton onOpenChat={() => setIsChatOpen(true)} />
 
-      {/* Mobile Bottom Navigation */}
       <MobileBottomNav
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onOpenPostModal={() => setIsPostModalOpen(true)}
-        onOpenChatDrawer={() => setIsChatOpen(true)}
-        onOpenProfileView={() => setActiveTab("profile")}
+        onOpenPostModal={() => navigate("/post")}
+        onOpenChatDrawer={() => {
+          setIsChatOpen(true);
+          navigate("/chats");
+        }}
+        onOpenProfileView={() => navigate("/profile")}
       />
 
-      {/* Footer */}
       <Footer />
-
     </div>
   );
 }
 
 export default function App() {
-  return (
-    <MainContent />
-  );
+  return <MainContent />;
 }

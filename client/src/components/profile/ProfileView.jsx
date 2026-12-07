@@ -129,14 +129,14 @@ export const ProfileView = ({ onNavigateMyListings }) => {
             />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-display font-extrabold text-2xl text-[#121417]">
+                <h1 className="font-display font-extrabold text-2xl text-[#1B2A47]">
                   {currentUser.name}
                 </h1>
                 <VerifiedBadge isVerified={currentUser.isVerified} />
               </div>
 
               <p className="text-sm text-slate-600 flex items-center gap-1.5 mt-1">
-                <GraduationCap className="w-4 h-4 text-[#FF5A1F]" />
+                <GraduationCap className="w-4 h-4 text-[#FF8A2A]" />
                 <span>{currentUser.branch} • {currentUser.year} ({currentUser.semester || "4th Sem"})</span>
               </p>
 
@@ -146,7 +146,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   <span>{currentUser.college || "National Institute of Technology"}</span>
                 </span>
                 {currentUser.rollNo && (
-                  <span className="font-mono font-bold text-[#121417] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                  <span className="font-mono font-bold text-[#1B2A47] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
                     ID: {currentUser.rollNo}
                   </span>
                 )}
@@ -159,7 +159,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
               onClick={() => setIsEditing(!isEditing)}
               className="btn-secondary text-xs py-2 px-3.5 shadow-2xs font-bold"
             >
-              <Edit2 className="w-3.5 h-3.5 text-[#FF5A1F]" />
+              <Edit2 className="w-3.5 h-3.5 text-[#FF8A2A]" />
               <span>{isEditing ? "Cancel" : "Edit Profile"}</span>
             </button>
 
@@ -185,7 +185,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium"
                 />
               </div>
 
@@ -196,7 +196,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   required
                   value={rollNo}
                   onChange={(e) => setRollNo(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-mono font-bold"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-mono font-bold"
                 />
               </div>
 
@@ -205,7 +205,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={branch}
                   onChange={(e) => setBranch(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                 >
                   {BRANCHES.filter((b) => b !== "All Branches").map((b) => (
                     <option key={b} value={b}>{b}</option>
@@ -218,7 +218,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                 >
                   {YEARS.filter((y) => y !== "All Years").map((y) => (
                     <option key={y} value={y}>{y}</option>
@@ -229,8 +229,8 @@ export const ProfileView = ({ onNavigateMyListings }) => {
 
             {/* Address Edit Block */}
             <div className="pt-3 border-t border-slate-200/80 space-y-3">
-              <div className="flex items-center gap-1.5 font-bold text-[#121417]">
-                <MapPin className="w-4 h-4 text-[#FF5A1F]" />
+              <div className="flex items-center gap-1.5 font-bold text-[#1B2A47]">
+                <MapPin className="w-4 h-4 text-[#FF8A2A]" />
                 <span>Residence & Delivery Address</span>
               </div>
 
@@ -239,7 +239,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={addressType}
                   onChange={(e) => setAddressType(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium"
                 >
                   {RESIDENCE_TYPES.map((t) => (
                     <option key={t} value={t}>{t}</option>
@@ -256,7 +256,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={roomNo}
                     onChange={(e) => setRoomNo(e.target.value)}
                     placeholder="e.g. Room 204"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
 
@@ -268,7 +268,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={buildingName}
                     onChange={(e) => setBuildingName(e.target.value)}
                     placeholder="e.g. Hostel Block 4 / Stanza PG"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
               </div>
@@ -282,7 +282,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={streetArea}
                     onChange={(e) => setStreetArea(e.target.value)}
                     placeholder="e.g. South Campus Lane"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
 
@@ -293,7 +293,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={landmark}
                     onChange={(e) => setLandmark(e.target.value)}
                     placeholder="e.g. Opposite Central Mess"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
               </div>
@@ -306,7 +306,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
 
@@ -315,7 +315,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   <select
                     value={state}
                     onChange={(e) => setState(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   >
                     {INDIAN_STATES.map((st) => (
                       <option key={st} value={st}>{st}</option>
@@ -331,7 +331,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     maxLength={6}
                     value={pincode}
                     onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-mono font-bold"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-mono font-bold"
                   />
                 </div>
               </div>
@@ -341,7 +341,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={pickupLocation}
                   onChange={(e) => setPickupLocation(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                 >
                   {PREFERRED_MEETUPS.map((loc) => (
                     <option key={loc} value={loc}>{loc}</option>
@@ -363,8 +363,8 @@ export const ProfileView = ({ onNavigateMyListings }) => {
       {/* Real-World Residence & Delivery Address Summary Card */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-display font-bold text-base text-[#121417] flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-[#FF5A1F]" />
+          <h3 className="font-display font-bold text-base text-[#1B2A47] flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-[#FF8A2A]" />
             <span>Verified Residence & Delivery Address</span>
           </h3>
           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-500/20">
@@ -376,7 +376,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs mb-3">
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
             <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Residence Type</span>
-            <span className="font-bold text-[#121417] text-xs flex items-center gap-1.5">
+            <span className="font-bold text-[#1B2A47] text-xs flex items-center gap-1.5">
               <span>{currentUser.addressType?.includes("Hostel") ? "🏢" : currentUser.addressType?.includes("PG") ? "🏠" : "🏡"}</span>
               <span>{currentUser.addressType || "Campus Hostel / Dorm"}</span>
             </span>
@@ -384,18 +384,18 @@ export const ProfileView = ({ onNavigateMyListings }) => {
 
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 sm:col-span-2">
             <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Preferred Meetup / Handover Spot</span>
-            <span className="font-bold text-[#121417] text-xs flex items-center gap-1.5">
-              <Navigation className="w-3.5 h-3.5 text-[#FF5A1F]" />
+            <span className="font-bold text-[#1B2A47] text-xs flex items-center gap-1.5">
+              <Navigation className="w-3.5 h-3.5 text-[#FF8A2A]" />
               <span>{currentUser.pickupLocation || "Central Library / SAC Hub"}</span>
             </span>
           </div>
         </div>
 
         <div className="p-4 bg-orange-50/40 rounded-2xl border border-orange-200/60 text-xs">
-          <span className="text-[10px] font-bold uppercase text-[#FF5A1F] block mb-1 tracking-wider">
+          <span className="text-[10px] font-bold uppercase text-[#FF8A2A] block mb-1 tracking-wider">
             Full Registered Delivery Address
           </span>
-          <p className="font-semibold text-[#121417] text-sm leading-relaxed">
+          <p className="font-semibold text-[#1B2A47] text-sm leading-relaxed">
             {currentUser.fullAddress || `${currentUser.roomNo || "Room 204"}, ${currentUser.buildingName || currentUser.hostel || "Hostel Block 4"}, ${currentUser.city || "Pune"}, ${currentUser.state || "Maharashtra"} - ${currentUser.pincode || "411038"}`}
           </p>
         </div>
@@ -505,8 +505,8 @@ export const ProfileView = ({ onNavigateMyListings }) => {
       {/* Profile Purchases & QR Passes Section */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-display font-bold text-base text-[#121417] flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-[#FF5A1F]" />
+          <h3 className="font-display font-bold text-base text-[#1B2A47] flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-[#FF8A2A]" />
             <span>My Purchases & QR Passes</span>
           </h3>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-500/20">
@@ -527,7 +527,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                         {order.status || "Ready for Pickup"}
                       </span>
                     </div>
-                    <p className="font-bold text-[#121417] mt-1">
+                    <p className="font-bold text-[#1B2A47] mt-1">
                       {order.items?.map((item) => item.name).join(", ") || "Campus item"}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-1">
@@ -538,7 +538,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setSelectedOrder(order)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#121417] text-white text-[11px] font-bold hover:bg-black transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1B2A47] text-white text-[11px] font-bold hover:bg-black transition-colors"
                     >
                       <QrCode className="w-3.5 h-3.5" />
                       View QR Pass

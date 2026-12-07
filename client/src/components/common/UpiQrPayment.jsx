@@ -21,14 +21,14 @@ const UPI_NAME = "UniMandi Campus";
  *  - description  (string)  — transaction note
  *  - onPaymentConfirmed  (fn) — called when user clicks "I've Paid"
  *  - onCancel     (fn)      — close / go back
- *  - accentColor  (string)  — theme color (default: #FF5A1F)
+ *  - accentColor  (string)  — theme color (default: #FF8A2A)
  */
 export const UpiQrPayment = ({
     amount,
     description = "UniMandi Payment",
     onPaymentConfirmed,
     onCancel,
-    accentColor = "#FF5A1F",
+    accentColor = "#FF8A2A",
 }) => {
     const [copied, setCopied] = useState(false);
     const [confirming, setConfirming] = useState(false);
@@ -90,7 +90,7 @@ export const UpiQrPayment = ({
                     level="H"
                     includeMargin={false}
                     bgColor="#FFFFFF"
-                    fgColor="#121417"
+                    fgColor="#1B2A47"
                 />
                 {/* Amount overlay badge */}
                 <div

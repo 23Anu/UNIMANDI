@@ -104,11 +104,11 @@ export function ToastContainer({ onOpenChat }) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="pointer-events-auto bg-[#121417] text-white p-3.5 rounded-xl shadow-2xl border border-slate-700/80 flex items-start gap-3 animate-slide-in backdrop-blur-md transition-all hover:border-[#FF5A1F]"
+          className="pointer-events-auto bg-[#1B2A47] text-white p-3.5 rounded-xl shadow-2xl border border-slate-700/80 flex items-start gap-3 animate-slide-in backdrop-blur-md transition-all hover:border-[#FF8A2A]"
           role="alert"
         >
-          <div className="w-9 h-9 rounded-lg bg-[#FF5A1F]/20 text-[#FF5A1F] flex items-center justify-center shrink-0 border border-[#FF5A1F]/30">
-            {toast.type === "chat" && <MessageSquare className="w-5 h-5 text-[#FF5A1F]" />}
+          <div className="w-9 h-9 rounded-lg bg-[#FF8A2A]/20 text-[#FF8A2A] flex items-center justify-center shrink-0 border border-[#FF8A2A]/30">
+            {toast.type === "chat" && <MessageSquare className="w-5 h-5 text-[#FF8A2A]" />}
             {toast.type === "offer" && <Handshake className="w-5 h-5 text-[#10B981]" />}
             {toast.type === "listing" && <Sparkles className="w-5 h-5 text-amber-400" />}
           </div>

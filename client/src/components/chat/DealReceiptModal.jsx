@@ -120,7 +120,7 @@ export const DealReceiptModal = ({ isOpen, onClose, chat, onOpenRating, currentU
       <div className="relative w-full max-w-md bg-white rounded-3xl shadow-modal border border-slate-200 overflow-hidden text-left transition-all duration-300">
 
         {/* Top Header */}
-        <div className="p-5 bg-gradient-to-r from-emerald-600 via-teal-600 to-[#121417] text-white flex items-center justify-between">
+        <div className="p-5 bg-gradient-to-r from-emerald-600 via-teal-600 to-[#1B2A47] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30 shadow-xs">
               <FileCheck className="w-5 h-5" />
@@ -247,7 +247,7 @@ export const DealReceiptModal = ({ isOpen, onClose, chat, onOpenRating, currentU
                 <span className="text-[10px] font-bold uppercase text-slate-400">Item Summary</span>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h4 className="font-bold text-sm text-[#121417] leading-tight line-clamp-2">
+                    <h4 className="font-bold text-sm text-[#1B2A47] leading-tight line-clamp-2">
                       {chat.listing?.title || "Campus Listing"}
                     </h4>
                     <p className="text-[11px] text-slate-500 mt-0.5">{chat.listing?.category || "Marketplace"}</p>
@@ -310,7 +310,7 @@ export const DealReceiptModal = ({ isOpen, onClose, chat, onOpenRating, currentU
                       });
                     }
                   }}
-                  className="w-full py-3 rounded-2xl bg-[#121417] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="w-full py-3 rounded-2xl bg-[#1B2A47] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   <Sparkles className="w-4 h-4 text-amber-400" />
                   <span>Leave Campus Rating & Trust Review</span>

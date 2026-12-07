@@ -201,7 +201,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div>
-            <h2 className="font-display font-extrabold text-xl text-[#121417]">
+            <h2 className="font-display font-extrabold text-xl text-[#1B2A47]">
               Post an Item on Campus
             </h2>
             <p className="text-xs text-slate-500">
@@ -210,7 +210,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-slate-200 text-slate-500 hover:text-[#121417]"
+            className="p-1.5 rounded-full hover:bg-slate-200 text-slate-500 hover:text-[#1B2A47]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -222,7 +222,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
             <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
               <CheckCircle2 className="w-10 h-10" />
             </div>
-            <h3 className="font-display font-extrabold text-xl text-[#121417]">
+            <h3 className="font-display font-extrabold text-xl text-[#1B2A47]">
               Listing Published to Campus Feed!
             </h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -247,11 +247,11 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         type="button"
                         onClick={() => setType("Rent")}
                         className={`p-4 rounded-2xl border text-left transition-all ${type === "Rent"
-                          ? "bg-orange-50 border-[#FF5A1F] text-[#121417] ring-2 ring-[#FF5A1F]/20"
+                          ? "bg-orange-50 border-[#FF8A2A] text-[#1B2A47] ring-2 ring-[#FF8A2A]/20"
                           : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600"
                           }`}
                       >
-                        <span className="font-display font-bold text-base block text-[#121417]">
+                        <span className="font-display font-bold text-base block text-[#1B2A47]">
                           📦 Rent it Out
                         </span>
                         <span className="text-xs text-slate-500 mt-1 block">
@@ -263,11 +263,11 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         type="button"
                         onClick={() => setType("Sell")}
                         className={`p-4 rounded-2xl border text-left transition-all ${type === "Sell"
-                          ? "bg-[#121417] border-[#121417] text-white ring-2 ring-[#121417]/20"
+                          ? "bg-[#1B2A47] border-[#1B2A47] text-white ring-2 ring-[#1B2A47]/20"
                           : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600"
                           }`}
                       >
-                        <span className={`font-display font-bold text-base block ${type === "Sell" ? "text-white" : "text-[#121417]"}`}>
+                        <span className={`font-display font-bold text-base block ${type === "Sell" ? "text-white" : "text-[#1B2A47]"}`}>
                           🏷️ Sell Item
                         </span>
                         <span className={`text-xs mt-1 block ${type === "Sell" ? "text-slate-300" : "text-slate-500"}`}>
@@ -292,14 +292,14 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                             type="button"
                             onClick={() => setCategory(cat)}
                             className={`p-3 rounded-xl border text-xs font-semibold text-left transition-all flex items-center justify-between ${isSelected
-                              ? "bg-[#121417] text-white border-[#121417] shadow-sm scale-102"
+                              ? "bg-[#1B2A47] text-white border-[#1B2A47] shadow-sm scale-102"
                               : isOther
                                 ? "bg-purple-50 text-purple-900 border-purple-200 hover:bg-purple-100"
-                                : "bg-slate-50 hover:bg-slate-100 text-[#121417] border-slate-200"
+                                : "bg-slate-50 hover:bg-slate-100 text-[#1B2A47] border-slate-200"
                               }`}
                           >
                             <span>{cat}</span>
-                            {isSelected && <Check className="w-3.5 h-3.5 text-[#FF5A1F]" />}
+                            {isSelected && <Check className="w-3.5 h-3.5 text-[#FF8A2A]" />}
                           </button>
                         );
                       })}
@@ -310,7 +310,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                   {category.includes("Other") && (
                     <div className="p-4 rounded-2xl bg-purple-50/80 border border-purple-200 animate-reveal-up space-y-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-purple-900">
-                        <Sparkles className="w-4 h-4 text-[#FF5A1F]" />
+                        <Sparkles className="w-4 h-4 text-[#FF8A2A]" />
                         <span>Specify Your Custom Category / Item Type *</span>
                       </div>
                       <input
@@ -319,7 +319,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         value={customCategory}
                         onChange={(e) => setCustomCategory(e.target.value)}
                         placeholder="e.g. Acoustic Guitar, Gym Dumbbells, Table Lamp, Art Supplies, Room Cooler..."
-                        className="w-full px-3.5 py-2.5 bg-white border border-purple-300 rounded-xl text-xs text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                        className="w-full px-3.5 py-2.5 bg-white border border-purple-300 rounded-xl text-xs text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                       />
                       <p className="text-[11px] text-purple-700 leading-tight">
                         ✨ Describing your item category helps campus peers search and discover it instantly.
@@ -343,7 +343,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       placeholder="e.g. Operating Systems (Silberschatz) + Handwritten Notes"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
 
@@ -358,8 +358,8 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                           type="button"
                           onClick={() => setCondition(cond)}
                           className={`py-2 px-3 rounded-xl border text-xs font-semibold text-center transition-colors ${condition === cond
-                            ? "bg-[#121417] text-white border-[#121417]"
-                            : "bg-slate-50 hover:bg-slate-100 text-[#121417] border-slate-200"
+                            ? "bg-[#1B2A47] text-white border-[#1B2A47]"
+                            : "bg-slate-50 hover:bg-slate-100 text-[#1B2A47] border-slate-200"
                             }`}
                         >
                           {cond}
@@ -371,7 +371,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                   {/* PG & Hostel Specific Gender Option */}
                   {category === "Hostel & PG Living" && (
                     <div className="p-3.5 bg-orange-50/70 border border-orange-200/80 rounded-2xl space-y-2">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#FF5A1F]">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#FF8A2A]">
                         🏠 Allowed Tenants / Hostel Preference
                       </label>
                       <div className="grid grid-cols-3 gap-2">
@@ -389,7 +389,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                                 ? "bg-rose-600 text-white border-rose-600 shadow-sm"
                                 : g.id === "Boys Only"
                                   ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                                  : "bg-[#121417] text-white border-[#121417]"
+                                  : "bg-[#1B2A47] text-white border-[#1B2A47]"
                               : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                               }`}
                           >
@@ -409,7 +409,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       placeholder="Mention edition, highlighting, included cables, lab notes, reason for selling/renting..."
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
                 </div>
@@ -423,7 +423,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
                         Upload Photos from Your Device *
                       </label>
-                      <span className="text-[11px] font-bold text-[#FF5A1F]">
+                      <span className="text-[11px] font-bold text-[#FF8A2A]">
                         {selectedImages.length} photo{selectedImages.length === 1 ? "" : "s"} added
                       </span>
                     </div>
@@ -448,16 +448,16 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       onDragLeave={handleDragLeave}
                       onDrop={handleDrop}
                       className={`p-6 sm:p-8 rounded-2xl border-2 border-dashed text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center gap-3 ${isDragging
-                        ? "border-[#FF5A1F] bg-orange-50/80 scale-102"
-                        : "border-slate-300 bg-slate-50 hover:bg-slate-100/80 hover:border-[#FF5A1F]/60"
+                        ? "border-[#FF8A2A] bg-orange-50/80 scale-102"
+                        : "border-slate-300 bg-slate-50 hover:bg-slate-100/80 hover:border-[#FF8A2A]/60"
                         }`}
                     >
-                      <div className="w-14 h-14 rounded-2xl bg-orange-100 text-[#FF5A1F] flex items-center justify-center shadow-xs">
+                      <div className="w-14 h-14 rounded-2xl bg-orange-100 text-[#FF8A2A] flex items-center justify-center shadow-xs">
                         <Upload className="w-7 h-7" />
                       </div>
 
                       <div>
-                        <span className="font-display font-bold text-sm text-[#121417] block">
+                        <span className="font-display font-bold text-sm text-[#1B2A47] block">
                           Click to browse files or drag & drop here
                         </span>
                         <span className="text-xs text-slate-500 mt-0.5 block">
@@ -500,7 +500,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
 
                               {/* Cover Photo Badge */}
                               {idx === 0 && (
-                                <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-[#121417]/85 text-white font-bold text-[9px] backdrop-blur-xs flex items-center gap-1 shadow-xs">
+                                <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-[#1B2A47]/85 text-white font-bold text-[9px] backdrop-blur-xs flex items-center gap-1 shadow-xs">
                                   <span>⭐</span>
                                   <span>Cover</span>
                                 </div>
@@ -522,7 +522,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                           {selectedImages.length < 6 && (
                             <div
                               onClick={() => fileInputRef.current?.click()}
-                              className="aspect-square rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-orange-50/50 hover:border-[#FF5A1F]/50 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors text-slate-500 hover:text-[#FF5A1F]"
+                              className="aspect-square rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-orange-50/50 hover:border-[#FF8A2A]/50 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors text-slate-500 hover:text-[#FF8A2A]"
                             >
                               <Plus className="w-6 h-6" />
                               <span className="text-[10px] font-bold">Add More</span>
@@ -537,7 +537,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       <button
                         type="button"
                         onClick={() => setShowStockImages(!showStockImages)}
-                        className="text-xs font-semibold text-slate-500 hover:text-[#FF5A1F] flex items-center gap-1.5 transition-colors"
+                        className="text-xs font-semibold text-slate-500 hover:text-[#FF8A2A] flex items-center gap-1.5 transition-colors"
                       >
                         <ImageIcon className="w-3.5 h-3.5" />
                         <span>{showStockImages ? "Hide Stock Photos & URL Link" : "Or pick from Quick Campus Stock Samples / Paste URL Link"}</span>
@@ -554,7 +554,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                                     setSelectedImages((prev) => [...prev, sample.url]);
                                   }
                                 }}
-                                className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 hover:border-[#FF5A1F] cursor-pointer group"
+                                className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 hover:border-[#FF8A2A] cursor-pointer group"
                               >
                                 <img src={sample.url} alt="" className="w-full h-full object-cover" />
                                 <div className="absolute inset-x-0 bottom-0 bg-black/70 p-1 text-[9px] text-white text-center truncate">
@@ -570,7 +570,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                               placeholder="Paste external image URL..."
                               value={customImageUrl}
                               onChange={(e) => setCustomImageUrl(e.target.value)}
-                              className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-[#121417]"
+                              className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-[#1B2A47]"
                             />
                             <button
                               type="button"
@@ -607,7 +607,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                           placeholder="e.g. 250"
                           value={price}
                           onChange={(e) => setPrice(e.target.value)}
-                          className="w-full pl-8 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                          className="w-full pl-8 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                         />
                       </div>
                     </div>
@@ -620,7 +620,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         <select
                           value={rentDuration}
                           onChange={(e) => setRentDuration(e.target.value)}
-                          className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#121417] focus:outline-none focus:ring-1 focus:ring-[#FF5A1F]"
+                          className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#1B2A47] focus:outline-none focus:ring-1 focus:ring-[#FF8A2A]"
                         >
                           <option value="per week">per week</option>
                           <option value="per month">per month</option>
@@ -641,7 +641,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         placeholder="e.g. SAC Building / Central Library / Hostel 3"
                         value={location}
                         onChange={(e) => setLocation(e.target.value)}
-                        className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#121417] focus:outline-none focus:ring-1 focus:ring-[#FF5A1F]"
+                        className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#1B2A47] focus:outline-none focus:ring-1 focus:ring-[#FF8A2A]"
                       />
                     </div>
                   </div>
@@ -656,7 +656,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       <div className="flex items-center gap-2">
                         <Flame className="w-4 h-4 text-rose-600" />
                         <div>
-                          <span className="text-xs font-bold text-[#121417] block">Mark as Urgent Deal</span>
+                          <span className="text-xs font-bold text-[#1B2A47] block">Mark as Urgent Deal</span>
                           <span className="text-[10px] text-slate-500">Highlights with red pulse badge for 24h fast sale</span>
                         </div>
                       </div>
@@ -664,15 +664,15 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         type="checkbox"
                         checked={isUrgent}
                         onChange={(e) => setIsUrgent(e.target.checked)}
-                        className="w-4 h-4 accent-[#FF5A1F] rounded cursor-pointer"
+                        className="w-4 h-4 accent-[#FF8A2A] rounded cursor-pointer"
                       />
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-[#FF5A1F]" />
+                        <Sparkles className="w-4 h-4 text-[#FF8A2A]" />
                         <div>
-                          <span className="text-xs font-bold text-[#121417] block">Feature on Campus Homepage</span>
+                          <span className="text-xs font-bold text-[#1B2A47] block">Feature on Campus Homepage</span>
                           <span className="text-[10px] text-slate-500">Ranks at the top of recommendations</span>
                         </div>
                       </div>
@@ -680,7 +680,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         type="checkbox"
                         checked={isFeatured}
                         onChange={(e) => setIsFeatured(e.target.checked)}
-                        className="w-4 h-4 accent-[#FF5A1F] rounded cursor-pointer"
+                        className="w-4 h-4 accent-[#FF8A2A] rounded cursor-pointer"
                       />
                     </div>
                   </div>
@@ -693,7 +693,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       <select
                         value={targetBranch}
                         onChange={(e) => setTargetBranch(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#121417]"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#1B2A47]"
                       >
                         {BRANCHES.map((b) => (
                           <option key={b} value={b}>{b}</option>
@@ -708,7 +708,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       <select
                         value={targetYear}
                         onChange={(e) => setTargetYear(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#121417]"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-[#1B2A47]"
                       >
                         {YEARS.map((y) => (
                           <option key={y} value={y}>{y}</option>
@@ -723,7 +723,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
               {step === 5 && (
                 <div className="space-y-4 animate-reveal-up text-xs text-slate-600">
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div className="flex justify-between font-display font-bold text-sm text-[#121417]">
+                    <div className="flex justify-between font-display font-bold text-sm text-[#1B2A47]">
                       <span>{title}</span>
                       <span>₹{price} {type === "Rent" ? `(${rentDuration})` : ""}</span>
                     </div>
@@ -744,12 +744,12 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                     )}
 
                     <div className="pt-2 border-t border-slate-200 flex flex-wrap gap-2 text-[11px]">
-                      <span className="px-2 py-0.5 rounded bg-slate-200 text-[#121417] font-semibold">{type}</span>
-                      <span className="px-2 py-0.5 rounded bg-orange-100 text-[#FF5A1F] font-bold">
+                      <span className="px-2 py-0.5 rounded bg-slate-200 text-[#1B2A47] font-semibold">{type}</span>
+                      <span className="px-2 py-0.5 rounded bg-orange-100 text-[#FF8A2A] font-bold">
                         {category.includes("Other") && customCategory.trim() ? customCategory.trim() : category}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-slate-200 text-[#121417]">{condition}</span>
-                      <span className="px-2 py-0.5 rounded bg-slate-200 text-[#121417]">📍 {location}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-200 text-[#1B2A47]">{condition}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-200 text-[#1B2A47]">📍 {location}</span>
                       {isUrgent && <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">🔥 Urgent Deal</span>}
                       {isFeatured && <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">⭐ Featured</span>}
                     </div>

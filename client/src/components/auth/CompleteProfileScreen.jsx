@@ -187,22 +187,22 @@ export const CompleteProfileScreen = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col justify-center py-8 px-4 sm:px-6 lg:px-8 text-[#121417]">
+    <div className="min-h-screen bg-[#FDFDFB] flex flex-col justify-center py-8 px-4 sm:px-6 lg:px-8 text-[#1B2A47]">
       <div className="max-w-2xl w-full mx-auto bg-white rounded-3xl shadow-xl border border-slate-200/90 p-6 sm:p-8 animate-reveal-up text-left">
         
         {/* Top Header & Progress */}
         <div className="border-b border-slate-100 pb-4 mb-6">
           <div className="flex items-center justify-between mb-2">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#FF5A1F]">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#FF8A2A]">
                 Verified Campus Onboarding
               </span>
-              <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#121417]">
+              <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#1B2A47]">
                 Complete Your Profile
               </h1>
             </div>
             <div className="text-right">
-              <span className="text-xs font-bold text-[#121417] bg-orange-50 text-[#FF5A1F] px-2.5 py-1 rounded-full border border-orange-200">
+              <span className="text-xs font-bold text-[#1B2A47] bg-orange-50 text-[#FF8A2A] px-2.5 py-1 rounded-full border border-orange-200">
                 Step {step} of 4
               </span>
               <span className="block text-[11px] text-slate-500 font-medium mt-1">
@@ -214,7 +214,7 @@ export const CompleteProfileScreen = () => {
           {/* Progress Bar */}
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mt-3">
             <div
-              className="bg-gradient-to-r from-[#FF5A1F] to-[#E04812] h-full transition-all duration-300 rounded-full"
+              className="bg-gradient-to-r from-[#FF8A2A] to-[#E57416] h-full transition-all duration-300 rounded-full"
               style={{ width: `${(step / 4) * 100}%` }}
             />
           </div>
@@ -225,7 +225,7 @@ export const CompleteProfileScreen = () => {
             <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-500/30 flex items-center justify-center mb-4 animate-bounce">
               <CheckCircle2 className="w-10 h-10" />
             </div>
-            <h3 className="font-display font-bold text-2xl text-[#121417] mb-2">
+            <h3 className="font-display font-bold text-2xl text-[#1B2A47] mb-2">
               Profile & Address Verified!
             </h3>
             <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
@@ -239,7 +239,7 @@ export const CompleteProfileScreen = () => {
             {step === 1 && (
               <div className="space-y-3.5 animate-reveal-up">
                 <div className="p-3.5 rounded-2xl bg-orange-50/70 border border-orange-200/80 text-slate-700 text-xs flex items-center gap-2.5">
-                  <GraduationCap className="w-5 h-5 text-[#FF5A1F] shrink-0" />
+                  <GraduationCap className="w-5 h-5 text-[#FF8A2A] shrink-0" />
                   <span>🎓 <strong>Academic Smart Matching</strong>: We personalize study materials, lab kits, and syllabus books tailored for your branch & year.</span>
                 </div>
 
@@ -255,7 +255,7 @@ export const CompleteProfileScreen = () => {
                       value={college}
                       onChange={(e) => setCollege(e.target.value)}
                       placeholder="e.g. National Institute of Technology (NIT)"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
                 </div>
@@ -272,7 +272,7 @@ export const CompleteProfileScreen = () => {
                       value={rollNo}
                       onChange={(e) => setRollNo(e.target.value)}
                       placeholder="e.g. 2024CS104"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] uppercase font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] uppercase font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
                 </div>
@@ -285,7 +285,7 @@ export const CompleteProfileScreen = () => {
                     <select
                       value={branch}
                       onChange={(e) => setBranch(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     >
                       {BRANCHES.filter((b) => b !== "All Branches").map((b) => (
                         <option key={b} value={b}>{b}</option>
@@ -300,7 +300,7 @@ export const CompleteProfileScreen = () => {
                     <select
                       value={year}
                       onChange={(e) => setYear(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     >
                       {YEARS.filter((y) => y !== "All Years").map((y) => (
                         <option key={y} value={y}>{y}</option>
@@ -316,7 +316,7 @@ export const CompleteProfileScreen = () => {
                   <select
                     value={semester}
                     onChange={(e) => setSemester(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                   >
                     {SEMESTERS.map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -330,8 +330,8 @@ export const CompleteProfileScreen = () => {
             {step === 2 && (
               <div className="space-y-4 animate-reveal-up">
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-xs">
-                  <div className="flex items-center gap-2 font-bold text-[#121417] mb-1">
-                    <MapPin className="w-4 h-4 text-[#FF5A1F]" />
+                  <div className="flex items-center gap-2 font-bold text-[#1B2A47] mb-1">
+                    <MapPin className="w-4 h-4 text-[#FF8A2A]" />
                     <span>Real-World Residence & Delivery Address</span>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
@@ -354,7 +354,7 @@ export const CompleteProfileScreen = () => {
                           onClick={() => setAddressType(type)}
                           className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
                             isSelected
-                              ? "bg-orange-50/80 border-[#FF5A1F] text-[#121417] shadow-2xs font-bold"
+                              ? "bg-orange-50/80 border-[#FF8A2A] text-[#1B2A47] shadow-2xs font-bold"
                               : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600"
                           }`}
                         >
@@ -382,7 +382,7 @@ export const CompleteProfileScreen = () => {
                       value={roomNo}
                       onChange={(e) => setRoomNo(e.target.value)}
                       placeholder="e.g. Room 204 / Flat 4B / House #12"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
 
@@ -400,7 +400,7 @@ export const CompleteProfileScreen = () => {
                       value={buildingName}
                       onChange={(e) => setBuildingName(e.target.value)}
                       placeholder="e.g. Hostel Block 4 / Stanza PG / Royal Palms"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
                 </div>
@@ -417,7 +417,7 @@ export const CompleteProfileScreen = () => {
                       value={streetArea}
                       onChange={(e) => setStreetArea(e.target.value)}
                       placeholder="e.g. South Campus Lane / Gate 2 Road / Sector 14"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
 
@@ -430,7 +430,7 @@ export const CompleteProfileScreen = () => {
                       value={landmark}
                       onChange={(e) => setLandmark(e.target.value)}
                       placeholder="e.g. Opposite Central Mess / Near SBI ATM"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
                 </div>
@@ -447,7 +447,7 @@ export const CompleteProfileScreen = () => {
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="e.g. Pune / Delhi / Bengaluru"
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
 
@@ -458,7 +458,7 @@ export const CompleteProfileScreen = () => {
                     <select
                       value={state}
                       onChange={(e) => setState(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     >
                       {INDIAN_STATES.map((st) => (
                         <option key={st} value={st}>{st}</option>
@@ -477,7 +477,7 @@ export const CompleteProfileScreen = () => {
                       value={pincode}
                       onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
                       placeholder="e.g. 411038"
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                     />
                   </div>
                 </div>
@@ -490,7 +490,7 @@ export const CompleteProfileScreen = () => {
                   <select
                     value={pickupLocation}
                     onChange={(e) => setPickupLocation(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                   >
                     {PREFERRED_MEETUPS.map((loc) => (
                       <option key={loc} value={loc}>{loc}</option>
@@ -500,14 +500,14 @@ export const CompleteProfileScreen = () => {
 
                 {/* Live Formatted Address Card */}
                 <div className="p-3.5 rounded-2xl bg-orange-50/50 border border-orange-200/80 space-y-1">
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase text-[#FF5A1F]">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase text-[#FF8A2A]">
                     <span>Formatted Full Address Preview</span>
                     <span className="flex items-center gap-1 text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">
                       <Check className="w-3 h-3" />
                       Auto-Structured
                     </span>
                   </div>
-                  <p className="text-xs font-semibold text-[#121417] leading-relaxed">
+                  <p className="text-xs font-semibold text-[#1B2A47] leading-relaxed">
                     {getFormattedAddress() || "Fill the above fields to preview your complete address"}
                   </p>
                 </div>
@@ -522,8 +522,8 @@ export const CompleteProfileScreen = () => {
                 {/* 1. College Email Verification Box */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-bold text-[#121417]">
-                      <Mail className="w-4 h-4 text-[#FF5A1F]" />
+                    <div className="flex items-center gap-1.5 font-bold text-[#1B2A47]">
+                      <Mail className="w-4 h-4 text-[#FF8A2A]" />
                       <span>Official College Email Verification</span>
                     </div>
                     {isEmailVerified && (
@@ -541,7 +541,7 @@ export const CompleteProfileScreen = () => {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="rollno@nit.edu or student@college.ac.in"
                       disabled={isEmailVerified}
-                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-[#121417] disabled:opacity-60"
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-[#1B2A47] disabled:opacity-60"
                     />
                     {!isEmailVerified && (
                       <button
@@ -578,8 +578,8 @@ export const CompleteProfileScreen = () => {
                 {/* 2. Mobile Phone OTP Verification Box */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-bold text-[#121417]">
-                      <Phone className="w-4 h-4 text-[#FF5A1F]" />
+                    <div className="flex items-center gap-1.5 font-bold text-[#1B2A47]">
+                      <Phone className="w-4 h-4 text-[#FF8A2A]" />
                       <span>Phone Number (SMS OTP Verification)</span>
                     </div>
                     {isPhoneVerified && (
@@ -601,7 +601,7 @@ export const CompleteProfileScreen = () => {
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="98765 43210"
                         disabled={isPhoneVerified}
-                        className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-[#121417] disabled:opacity-60"
+                        className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-[#1B2A47] disabled:opacity-60"
                       />
                     </div>
                     {!isPhoneVerified && (
@@ -659,7 +659,7 @@ export const CompleteProfileScreen = () => {
                         onClick={() => setAvatar(imgUrl)}
                         className={`w-12 h-12 rounded-2xl overflow-hidden border-2 transition-all ${
                           avatar === imgUrl
-                            ? "border-[#FF5A1F] ring-2 ring-[#FF5A1F]/30 scale-105"
+                            ? "border-[#FF8A2A] ring-2 ring-[#FF8A2A]/30 scale-105"
                             : "border-slate-200 opacity-60 hover:opacity-100"
                         }`}
                       >
@@ -679,7 +679,7 @@ export const CompleteProfileScreen = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your Full Name"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                   />
                 </div>
 
@@ -692,14 +692,14 @@ export const CompleteProfileScreen = () => {
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder="e.g. 2nd Year ECE student. Selling semester books, calc & lab kits!"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/30"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
                   />
                 </div>
 
                 {/* Comprehensive Onboarding Review Summary Card */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-2">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                    <span className="font-bold text-[#121417] uppercase text-[10px] tracking-wider">
+                    <span className="font-bold text-[#1B2A47] uppercase text-[10px] tracking-wider">
                       Onboarding Summary
                     </span>
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
@@ -711,24 +711,24 @@ export const CompleteProfileScreen = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     <div>
                       <span className="text-[10px] text-slate-400 block uppercase">College & Roll</span>
-                      <strong className="text-[#121417] text-xs">{college} ({rollNo})</strong>
+                      <strong className="text-[#1B2A47] text-xs">{college} ({rollNo})</strong>
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 block uppercase">Branch & Year</span>
-                      <strong className="text-[#121417] text-xs">{branch} • {year}</strong>
+                      <strong className="text-[#1B2A47] text-xs">{branch} • {year}</strong>
                     </div>
                   </div>
 
                   <div className="pt-2 border-t border-slate-200">
                     <span className="text-[10px] text-slate-400 block uppercase">Residence & Delivery Address</span>
-                    <strong className="text-[#121417] text-xs block mt-0.5 font-medium">
+                    <strong className="text-[#1B2A47] text-xs block mt-0.5 font-medium">
                       {getFormattedAddress()}
                     </strong>
                     <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
                       <span className="bg-slate-200/80 px-2 py-0.5 rounded text-[10px] font-bold text-slate-700">
                         {addressType}
                       </span>
-                      <span>• Meetup: <strong className="text-[#121417]">{pickupLocation}</strong></span>
+                      <span>• Meetup: <strong className="text-[#1B2A47]">{pickupLocation}</strong></span>
                     </div>
                   </div>
                 </div>

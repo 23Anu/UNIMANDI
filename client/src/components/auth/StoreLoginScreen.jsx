@@ -37,7 +37,7 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-slate-100 flex flex-col">
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-[#FF5A1F]/8 blur-3xl" />
+        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-[#FF8A2A]/8 blur-3xl" />
         <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-[#0F1E36]/6 blur-3xl" />
       </div>
 
@@ -51,7 +51,7 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
           />
           <div>
             <span className="font-display font-black text-xl text-[#0F1E36] tracking-tight">
-              UNI<span className="text-[#FF5A1F]">MANDI</span>
+              UNI<span className="text-[#FF8A2A]">MANDI</span>
             </span>
             <p className="text-[11px] text-slate-500 font-medium">
               SAC Store Operator Portal
@@ -88,12 +88,16 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
 
             <form onSubmit={handleStoreLogin} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                <label
+                  htmlFor="store-operator-passcode"
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+                >
                   Store Operator Passcode
                 </label>
                 <div className="relative">
                   <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
+                    id="store-operator-passcode"
                     type={showPass ? "text" : "password"}
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
@@ -139,7 +143,7 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
                 <button
                   type="button"
                   onClick={onBackToStudentLogin}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#FF5A1F] transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#FF8A2A] transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Student Google Sign-In</span>

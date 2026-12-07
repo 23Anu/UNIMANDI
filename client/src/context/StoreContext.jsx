@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { storeApi } from "../services/api";
 
@@ -6,40 +7,54 @@ const StoreContext = createContext();
 
 export const StoreProvider = ({ children }) => {
   const { currentUser } = useAuth();
-
-  const [products, setProducts] = useState([]);
-  const [orders, setOrders] = useState([]);
+  const queryClient = useQueryClient();
   const [activePickupPass, setActivePickupPass] = useState(null);
 
-  // Fetch products and orders from backend API (source of truth)
-  const fetchStoreData = async () => {
-    try {
-      const [prodRes, orderRes] = await Promise.all([
-        storeApi.getProducts().catch(() => ({ products: [] })),
-        currentUser ? storeApi.getOrders().catch(() => ({ orders: [] })) : Promise.resolve({ orders: [] }),
-      ]);
+  const productsQuery = useQuery({
+    queryKey: ["store", "products"],
+    queryFn: () => storeApi.getProducts(),
+    staleTime: 30_000,
+  });
 
-      if (Array.isArray(prodRes.products)) {
-        setProducts(prodRes.products);
-      }
-      if (Array.isArray(orderRes.orders)) {
-        setOrders(orderRes.orders);
-      }
-    } catch (err) {
-      console.warn("Store data fetch error:", err.message);
-    }
+  const ordersQuery = useQuery({
+    queryKey: ["store", "orders", currentUser?.id],
+    queryFn: () => storeApi.getOrders(),
+    enabled: Boolean(currentUser),
+    staleTime: 15_000,
+  });
+
+  const products = productsQuery.data?.products || [];
+  const orders = ordersQuery.data?.orders || [];
+
+  const setOrdersCache = (updater) => {
+    queryClient.setQueryData(["store", "orders", currentUser?.id], (old) => {
+      const prevOrders = old?.orders || [];
+      const nextOrders = typeof updater === "function" ? updater(prevOrders) : updater;
+      return { ...(old || {}), orders: nextOrders };
+    });
   };
 
-  useEffect(() => {
-    fetchStoreData();
-  }, [currentUser?.id]);
+  const setProductsCache = (updater) => {
+    queryClient.setQueryData(["store", "products"], (old) => {
+      const prevProducts = old?.products || [];
+      const nextProducts = typeof updater === "function" ? updater(prevProducts) : updater;
+      return { ...(old || {}), products: nextProducts };
+    });
+  };
+
+  const refreshStore = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["store", "products"] }),
+      currentUser ? queryClient.invalidateQueries({ queryKey: ["store", "orders"] }) : Promise.resolve(),
+    ]);
+  };
 
   // Pay at Counter (UPI): creates pending_payment order (no pickup pass until merchant confirms payment)
   const createCounterUpiOrder = async (cartItems) => {
     const items = cartItems.map((ci) => ({ productId: ci.productId, quantity: ci.quantity }));
     const res = await storeApi.createOrder({ items, paymentMethod: "counter_upi" });
     const newOrder = res.order;
-    setOrders((prev) => [newOrder, ...prev]);
+    setOrdersCache((prev) => [newOrder, ...prev]);
     return newOrder;
   };
 
@@ -57,12 +72,12 @@ export const StoreProvider = ({ children }) => {
       razorpaySignature,
     });
     const finalized = res.order;
-    setOrders((prev) => {
+    setOrdersCache((prev) => {
       const exists = prev.some((o) => o.id === finalized.id);
       return exists ? prev.map((o) => (o.id === finalized.id ? finalized : o)) : [finalized, ...prev];
     });
     setActivePickupPass(finalized);
-    await fetchStoreData();
+    await refreshStore();
     return finalized;
   };
 
@@ -71,8 +86,8 @@ export const StoreProvider = ({ children }) => {
     try {
       const res = await storeApi.confirmCounterPayment(orderId);
       const updated = res.order;
-      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
-      await fetchStoreData();
+      setOrdersCache((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      await refreshStore();
       return { success: true, message: res.message, order: updated };
     } catch (err) {
       return { success: false, message: err.message || "Failed to confirm payment." };
@@ -85,7 +100,7 @@ export const StoreProvider = ({ children }) => {
     try {
       const res = await storeApi.verifyPickup("verify", code, code);
       const verifiedOrder = res.order;
-      setOrders((prev) => prev.map((o) => (o.id === verifiedOrder.id ? verifiedOrder : o)));
+      setOrdersCache((prev) => prev.map((o) => (o.id === verifiedOrder.id ? verifiedOrder : o)));
       return {
         success: true,
         message: res.message || `Verified! Handed over to ${verifiedOrder.studentName}`,
@@ -104,8 +119,8 @@ export const StoreProvider = ({ children }) => {
     try {
       const res = await storeApi.cancelOrder(orderId, { reason, refund });
       const updated = res.order;
-      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
-      await fetchStoreData();
+      setOrdersCache((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      await refreshStore();
       return { success: true, message: res.message, order: updated };
     } catch (err) {
       return { success: false, message: err.message || "Failed to cancel order." };
@@ -115,16 +130,16 @@ export const StoreProvider = ({ children }) => {
   const addStoreProduct = async (newProductData) => {
     const res = await storeApi.createProduct(newProductData);
     const newProduct = res.product;
-    setProducts((prev) => [newProduct, ...prev]);
+    setProductsCache((prev) => [newProduct, ...prev]);
     return newProduct;
   };
 
   const updateStoreProduct = (id, updates) => {
-    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+    setProductsCache((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
   };
 
   const deleteStoreProduct = (id) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+    setProductsCache((prev) => prev.filter((p) => p.id !== id));
   };
 
   const studentOrders = currentUser
@@ -137,6 +152,9 @@ export const StoreProvider = ({ children }) => {
         products,
         orders,
         studentOrders,
+        isLoading: productsQuery.isLoading || (Boolean(currentUser) && ordersQuery.isLoading),
+        isError: productsQuery.isError || (Boolean(currentUser) && ordersQuery.isError),
+        error: productsQuery.error || ordersQuery.error,
         activePickupPass,
         setActivePickupPass,
         createCounterUpiOrder,
@@ -147,7 +165,7 @@ export const StoreProvider = ({ children }) => {
         addStoreProduct,
         updateStoreProduct,
         deleteStoreProduct,
-        refreshStore: fetchStoreData,
+        refreshStore,
       }}
     >
       {children}
