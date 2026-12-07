@@ -1,0 +1,17 @@
+{
+  "name": "unimandi-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint \"client/src/**/*.{js,jsx}\" \"server/**/*.js\"",
+    "format:check": "prettier --check \"client/src/**/*.{js,jsx}\" \"server/**/*.js\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.16.0",
+    "eslint": "^9.16.0",
+    "eslint-plugin-react": "^7.37.2",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2"
+  }
+}
