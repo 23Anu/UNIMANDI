@@ -117,6 +117,54 @@ export const storeRepo = {
     return mapProductRow(res.rows[0]);
   },
 
+  async updateProduct(id, updates) {
+    const sets = [];
+    const vals = [];
+    let i = 1;
+    if (updates.name !== undefined) {
+      sets.push(`name = $${i++}`);
+      vals.push(updates.name);
+    }
+    if (updates.category !== undefined) {
+      sets.push(`category = $${i++}`);
+      vals.push(updates.category);
+    }
+    if (updates.price !== undefined) {
+      sets.push(`price = $${i++}`);
+      vals.push(Number(updates.price));
+    }
+    if (updates.originalPrice !== undefined) {
+      sets.push(`original_price = $${i++}`);
+      vals.push(updates.originalPrice);
+    }
+    if (updates.description !== undefined) {
+      sets.push(`description = $${i++}`);
+      vals.push(updates.description);
+    }
+    if (updates.stockCount !== undefined) {
+      const nextStock = Math.max(0, Number(updates.stockCount));
+      sets.push(`stock_count = $${i++}`);
+      vals.push(nextStock);
+      sets.push(`in_stock = $${i++}`);
+      vals.push(nextStock > 0);
+    } else if (updates.inStock !== undefined) {
+      sets.push(`in_stock = $${i++}`);
+      vals.push(Boolean(updates.inStock));
+    }
+    if (sets.length === 0) {
+      throw new RepoError(400, "NO_UPDATES", "No valid fields provided.");
+    }
+    vals.push(id);
+    const res = await query(
+      `UPDATE store_products SET ${sets.join(", ")}
+       WHERE ${isUuid(id) ? `id = $${i}` : `external_id = $${i}`}
+       RETURNING *`,
+      vals
+    );
+    if (!res.rows[0]) throw new RepoError(404, "PRODUCT_NOT_FOUND", "Store product not found.");
+    return mapProductRow(res.rows[0]);
+  },
+
   async calculateOrderFromItems(items) {
     const merged = mergeCartQuantities(items);
     const pricedItems = [];
@@ -196,6 +244,7 @@ export const storeRepo = {
     items,
     totalAmount,
     paymentMethod,
+    pickupSlot,
     razorpayOrderId = null,
     note = "Order created awaiting payment confirmation",
   }) {
@@ -217,7 +266,7 @@ export const storeRepo = {
           studentBranch || "",
           Number(totalAmount),
           JSON.stringify(history),
-          "Today, Counter Pickup (SAC Counter #2)",
+          pickupSlot || "Today, Counter Pickup (SAC Counter #2)",
           "UniMandi SAC Central Store Counter #2",
           paymentMethod,
         ]
@@ -477,6 +526,33 @@ export const storeRepo = {
         [nextStatus, Boolean(refund), reason, JSON.stringify(nextHistory), orderRow.id]
       );
 
+      return mapOrderRow(upd.rows[0], items);
+    });
+  },
+
+  async markOrderReady(id, note = "Order packed and ready at SAC Counter #2") {
+    return withTransaction(async (client) => {
+      const res = await client.query(
+        `SELECT * FROM store_orders WHERE ${isUuid(id) ? "id = $1" : "external_id = $1"} FOR UPDATE`,
+        [id]
+      );
+      const orderRow = res.rows[0];
+      if (!orderRow) throw new RepoError(404, "ORDER_NOT_FOUND", "Order not found.");
+      if (orderRow.status === "pending_payment") {
+        throw new RepoError(400, "PAYMENT_REQUIRED", "Order must be paid before marking ready.");
+      }
+      if (["picked_up", "cancelled", "refunded"].includes(orderRow.status)) {
+        throw new RepoError(400, "INVALID_STATUS", `Cannot mark ${orderRow.status} order as ready.`);
+      }
+      const nextHistory = [
+        ...(Array.isArray(orderRow.status_history) ? orderRow.status_history : []),
+        { status: "ready", at: new Date().toISOString(), note },
+      ];
+      const upd = await client.query(
+        "UPDATE store_orders SET status = 'ready', status_history = $1::jsonb WHERE id = $2 RETURNING *",
+        [JSON.stringify(nextHistory), orderRow.id]
+      );
+      const items = await fetchOrderItems(client, orderRow.id);
       return mapOrderRow(upd.rows[0], items);
     });
   },

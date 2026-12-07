@@ -60,6 +60,18 @@ export const createProduct = async (req, res) => {
   return res.status(201).json({ success: true, product });
 };
 
+export const updateProduct = async (req, res) => {
+  try {
+    const product = await storeRepo.updateProduct(req.params.id, req.body);
+    return res.json({ success: true, product });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    throw err;
+  }
+};
+
 export const getOrders = async (req, res) => {
   const { studentId, status } = req.validated?.query || req.query;
   const isStaff = req.user.role === "merchant" || req.user.role === "admin";
@@ -73,7 +85,7 @@ export const getOrders = async (req, res) => {
 export const createPaymentOrder = async (req, res) => {
   try {
     const studentId = req.user.id;
-    const { items } = req.body;
+    const { items, pickupSlot } = req.body;
 
     const rzp = getRazorpay();
     const { keyId } = getRazorpayConfig();
@@ -97,6 +109,7 @@ export const createPaymentOrder = async (req, res) => {
       items: pricedItems,
       totalAmount,
       paymentMethod: "Razorpay",
+      pickupSlot,
       note: "Razorpay checkout initiated",
     });
 
@@ -251,7 +264,7 @@ export const razorpayWebhook = async (req, res) => {
 export const createOrder = async (req, res) => {
   try {
     const studentId = req.user.id;
-    const { items } = req.body;
+    const { items, pickupSlot } = req.body;
 
     const { pricedItems, totalAmount } = await storeRepo.calculateOrderFromItems(items);
     const studentUser = await userRepo.findById(studentId);
@@ -264,6 +277,7 @@ export const createOrder = async (req, res) => {
       items: pricedItems,
       totalAmount,
       paymentMethod: "Pay at Counter (UPI)",
+      pickupSlot,
       note: "Awaiting UPI payment confirmation at SAC counter",
     });
 
@@ -367,5 +381,25 @@ export const cancelOrder = async (req, res) => {
     }
     console.error("Cancel order error:", err?.message || "unknown error");
     return sendError(res, 500, "CANCEL_ORDER_ERROR", "Failed to cancel/refund order.");
+  }
+};
+
+// 8. Merchant Mark Order Ready for Counter Pickup
+export const markOrderReady = async (req, res) => {
+  try {
+    const order = await storeRepo.markOrderReady(
+      req.params.id,
+      `Marked ready for pickup by merchant (${req.user.id})`
+    );
+    return res.json({
+      success: true,
+      order,
+      message: `Order #${order.pickupCode || order.id} marked ready for pickup.`,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    return sendError(res, 500, "READY_ORDER_ERROR", "Failed to mark order ready.");
   }
 };

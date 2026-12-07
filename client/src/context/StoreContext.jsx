@@ -1,9 +1,20 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { storeApi } from "../services/api";
 
 const StoreContext = createContext();
+const OFFLINE_PASSES_KEY = "unimandi_offline_passes_v1";
+
+const readCachedOrders = (userId) => {
+  if (!userId) return [];
+  try {
+    const raw = localStorage.getItem(`${OFFLINE_PASSES_KEY}_${userId}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
 
 export const StoreProvider = ({ children }) => {
   const { currentUser } = useAuth();
@@ -24,7 +35,25 @@ export const StoreProvider = ({ children }) => {
   });
 
   const products = productsQuery.data?.products || [];
-  const orders = ordersQuery.data?.orders || [];
+  const orders = useMemo(() => {
+    if (Array.isArray(ordersQuery.data?.orders)) {
+      return ordersQuery.data.orders;
+    }
+    return readCachedOrders(currentUser?.id);
+  }, [ordersQuery.data?.orders, currentUser?.id]);
+
+  // Cache orders offline so pickup passes stay readable in SAC basements
+  useEffect(() => {
+    if (!currentUser?.id || !Array.isArray(ordersQuery.data?.orders)) return;
+    try {
+      localStorage.setItem(
+        `${OFFLINE_PASSES_KEY}_${currentUser.id}`,
+        JSON.stringify(ordersQuery.data.orders)
+      );
+    } catch {
+      /* ignore storage quota errors */
+    }
+  }, [ordersQuery.data?.orders, currentUser?.id]);
 
   const setOrdersCache = (updater) => {
     queryClient.setQueryData(["store", "orders", currentUser?.id], (old) => {
@@ -49,16 +78,18 @@ export const StoreProvider = ({ children }) => {
     ]);
   };
 
-  // Pay at Counter (UPI): creates pending_payment order (no pickup pass until merchant confirms payment)
-  const createCounterUpiOrder = async (cartItems) => {
+  const createCounterUpiOrder = async (cartItems, pickupSlot) => {
     const items = cartItems.map((ci) => ({ productId: ci.productId, quantity: ci.quantity }));
-    const res = await storeApi.createOrder({ items, paymentMethod: "counter_upi" });
+    const res = await storeApi.createOrder({
+      items,
+      paymentMethod: "counter_upi",
+      ...(pickupSlot ? { pickupSlot } : {}),
+    });
     const newOrder = res.order;
     setOrdersCache((prev) => [newOrder, ...prev]);
     return newOrder;
   };
 
-  // Verify Razorpay signature on server -> marks paid & ready, decrements stock, returns pickup pass
   const verifyRazorpayOrder = async ({
     orderId,
     razorpayOrderId,
@@ -81,7 +112,6 @@ export const StoreProvider = ({ children }) => {
     return finalized;
   };
 
-  // Merchant confirms counter UPI payment -> issues pickup pass
   const confirmCounterPayment = async (orderId) => {
     try {
       const res = await storeApi.confirmCounterPayment(orderId);
@@ -94,11 +124,21 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
-  // Merchant verifies pickup pass (single-use: ready -> picked_up)
-  const verifyAndDispenseOrder = async (pickupCode) => {
-    const code = pickupCode.trim().toUpperCase();
+  const markOrderReady = async (orderId) => {
     try {
-      const res = await storeApi.verifyPickup("verify", code, code);
+      const res = await storeApi.markReady(orderId);
+      const updated = res.order;
+      setOrdersCache((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      return { success: true, message: res.message, order: updated };
+    } catch (err) {
+      return { success: false, message: err.message || "Failed to mark order ready." };
+    }
+  };
+
+  const verifyAndDispenseOrder = async (pickupCode, qrPayload = null) => {
+    const code = pickupCode ? pickupCode.trim().toUpperCase() : undefined;
+    try {
+      const res = await storeApi.verifyPickup("verify", code, qrPayload || code);
       const verifiedOrder = res.order;
       setOrdersCache((prev) => prev.map((o) => (o.id === verifiedOrder.id ? verifiedOrder : o)));
       return {
@@ -114,7 +154,6 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
-  // Merchant cancels / refunds order
   const cancelStoreOrder = async (orderId, { reason, refund = false } = {}) => {
     try {
       const res = await storeApi.cancelOrder(orderId, { reason, refund });
@@ -134,8 +173,17 @@ export const StoreProvider = ({ children }) => {
     return newProduct;
   };
 
-  const updateStoreProduct = (id, updates) => {
+  const updateStoreProduct = async (id, updates) => {
     setProductsCache((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+    try {
+      const res = await storeApi.updateProduct(id, updates);
+      if (res?.product) {
+        setProductsCache((prev) => prev.map((p) => (p.id === id ? res.product : p)));
+      }
+    } catch (err) {
+      console.warn("Store product update warning:", err.message);
+      await refreshStore();
+    }
   };
 
   const deleteStoreProduct = (id) => {
@@ -160,6 +208,7 @@ export const StoreProvider = ({ children }) => {
         createCounterUpiOrder,
         verifyRazorpayOrder,
         confirmCounterPayment,
+        markOrderReady,
         verifyAndDispenseOrder,
         cancelStoreOrder,
         addStoreProduct,

@@ -2,11 +2,13 @@ import express from "express";
 import {
   getProducts,
   createProduct,
+  updateProduct,
   getOrders,
   createOrder,
   createPaymentOrder,
   verifyPayment,
   confirmCounterPayment,
+  markOrderReady,
   verifyPickup,
   cancelOrder,
 } from "../controllers/storeController.js";
@@ -16,6 +18,8 @@ import { pickupVerifyUserLimiter } from "../middleware/rateLimiters.js";
 import {
   getProductsQuerySchema,
   createProductSchema,
+  productIdParamSchema,
+  updateProductSchema,
   getOrdersQuerySchema,
   createPaymentOrderSchema,
   createOrderSchema,
@@ -35,6 +39,13 @@ router.post(
   requireRole("merchant", "admin"),
   validate({ body: createProductSchema }),
   createProduct
+);
+router.patch(
+  "/products/:id",
+  authenticateJWT,
+  requireRole("merchant", "admin"),
+  validate({ params: productIdParamSchema, body: updateProductSchema }),
+  updateProduct
 );
 router.get("/orders", authenticateJWT, validate({ query: getOrdersQuerySchema }), getOrders);
 router.post("/orders", authenticateJWT, validate({ body: createOrderSchema }), createOrder);
@@ -56,6 +67,13 @@ router.patch(
   requireRole("merchant", "admin"),
   validate({ params: orderIdParamSchema }),
   confirmCounterPayment
+);
+router.patch(
+  "/orders/:id/ready",
+  authenticateJWT,
+  requireRole("merchant", "admin"),
+  validate({ params: orderIdParamSchema }),
+  markOrderReady
 );
 router.patch(
   "/orders/:id/pickup",

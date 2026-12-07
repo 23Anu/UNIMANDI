@@ -16,8 +16,8 @@ import { ReportBlockModal } from "./components/safety/ReportBlockModal";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { StoreLoginScreen } from "./components/auth/StoreLoginScreen";
 import { CompleteProfileScreen } from "./components/auth/CompleteProfileScreen";
-import { TanishStoreView } from "./components/store/TanishStoreView";
-import { TanishMerchantDashboard } from "./components/store/TanishMerchantDashboard";
+import { SacStoreView } from "./components/store/SacStoreView";
+import { MerchantDashboard } from "./components/store/MerchantDashboard";
 import { ToastContainer } from "./components/common/ToastContainer";
 import { FloatingChatButton } from "./components/common/FloatingChatButton";
 import { Button, EmptyState, ListingGridSkeleton } from "./components/ui";
@@ -330,7 +330,7 @@ function MerchantRoute({ isMerchant }) {
   }
   return (
     <div className="animate-reveal-up">
-      <TanishMerchantDashboard />
+      <MerchantDashboard />
     </div>
   );
 }
@@ -467,7 +467,7 @@ function MainContent() {
             path="/store"
             element={
               <div className="animate-reveal-up">
-                {isStoreMerchant ? <TanishMerchantDashboard /> : <TanishStoreView />}
+                {isStoreMerchant ? <MerchantDashboard /> : <SacStoreView />}
               </div>
             }
           />

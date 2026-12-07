@@ -184,6 +184,18 @@ export const createProductSchema = z.object({
   description: optionalStr(1000),
 });
 
+export const productIdParamSchema = idParamSchema;
+
+export const updateProductSchema = z.object({
+  name: nonEmptyStr(200).optional(),
+  category: nonEmptyStr(100).optional(),
+  price: z.coerce.number().positive().max(100000).optional(),
+  originalPrice: z.coerce.number().positive().max(100000).nullable().optional(),
+  stockCount: z.coerce.number().int().min(0).max(100000).optional(),
+  inStock: z.boolean().optional(),
+  description: optionalStr(1000),
+});
+
 export const getOrdersQuerySchema = z.object({
   studentId: optionalStr(120), // ignored for non-merchant users
   status: optionalStr(60),
@@ -196,11 +208,13 @@ const orderItemSchema = z.object({
 
 export const createPaymentOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
+  pickupSlot: optionalStr(120),
 });
 
 export const createOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
   paymentMethod: z.enum(["counter_upi"]).optional().default("counter_upi"),
+  pickupSlot: optionalStr(120),
 });
 
 export const verifyPaymentSchema = z.object({

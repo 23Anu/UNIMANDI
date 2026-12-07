@@ -171,6 +171,11 @@ export const storeApi = {
       method: "POST",
       body: JSON.stringify(productData),
     }),
+  updateProduct: (productId, updates) =>
+    request(`/store/products/${productId}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }),
   getOrders: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return request(`/store/orders${query ? `?${query}` : ""}`);
@@ -192,6 +197,11 @@ export const storeApi = {
     }),
   confirmCounterPayment: (orderId) =>
     request(`/store/orders/${orderId}/confirm-payment`, {
+      method: "PATCH",
+      body: JSON.stringify({}),
+    }),
+  markReady: (orderId) =>
+    request(`/store/orders/${orderId}/ready`, {
       method: "PATCH",
       body: JSON.stringify({}),
     }),

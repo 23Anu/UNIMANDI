@@ -72,6 +72,29 @@ export const storeRepo = {
     return newProduct;
   },
 
+  async updateProduct(id, updates) {
+    return withStoreLock(async () => {
+      const prod = products.find((p) => p.id === id);
+      if (!prod) throw new RepoError(404, "PRODUCT_NOT_FOUND", "Store product not found.");
+
+      if (updates.name !== undefined) prod.name = updates.name;
+      if (updates.category !== undefined) prod.category = updates.category;
+      if (updates.price !== undefined) prod.price = Number(updates.price);
+      if (updates.originalPrice !== undefined) prod.originalPrice = updates.originalPrice;
+      if (updates.description !== undefined) prod.description = updates.description;
+      if (updates.stockCount !== undefined) {
+        const nextStock = Math.max(0, Number(updates.stockCount));
+        prod.stockCount = nextStock;
+        prod.inStock = nextStock > 0;
+      } else if (updates.inStock !== undefined) {
+        prod.inStock = Boolean(updates.inStock);
+      }
+      prod.updatedAt = new Date().toISOString();
+      saveDB();
+      return prod;
+    });
+  },
+
   async calculateOrderFromItems(items) {
     const merged = mergeCartQuantities(items);
     const pricedItems = [];
@@ -127,6 +150,7 @@ export const storeRepo = {
     items,
     totalAmount,
     paymentMethod,
+    pickupSlot,
     razorpayOrderId = null,
     note = "Order created awaiting payment confirmation",
   }) {
@@ -148,7 +172,7 @@ export const storeRepo = {
         paymentMethod,
         paymentId: "",
         placedAt: now,
-        pickupSlot: "Today, Counter Pickup (SAC Counter #2)",
+        pickupSlot: pickupSlot || "Today, Counter Pickup (SAC Counter #2)",
         pickupLocation: "UniMandi SAC Central Store Counter #2",
         qrDataPayload: null,
         statusHistory: [{ status: "pending_payment", at: now, note }],
@@ -349,6 +373,24 @@ export const storeRepo = {
         { status: nextStatus, at: now, note: reason },
       ];
 
+      saveDB();
+      return order;
+    });
+  },
+
+  async markOrderReady(id, note = "Order packed and ready at SAC Counter #2") {
+    return withStoreLock(async () => {
+      const order = orders.find((o) => o.id === id);
+      if (!order) throw new RepoError(404, "ORDER_NOT_FOUND", "Order not found.");
+      if (order.status === "pending_payment") {
+        throw new RepoError(400, "PAYMENT_REQUIRED", "Order must be paid before marking ready.");
+      }
+      if (order.status === "picked_up" || order.status === "cancelled" || order.status === "refunded") {
+        throw new RepoError(400, "INVALID_STATUS", `Cannot mark ${order.status} order as ready.`);
+      }
+      const now = new Date().toISOString();
+      order.status = "ready";
+      order.statusHistory = [...(order.statusHistory || []), { status: "ready", at: now, note }];
       saveDB();
       return order;
     });
