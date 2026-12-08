@@ -5,6 +5,7 @@ import { useListings } from "./ListingsContext";
 import { initialUsers } from "../data/seedListings";
 import { chatApi, dealApi } from "../services/api";
 import { connectSocket, getSocket, joinChatRoom } from "../services/socket";
+import { trackOncePerUser } from "../utils/analytics";
 
 const ChatContext = createContext();
 const OUTBOX_STORAGE_KEY = "unimandi_chat_outbox_v1";
@@ -649,6 +650,7 @@ export const ChatProvider = ({ children }) => {
       setActiveChatId(chat.id);
       setIsChatOpen(true);
       joinChatRoom(chat.id);
+      trackOncePerUser(currentUser.id, "first_chat", { listingId });
 
       if (initialMessage) {
         await sendMessage(chat.id, initialMessage);
@@ -868,6 +870,7 @@ export const ChatProvider = ({ children }) => {
 
     // Call REST API
     const chat = chats.find((c) => c.id === chatId);
+    trackOncePerUser(currentUser.id, "first_deal", { chatId });
     if (chat) {
       dealApi.confirmDeal(chat.listingId, { chatId: chat.id, agreedPrice: numPrice }).catch((err) =>
         console.warn("Deal confirm API error:", err.message)

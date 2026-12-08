@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from "
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { storeApi } from "../services/api";
+import { trackOncePerUser } from "../utils/analytics";
 
 const StoreContext = createContext();
 const OFFLINE_PASSES_KEY = "unimandi_offline_passes_v1";
@@ -87,6 +88,7 @@ export const StoreProvider = ({ children }) => {
     });
     const newOrder = res.order;
     setOrdersCache((prev) => [newOrder, ...prev]);
+    trackOncePerUser(currentUser?.id, "first_store_order", { method: "counter_upi" });
     return newOrder;
   };
 
@@ -108,6 +110,7 @@ export const StoreProvider = ({ children }) => {
       return exists ? prev.map((o) => (o.id === finalized.id ? finalized : o)) : [finalized, ...prev];
     });
     setActivePickupPass(finalized);
+    trackOncePerUser(currentUser?.id, "first_store_order", { method: "razorpay" });
     await refreshStore();
     return finalized;
   };

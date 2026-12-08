@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, lazy } from "react";
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from "react-router-dom";
 import { Navbar } from "./components/layout/Navbar";
 import { MobileBottomNav } from "./components/layout/MobileBottomNav";
@@ -9,35 +9,71 @@ import { StickyFilterChips } from "./components/feed/StickyFilterChips";
 import { SearchFilterBar } from "./components/feed/SearchFilterBar";
 import { ListingCard } from "./components/feed/ListingCard";
 import { InFeedSellBanner } from "./components/feed/InFeedSellBanner";
-import { ChatDrawer } from "./components/chat/ChatDrawer";
-import { MyListingsTabs } from "./components/profile/MyListingsTabs";
-import { RatingModal } from "./components/profile/RatingModal";
-import { ReportBlockModal } from "./components/safety/ReportBlockModal";
 import { LoginScreen } from "./components/auth/LoginScreen";
-import { StoreLoginScreen } from "./components/auth/StoreLoginScreen";
 import { CompleteProfileScreen } from "./components/auth/CompleteProfileScreen";
-import { SacStoreView } from "./components/store/SacStoreView";
-import { MerchantDashboard } from "./components/store/MerchantDashboard";
 import { ToastContainer } from "./components/common/ToastContainer";
 import { FloatingChatButton } from "./components/common/FloatingChatButton";
+import { PwaInstallPrompt } from "./components/common/PwaInstallPrompt";
 import { Button, EmptyState, ListingGridSkeleton } from "./components/ui";
-import { ItemDetailPage } from "./pages/ItemDetailPage";
-import { PostItemPage } from "./pages/PostItemPage";
-import { OrdersPage } from "./pages/OrdersPage";
-import { ProfilePage } from "./pages/ProfilePage";
-import { AdminPage } from "./pages/AdminPage";
-import { NotFoundPage } from "./pages/NotFoundPage";
-import {
-  AboutPage,
-  FaqPage,
-  TermsPage,
-  PrivacyPage,
-  ContactPage,
-} from "./pages/InfoPages";
 import { useListings } from "./context/ListingsContext";
 import { useChat } from "./context/ChatContext";
 import { useAuth } from "./context/AuthContext";
 import { Sparkles, Heart, Compass, ShieldAlert, Plus } from "lucide-react";
+
+const ChatDrawer = lazy(() =>
+  import("./components/chat/ChatDrawer").then((m) => ({ default: m.ChatDrawer }))
+);
+const MyListingsTabs = lazy(() =>
+  import("./components/profile/MyListingsTabs").then((m) => ({ default: m.MyListingsTabs }))
+);
+const RatingModal = lazy(() =>
+  import("./components/profile/RatingModal").then((m) => ({ default: m.RatingModal }))
+);
+const ReportBlockModal = lazy(() =>
+  import("./components/safety/ReportBlockModal").then((m) => ({ default: m.ReportBlockModal }))
+);
+const StoreLoginScreen = lazy(() =>
+  import("./components/auth/StoreLoginScreen").then((m) => ({ default: m.StoreLoginScreen }))
+);
+const SacStoreView = lazy(() =>
+  import("./components/store/SacStoreView").then((m) => ({ default: m.SacStoreView }))
+);
+const MerchantDashboard = lazy(() =>
+  import("./components/store/MerchantDashboard").then((m) => ({ default: m.MerchantDashboard }))
+);
+const ItemDetailPage = lazy(() =>
+  import("./pages/ItemDetailPage").then((m) => ({ default: m.ItemDetailPage }))
+);
+const PostItemPage = lazy(() =>
+  import("./pages/PostItemPage").then((m) => ({ default: m.PostItemPage }))
+);
+const OrdersPage = lazy(() =>
+  import("./pages/OrdersPage").then((m) => ({ default: m.OrdersPage }))
+);
+const ProfilePage = lazy(() =>
+  import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
+);
+const AdminPage = lazy(() =>
+  import("./pages/AdminPage").then((m) => ({ default: m.AdminPage }))
+);
+const NotFoundPage = lazy(() =>
+  import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
+);
+const AboutPage = lazy(() =>
+  import("./pages/InfoPages").then((m) => ({ default: m.AboutPage }))
+);
+const FaqPage = lazy(() =>
+  import("./pages/InfoPages").then((m) => ({ default: m.FaqPage }))
+);
+const TermsPage = lazy(() =>
+  import("./pages/InfoPages").then((m) => ({ default: m.TermsPage }))
+);
+const PrivacyPage = lazy(() =>
+  import("./pages/InfoPages").then((m) => ({ default: m.PrivacyPage }))
+);
+const ContactPage = lazy(() =>
+  import("./pages/InfoPages").then((m) => ({ default: m.ContactPage }))
+);
 
 const PAGE_BATCH_SIZE = 12;
 
@@ -361,56 +397,59 @@ function MainContent() {
   // Unauthenticated routes
   if (!currentUser) {
     return (
-      <Routes>
-        <Route
-          path="/store-login"
-          element={<StoreLoginScreen onBackToStudentLogin={() => navigate("/")} />}
-        />
-        <Route
-          path="/about"
-          element={
-            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
-              <AboutPage />
-            </div>
-          }
-        />
-        <Route
-          path="/faq"
-          element={
-            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
-              <FaqPage />
-            </div>
-          }
-        />
-        <Route
-          path="/terms"
-          element={
-            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
-              <TermsPage />
-            </div>
-          }
-        />
-        <Route
-          path="/privacy"
-          element={
-            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
-              <PrivacyPage />
-            </div>
-          }
-        />
-        <Route
-          path="/contact"
-          element={
-            <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
-              <ContactPage />
-            </div>
-          }
-        />
-        <Route
-          path="*"
-          element={<LoginScreen onNavigateStoreLogin={() => navigate("/store-login")} />}
-        />
-      </Routes>
+      <Suspense fallback={<div className="max-w-6xl mx-auto p-6"><ListingGridSkeleton count={4} /></div>}>
+        <Routes>
+          <Route
+            path="/store-login"
+            element={<StoreLoginScreen onBackToStudentLogin={() => navigate("/")} />}
+          />
+          <Route
+            path="/about"
+            element={
+              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+                <AboutPage />
+              </div>
+            }
+          />
+          <Route
+            path="/faq"
+            element={
+              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+                <FaqPage />
+              </div>
+            }
+          />
+          <Route
+            path="/terms"
+            element={
+              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+                <TermsPage />
+              </div>
+            }
+          />
+          <Route
+            path="/privacy"
+            element={
+              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+                <PrivacyPage />
+              </div>
+            }
+          />
+          <Route
+            path="/contact"
+            element={
+              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+                <ContactPage />
+              </div>
+            }
+          />
+          <Route
+            path="*"
+            element={<LoginScreen onNavigateStoreLogin={() => navigate("/store-login")} />}
+          />
+        </Routes>
+        <PwaInstallPrompt />
+      </Suspense>
     );
   }
 
@@ -439,73 +478,79 @@ function MainContent() {
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 md:pb-12">
-        <Routes>
-          <Route path="/" element={<FeedView mode="home" />} />
-          <Route path="/browse" element={<FeedView mode="browse" />} />
-          <Route
-            path="/item/:id"
-            element={<ItemDetailPage onOpenReportModal={(item) => setReportListing(item)} />}
-          />
-          <Route path="/post" element={<PostItemPage />} />
-          <Route path="/chats" element={<ChatsRouteSync />} />
-          <Route path="/chats/:id" element={<ChatsRouteSync />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/profile/:id" element={<ProfilePage />} />
-          <Route
-            path="/mylistings"
-            element={
-              <div className="animate-reveal-up">
-                <MyListingsTabs
-                  onOpenPostModal={() => navigate("/post")}
-                  onSelectListing={(item) => navigate(`/item/${item.id}`)}
-                />
-              </div>
-            }
-          />
-          <Route
-            path="/saved"
-            element={<SavedView />}
-          />
-          <Route
-            path="/store"
-            element={
-              <div className="animate-reveal-up">
-                {isStoreMerchant ? <MerchantDashboard /> : <SacStoreView />}
-              </div>
-            }
-          />
-          <Route path="/orders" element={<OrdersPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/merchant" element={<MerchantRoute isMerchant={isStoreMerchant} />} />
-          <Route
-            path="/store-login"
-            element={<Navigate to={isStoreMerchant ? "/merchant" : "/store"} replace />}
-          />
-          {publicRoutes}
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        <Suspense fallback={<ListingGridSkeleton count={6} />}>
+          <Routes>
+            <Route path="/" element={<FeedView mode="home" />} />
+            <Route path="/browse" element={<FeedView mode="browse" />} />
+            <Route
+              path="/item/:id"
+              element={<ItemDetailPage onOpenReportModal={(item) => setReportListing(item)} />}
+            />
+            <Route path="/post" element={<PostItemPage />} />
+            <Route path="/chats" element={<ChatsRouteSync />} />
+            <Route path="/chats/:id" element={<ChatsRouteSync />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/profile/:id" element={<ProfilePage />} />
+            <Route
+              path="/mylistings"
+              element={
+                <div className="animate-reveal-up">
+                  <MyListingsTabs
+                    onOpenPostModal={() => navigate("/post")}
+                    onSelectListing={(item) => navigate(`/item/${item.id}`)}
+                  />
+                </div>
+              }
+            />
+            <Route
+              path="/saved"
+              element={<SavedView />}
+            />
+            <Route
+              path="/store"
+              element={
+                <div className="animate-reveal-up">
+                  {isStoreMerchant ? <MerchantDashboard /> : <SacStoreView />}
+                </div>
+              }
+            />
+            <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/merchant" element={<MerchantRoute isMerchant={isStoreMerchant} />} />
+            <Route
+              path="/store-login"
+              element={<Navigate to={isStoreMerchant ? "/merchant" : "/store"} replace />}
+            />
+            {publicRoutes}
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </main>
 
-      <ChatDrawer
-        isOpen={isChatOpen}
-        onClose={handleCloseChatDrawer}
-        onOpenRatingModal={(dealInfo) => {
-          setDealRatingPrompt(dealInfo);
-        }}
-      />
+      <Suspense fallback={null}>
+        <ChatDrawer
+          isOpen={isChatOpen}
+          onClose={handleCloseChatDrawer}
+          onOpenRatingModal={(dealInfo) => {
+            setDealRatingPrompt(dealInfo);
+          }}
+        />
 
-      <RatingModal
-        isOpen={Boolean(dealRatingPrompt)}
-        dealInfo={dealRatingPrompt}
-        onClose={() => setDealRatingPrompt(null)}
-        onSubmitRating={() => {}}
-      />
+        <RatingModal
+          isOpen={Boolean(dealRatingPrompt)}
+          dealInfo={dealRatingPrompt}
+          onClose={() => setDealRatingPrompt(null)}
+          onSubmitRating={() => {}}
+        />
 
-      <ReportBlockModal
-        isOpen={Boolean(reportListing)}
-        targetListing={reportListing}
-        onClose={() => setReportListing(null)}
-      />
+        <ReportBlockModal
+          isOpen={Boolean(reportListing)}
+          targetListing={reportListing}
+          onClose={() => setReportListing(null)}
+        />
+      </Suspense>
+
+      <PwaInstallPrompt />
 
       <FloatingChatButton onOpenChat={() => setIsChatOpen(true)} />
 

@@ -10,6 +10,13 @@ export const getListings = async (req, res) => {
     excludedUserIds,
     includeOwnUserId: req.user?.id || null,
   });
+  if (typeof res.setHeader === "function") {
+    res.setHeader(
+      "Cache-Control",
+      req.user ? "private, max-age=15" : "public, max-age=30, stale-while-revalidate=60"
+    );
+    res.setHeader("Vary", "Authorization, Cookie");
+  }
   return res.json(result);
 };
 

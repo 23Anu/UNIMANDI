@@ -70,6 +70,8 @@ DATABASE_URL="postgresql://..." node scripts/migrate-json-to-pg.js
 | `VAPID_SUBJECT` | Optional | Contact `mailto:` URI for Web Push |
 | `TURNSTILE_SECRET_KEY` | Recommended | Cloudflare Turnstile secret key for first-time signup CAPTCHA verification |
 | `REQUIRE_CAPTCHA` | Optional | Set `true` to fail closed if `TURNSTILE_SECRET_KEY` is missing |
+| `SENTRY_DSN` | Recommended | Sentry DSN for server exception tracking |
+| `LOG_LEVEL` | Optional | Pino log level (`info` default) |
 
 ### Frontend (`client/.env.local` / Vercel)
 | Variable | Required | Description |
@@ -77,6 +79,10 @@ DATABASE_URL="postgresql://..." node scripts/migrate-json-to-pg.js
 | `VITE_GOOGLE_CLIENT_ID` | Yes | Same Google OAuth 2.0 Client ID |
 | `VITE_RAZORPAY_KEY_ID` | Yes | Razorpay Public Key ID |
 | `VITE_TURNSTILE_SITE_KEY` | Optional | Cloudflare Turnstile public site key matching `TURNSTILE_SECRET_KEY` |
+| `VITE_SENTRY_DSN` | Recommended | Sentry DSN for client error boundary tracking |
+| `VITE_GA_MEASUREMENT_ID` | Optional | Google Analytics 4 measurement ID (`G-...`) |
+| `VITE_POSTHOG_KEY` | Optional | PostHog project key (used if `window.posthog` is initialized) |
+| `VITE_SUPABASE_IMAGE_TRANSFORM` | Optional | Set `true` to use Supabase `/render/image/public` image transforms |
 | `VITE_API_BASE_URL` | Prod only | Backend API URL (e.g. `https://api.unimandi.in/api`) |
 | `VITE_SOCKET_URL` | Prod only | Backend Socket.io origin (e.g. `https://api.unimandi.in`) |
 

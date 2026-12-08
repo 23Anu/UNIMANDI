@@ -16,6 +16,7 @@ import { useListings } from "../../context/ListingsContext";
 import { UpiQrPayment } from "../common/UpiQrPayment";
 import { PickupPassModal } from "../store/PickupPassModal";
 import { storeApi } from "../../services/api";
+import { getOptimizedImageUrl } from "../../utils/imageUrl";
 
 const formatRelativeTime = (isoDate) => {
   if (!isoDate) return "Recently";
@@ -43,7 +44,8 @@ export const ListingCard = ({ listing, onSelectListing }) => {
   const [isGeneratingPass, setIsGeneratingPass] = useState(false);
 
   const isSaved = isItemSaved(listing.id);
-  const thumbUrl = (listing.images && listing.images[0]) || listing.image || DEFAULT_THUMB;
+  const rawThumbUrl = (listing.images && listing.images[0]) || listing.image || DEFAULT_THUMB;
+  const thumbUrl = getOptimizedImageUrl(rawThumbUrl, { width: 640, quality: 80 });
 
   const isBranchMatch =
     currentUser &&

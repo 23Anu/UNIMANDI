@@ -1,9 +1,12 @@
 import express from "express";
 import http from "http";
+import crypto from "crypto";
 import cors from "cors";
 import helmet from "helmet";
+import compression from "compression";
 import path from "path";
 import dotenv from "dotenv";
+import * as Sentry from "@sentry/node";
 import { fileURLToPath } from "url";
 
 import { validateEnv, getCorsOrigins } from "./config/env.js";
@@ -14,6 +17,7 @@ import { getActiveDriver } from "./repositories/index.js";
 import { initSocket } from "./socket.js";
 import { globalIpLimiter, authIpLimiter } from "./middleware/rateLimiters.js";
 import { sendError } from "./utils/errors.js";
+import { logger } from "./utils/logger.js";
 
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
@@ -32,6 +36,14 @@ import { razorpayWebhook } from "./controllers/storeController.js";
 dotenv.config();
 validateEnv();
 
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV || "development",
+    tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE || 0.1),
+  });
+}
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -43,12 +55,13 @@ const PORT = process.env.PORT || 5000;
 // Initialize Live WebSockets (authenticated)
 initSocket(httpServer);
 
-// Security Headers
+// Security Headers & Gzip/Brotli Compression
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
+app.use(compression());
 
 // Strict CORS Allowlist
 const allowedOrigins = getCorsOrigins();
@@ -79,26 +92,60 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use("/api", globalIpLimiter);
 app.use("/api/auth", authIpLimiter);
 
-// Serve Uploaded Files statically in local dev fallback
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// Serve Uploaded Files statically in local dev fallback with HTTP cache headers
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"), {
+    maxAge: "7d",
+    etag: true,
+  })
+);
 
-// Request logging middleware
-app.use((req, _res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+// Request ID + Structured Pino Request Logging
+app.use((req, res, next) => {
+  const reqId = req.headers["x-request-id"] || crypto.randomUUID();
+  req.id = String(reqId);
+  req.log = logger.child({ reqId: req.id });
+  res.setHeader("X-Request-Id", req.id);
+
+  const startedAt = Date.now();
+  res.on("finish", () => {
+    if (process.env.NODE_ENV === "test") return;
+    req.log.info(
+      {
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        durationMs: Date.now() - startedAt,
+      },
+      "http_request"
+    );
+  });
   next();
 });
 
-// Health check endpoint
+// Uptime-monitor-ready Health Check with DB status
 app.get("/api/health", async (_req, res) => {
+  const driver = getActiveDriver();
   const pgConnected = await pingPostgres();
-  res.json({
-    status: "ok",
+  const dbHealthy = driver === "pg" ? pgConnected : true;
+  res.setHeader("Cache-Control", "no-store");
+  res.status(dbHealthy ? 200 : 503).json({
+    status: dbHealthy ? "ok" : "degraded",
     app: "UNIMANDI Live Campus Platform",
     version: "2.1.0-PROD",
+    environment: process.env.NODE_ENV || "development",
     realtime: "Socket.io Active",
-    dbDriver: getActiveDriver(),
+    dbDriver: driver,
     pgConnected,
+    db: {
+      driver,
+      status: dbHealthy ? "up" : "down",
+      pgConnected,
+    },
     supabaseConfigured: isSupabaseConfigured(),
+    sentryConfigured: Boolean(process.env.SENTRY_DSN),
+    memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });
@@ -118,9 +165,16 @@ app.use("/api/push", pushRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/admin", adminRoutes);
 
-// Serve Frontend client (Production unified setup)
+// Serve Frontend client (Production unified setup) with long-lived asset caching
 const clientBuildPath = path.join(__dirname, "../client/dist");
-app.use(express.static(clientBuildPath));
+app.use(
+  "/assets",
+  express.static(path.join(clientBuildPath, "assets"), {
+    maxAge: "365d",
+    immutable: true,
+  })
+);
+app.use(express.static(clientBuildPath, { maxAge: "1h", etag: true }));
 
 // Catch-all route to serve React app for unresolved routes (Client-side routing)
 app.get("*", (_req, res) => {
@@ -128,11 +182,14 @@ app.get("*", (_req, res) => {
 });
 
 // Error handling middleware
-app.use((err, _req, res, _next) => {
+app.use((err, req, res, _next) => {
   if (err?.message === "Not allowed by CORS") {
     return sendError(res, 403, "CORS_FORBIDDEN", "Origin is not allowed by CORS policy.");
   }
-  console.error("Server Error:", err);
+  if (process.env.SENTRY_DSN) {
+    Sentry.captureException(err);
+  }
+  logger.error({ reqId: req?.id, err: err?.message, stack: err?.stack }, "Unhandled Server Error");
   const message =
     process.env.NODE_ENV === "production"
       ? "Internal Server Error"
@@ -146,9 +203,9 @@ const startServer = async () => {
   if (isPostgresConfigured()) {
     const ok = await pingPostgres();
     if (ok) {
-      console.log("🐘 Supabase PostgreSQL Connected Successfully!");
+      logger.info("Supabase PostgreSQL Connected Successfully");
     } else {
-      console.error("⚠️ DATABASE_URL is configured but Postgres ping failed.");
+      logger.error("DATABASE_URL is configured but Postgres ping failed");
       if (process.env.NODE_ENV === "production") {
         process.exit(1);
       }
@@ -156,10 +213,16 @@ const startServer = async () => {
   }
 
   httpServer.listen(PORT, () => {
-    console.log(`🚀 UNIMANDI Server running on http://localhost:${PORT} [driver=${getActiveDriver()}]`);
-    console.log(`⚡ Real-time Socket.io Gateway active on port ${PORT}`);
-    console.log(`🛡️ Helmet, strict CORS, Zod validation & Rate Limiting active`);
+    logger.info(
+      { port: PORT, driver: getActiveDriver() },
+      `UNIMANDI Server running on http://localhost:${PORT}`
+    );
   });
 };
 
-startServer();
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMainModule) {
+  startServer();
+}
+
+export { app, httpServer, startServer };

@@ -27,6 +27,8 @@ client/.env
 tools/
 *.tmp
 *.exe
+test-results/
+playwright-report/
 
 # Editor & OS files
 .vscode/

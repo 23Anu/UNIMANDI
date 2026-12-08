@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { authApi, userApi } from "../services/api";
 import { connectSocket, resetSocket, registerUserSocket } from "../services/socket";
+import { trackOncePerUser } from "../utils/analytics";
 
 const AuthContext = createContext();
 
@@ -87,6 +88,9 @@ export const AuthProvider = ({ children }) => {
     setCurrentUser(user);
     setNeedsProfileSetup(!user.isProfileComplete);
     queryClient.setQueryData(["auth", "me"], { user });
+    if (!user.isProfileComplete) {
+      trackOncePerUser(user.id, "signup", { method: "google" });
+    }
     void queryClient.invalidateQueries({ queryKey: ["listings"] });
     void queryClient.invalidateQueries({ queryKey: ["store"] });
     void queryClient.invalidateQueries({ queryKey: ["chats"] });
@@ -118,6 +122,7 @@ export const AuthProvider = ({ children }) => {
     setCurrentUser(updated);
     setNeedsProfileSetup(false);
     queryClient.setQueryData(["auth", "me"], { user: updated });
+    trackOncePerUser(updated.id, "profile_completed", { branch: updated.branch });
     return updated;
   };
 

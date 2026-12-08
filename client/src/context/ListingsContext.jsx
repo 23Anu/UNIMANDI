@@ -5,6 +5,7 @@ import { CATEGORY_TREE } from "../data/seedListings";
 import { useAuth } from "./AuthContext";
 import { listingsApi, wishlistApi } from "../services/api";
 import { getSocket } from "../services/socket";
+import { trackOncePerUser } from "../utils/analytics";
 
 const ListingsContext = createContext();
 
@@ -472,6 +473,7 @@ export const ListingsProvider = ({ children }) => {
     const res = await listingsApi.createListing(newListingData);
     const createdItem = res.listing;
     setListingsCache((prev) => [createdItem, ...prev.filter((i) => i.id !== createdItem.id)]);
+    trackOncePerUser(currentUser?.id, "first_listing", { category: createdItem?.category });
     void queryClient.invalidateQueries({ queryKey: ["listings"] });
     return createdItem;
   };
