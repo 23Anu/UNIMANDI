@@ -223,6 +223,17 @@ export const Navbar = ({
                         <span>My Store Orders</span>
                       </button>
 
+                      {!isStoreManager && (
+                        <button
+                          type="button"
+                          onClick={() => navigate("/store-login")}
+                          className="w-full min-h-[44px] text-left px-3 py-2 text-xs font-semibold text-[#1B2A47] hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-2"
+                        >
+                          <Store className="w-4 h-4 text-[#FF8A2A]" />
+                          <span>SAC Store Operator Login</span>
+                        </button>
+                      )}
+
                       {isAdmin && (
                         <button
                           type="button"

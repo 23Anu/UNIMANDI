@@ -7,15 +7,11 @@ import {
   Flame,
   Heart,
   Clock,
-  CreditCard,
-  X,
+  MessageSquare,
 } from "lucide-react";
 import { StatusBadge, TypeBadge } from "../common/Badge";
 import { useAuth } from "../../context/AuthContext";
 import { useListings } from "../../context/ListingsContext";
-import { UpiQrPayment } from "../common/UpiQrPayment";
-import { PickupPassModal } from "../store/PickupPassModal";
-import { storeApi } from "../../services/api";
 import { getOptimizedImageUrl } from "../../utils/imageUrl";
 
 const formatRelativeTime = (isoDate) => {
@@ -39,9 +35,6 @@ export const ListingCard = ({ listing, onSelectListing }) => {
   const { currentUser } = useAuth();
   const { toggleWishlist, isItemSaved } = useListings();
   const [justHearted, setJustHearted] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [generatedPass, setGeneratedPass] = useState(null);
-  const [isGeneratingPass, setIsGeneratingPass] = useState(false);
 
   const isSaved = isItemSaved(listing.id);
   const rawThumbUrl = (listing.images && listing.images[0]) || listing.image || DEFAULT_THUMB;
@@ -57,43 +50,6 @@ export const ListingCard = ({ listing, onSelectListing }) => {
     toggleWishlist(listing.id);
     setJustHearted(true);
     setTimeout(() => setJustHearted(false), 500);
-  };
-
-  const handleGenerateListingPaymentPass = async () => {
-    const amount = Number(listing.price || 0);
-    const buyerName = currentUser?.name || "Campus Buyer";
-    const buyerRoll = currentUser?.rollNo || "STU-CAMPUS";
-
-    setIsGeneratingPass(true);
-    try {
-      const res = await storeApi.createOrder({
-        items: [{ productId: listing.id, quantity: 1 }],
-        paymentMethod: "counter_upi",
-      });
-      setGeneratedPass(
-        res.order || {
-          id: `feed_ord_${Date.now()}`,
-          pickupCode: "PENDING",
-          studentName: buyerName,
-          studentRoll: buyerRoll,
-          items: [{ productId: listing.id, name: listing.title, price: amount, quantity: 1 }],
-          totalAmount: amount,
-          paymentMethod: "counter_upi",
-          status: "pending_payment",
-          placedAt: new Date().toISOString(),
-        }
-      );
-      setShowPaymentModal(false);
-    } catch {
-      setShowPaymentModal(false);
-    } finally {
-      setIsGeneratingPass(false);
-    }
-  };
-
-  const handlePayNow = (e) => {
-    e.stopPropagation();
-    setShowPaymentModal(true);
   };
 
   return (
@@ -242,61 +198,18 @@ export const ListingCard = ({ listing, onSelectListing }) => {
           <div className="px-4 pb-4 pt-2">
             <button
               type="button"
-              onClick={handlePayNow}
-              disabled={isGeneratingPass}
-              className="w-full min-h-[44px] flex items-center justify-center gap-2 bg-[#1B2A47] hover:bg-[#111C30] text-white font-bold text-xs rounded-xl py-2.5 shadow-xs transition-all active:scale-95 disabled:opacity-60"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectListing(listing);
+              }}
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 bg-[#1B2A47] hover:bg-[#111C30] text-white font-bold text-xs rounded-xl py-2.5 shadow-xs transition-all active:scale-95"
             >
-              <CreditCard className="w-3.5 h-3.5 text-[#FF8A2A]" />
-              <span>{isGeneratingPass ? "Creating Pass..." : "Pay at Counter"}</span>
+              <MessageSquare className="w-3.5 h-3.5 text-[#FF8A2A]" />
+              <span>View Deal &amp; Chat</span>
             </button>
           </div>
         </div>
       </article>
-
-      {showPaymentModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1B2A47]/65 backdrop-blur-sm p-3 sm:p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-white p-4 border border-slate-200 shadow-modal">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                  UniMandi Checkout
-                </p>
-                <h3 className="text-base font-heading font-extrabold text-[#1B2A47]">
-                  Counter Order Summary
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Close payment modal"
-                onClick={() => setShowPaymentModal(false)}
-                className="min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-slate-500 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <UpiQrPayment
-              amount={Number(listing.price || 0)}
-              description={`UniMandi Purchase - ${listing.title || "Item"}`}
-              accentColor="#FF8A2A"
-              onPaymentConfirmed={handleGenerateListingPaymentPass}
-              onCancel={() => setShowPaymentModal(false)}
-            />
-          </div>
-        </div>
-      )}
-
-      {generatedPass && (
-        <PickupPassModal
-          isOpen={Boolean(generatedPass)}
-          onClose={() => setGeneratedPass(null)}
-          order={generatedPass}
-        />
-      )}
     </>
   );
 };

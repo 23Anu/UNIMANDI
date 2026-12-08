@@ -158,7 +158,7 @@ export function AdminPage() {
   };
 
   const generateStrongPasscode = () => {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@%&*";
     const arr = new Uint8Array(20);
     window.crypto.getRandomValues(arr);
     setStoreNewPasscode(Array.from(arr, (b) => chars[b % chars.length]).join(""));

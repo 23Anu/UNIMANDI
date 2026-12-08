@@ -519,7 +519,13 @@ function MainContent() {
             <Route path="/merchant" element={<MerchantRoute isMerchant={isStoreMerchant} />} />
             <Route
               path="/store-login"
-              element={<Navigate to={isStoreMerchant ? "/merchant" : "/store"} replace />}
+              element={
+                isStoreMerchant ? (
+                  <Navigate to="/merchant" replace />
+                ) : (
+                  <StoreLoginScreen onBackToStudentLogin={() => navigate("/")} />
+                )
+              }
             />
             {publicRoutes}
             <Route path="*" element={<NotFoundPage />} />

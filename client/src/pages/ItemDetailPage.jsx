@@ -12,20 +12,17 @@ import {
   Flame,
   Tag,
   Handshake,
-  CreditCard,
   X,
   ZoomIn,
   MessageCircle,
 } from "lucide-react";
 import { StatusBadge, TypeBadge } from "../components/common/Badge";
 import { SellerCard } from "../components/item/SellerCard";
-import { PickupPassModal } from "../components/store/PickupPassModal";
-import { UpiQrPayment } from "../components/common/UpiQrPayment";
 import { Button, Card, EmptyState, Skeleton } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useChat } from "../context/ChatContext";
 import { useListings } from "../context/ListingsContext";
-import { listingsApi, storeApi } from "../services/api";
+import { listingsApi } from "../services/api";
 
 export function ItemDetailPage({ onOpenReportModal }) {
   const { id } = useParams();
@@ -38,9 +35,6 @@ export function ItemDetailPage({ onOpenReportModal }) {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [touchStartX, setTouchStartX] = useState(null);
   const [customOfferPrice, setCustomOfferPrice] = useState("");
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [generatedPass, setGeneratedPass] = useState(null);
-  const [isGeneratingPass, setIsGeneratingPass] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const cachedListing = listings.find((l) => l.id === id) || null;
@@ -133,38 +127,6 @@ export function ItemDetailPage({ onOpenReportModal }) {
       navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
-    }
-  };
-
-  const handleGenerateListingPaymentPass = async () => {
-    const amount = Number(listing.price || 0);
-    const buyerName = currentUser?.name || "Campus Buyer";
-    const buyerRoll = currentUser?.rollNo || "STU-CAMPUS";
-
-    setIsGeneratingPass(true);
-    try {
-      const res = await storeApi.createOrder({
-        items: [{ productId: listing.id, quantity: 1 }],
-        paymentMethod: "counter_upi",
-      });
-      setGeneratedPass(
-        res.order || {
-          id: `listing_ord_${Date.now()}`,
-          pickupCode: "PENDING",
-          studentName: buyerName,
-          studentRoll: buyerRoll,
-          items: [{ productId: listing.id, name: listing.title, price: amount, quantity: 1 }],
-          totalAmount: amount,
-          paymentMethod: "counter_upi",
-          status: "pending_payment",
-          placedAt: new Date().toISOString(),
-        }
-      );
-      setShowPaymentModal(false);
-    } catch {
-      setShowPaymentModal(false);
-    } finally {
-      setIsGeneratingPass(false);
     }
   };
 
@@ -497,7 +459,7 @@ export function ItemDetailPage({ onOpenReportModal }) {
       {/* Sticky Bottom Action Bar */}
       {!isOwner && (
         <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3">
-          <div className="max-w-3xl mx-auto grid grid-cols-3 gap-2.5">
+          <div className="max-w-3xl mx-auto grid grid-cols-2 gap-3">
             <Button
               variant="secondary"
               disabled={!isAvailable}
@@ -505,7 +467,7 @@ export function ItemDetailPage({ onOpenReportModal }) {
               className="w-full"
             >
               <Tag className="w-4 h-4 text-[#FF8A2A]" />
-              <span>Offer</span>
+              <span>Make Offer</span>
             </Button>
 
             <Button
@@ -517,64 +479,8 @@ export function ItemDetailPage({ onOpenReportModal }) {
               <MessageSquare className="w-4 h-4" />
               <span>Chat</span>
             </Button>
-
-            <Button
-              variant="navy"
-              disabled={!isAvailable || isGeneratingPass}
-              isLoading={isGeneratingPass}
-              onClick={() => setShowPaymentModal(true)}
-              className="w-full bg-emerald-600 hover:bg-emerald-700"
-            >
-              <CreditCard className="w-4 h-4" />
-              <span>Pay Counter</span>
-            </Button>
           </div>
         </div>
-      )}
-
-      {showPaymentModal && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1B2A47]/65 backdrop-blur-sm p-3 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 border border-slate-200 shadow-modal">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                  UniMandi Checkout
-                </p>
-                <h3 className="text-base font-heading font-extrabold text-[#1B2A47]">
-                  SAC Counter Order
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Close checkout"
-                onClick={() => setShowPaymentModal(false)}
-                className="min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-slate-500 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <UpiQrPayment
-              amount={originalPrice}
-              description={`UniMandi Purchase - ${listing.title || "Item"}`}
-              accentColor="#FF8A2A"
-              onPaymentConfirmed={handleGenerateListingPaymentPass}
-              onCancel={() => setShowPaymentModal(false)}
-            />
-          </div>
-        </div>
-      )}
-
-      {generatedPass && (
-        <PickupPassModal
-          isOpen={Boolean(generatedPass)}
-          onClose={() => setGeneratedPass(null)}
-          order={generatedPass}
-        />
       )}
 
       {isZoomOpen && (

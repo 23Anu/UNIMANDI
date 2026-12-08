@@ -446,39 +446,14 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             </button>
           ) : (
             <div className="flex items-center gap-1.5">
-              {/* Dummy Payment Test Step */}
               {isBuyer ? (
-                chat.dealConfirmation?.isPaid || hasPaidLocally ? (
-                  <button
-                    onClick={() => setShowReceiptModal(true)}
-                    className="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 transition-all shadow-2xs"
-                  >
-                    <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>View Campus Pass</span>
-                  </button>
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    <button
-                      onClick={() => setShowPaymentModal(true)}
-                      disabled={isProcessingPayment || isGeneratingPass}
-                      className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#FF8A2A] hover:bg-[#E57416] text-white flex items-center gap-1 shadow-md transition-all active:scale-95 disabled:opacity-75"
-                    >
-                      {isProcessingPayment || isGeneratingPass ? (
-                        <Clock className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <DollarSign className="w-3 h-3" />
-                      )}
-                      <span>{isGeneratingPass ? "Generating QR Pass..." : `💳 SAC Pay ₹${finalAgreedAmount || chat.listing?.price}`}</span>
-                    </button>
-                    <button
-                      onClick={() => setShowPaymentModal(true)}
-                      disabled={isProcessingPayment || isGeneratingPass}
-                      className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1 shadow-xs transition-all active:scale-95 disabled:opacity-75"
-                    >
-                      📱 UPI QR at SAC Counter
-                    </button>
-                  </div>
-                )
+                <button
+                  onClick={() => setShowReceiptModal(true)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 transition-all shadow-2xs"
+                >
+                  <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Deal Receipt</span>
+                </button>
               ) : (
                 <button
                   onClick={() => setShowReceiptModal(true)}
@@ -1078,69 +1053,6 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             </div>
           </div>
         </div>
-      )}
-
-      {/* 7. DIGITAL DEAL RECEIPT PASS MODAL */}
-      <DealReceiptModal
-        isOpen={showReceiptModal}
-        onClose={() => setShowReceiptModal(false)}
-        chat={chat}
-        onOpenRating={onOpenRatingModal}
-        currentUser={currentUser}
-      />
-
-      {/* 8. PICKUP PASS / UPI QR PAYMENT MODAL (SAC Store Flow) */}
-      {showPickupPassModal && (
-        <PickupPassModal
-          isOpen={showPickupPassModal}
-          onClose={() => setShowPickupPassModal(false)}
-          chat={chat}
-          currentUser={currentUser}
-          onOpenRating={onOpenRatingModal}
-        />
-      )}
-
-      {/* 9. SAC PAYMENT QR PASS MODAL */}
-      {showPaymentModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-4 border border-slate-200 shadow-modal">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">UniMandi SAC Checkout</p>
-                <h3 className="text-base font-display font-extrabold text-[#1B2A47]">Pay & Generate QR Pickup Pass</h3>
-              </div>
-              <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 mb-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Amount due</span>
-                <span className="font-black text-[#1B2A47]">₹{formatINR(finalAgreedAmount || chat.listing?.price || 0)}</span>
-              </div>
-              <div className="mt-2 text-[11px] text-slate-500">Safely pay through the official UniMandi SAC store flow and collect your QR verification pass at the counter.</div>
-            </div>
-
-            <UpiQrPayment
-              amount={Number(finalAgreedAmount || chat.listing?.price || 0)}
-              description={`UniMandi Campus Deal - ${chat.listing?.title || "Item"}`}
-              accentColor="#FF8A2A"
-              onPaymentConfirmed={async (payment) => {
-                await handleGenerateSACPaymentPass();
-              }}
-              onCancel={() => setShowPaymentModal(false)}
-            />
-          </div>
-        </div>
-      )}
-
-      {generatedPass && (
-        <PickupPassModal
-          isOpen={Boolean(generatedPass)}
-          onClose={() => setGeneratedPass(null)}
-          order={generatedPass}
-        />
       )}
 
       <DealReceiptModal

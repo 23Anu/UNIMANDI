@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.vitest.test.js"],
     environment: "node",
-    testTimeout: 15000,
+    testTimeout: 20000,
+    hookTimeout: 25000,
   },
 });

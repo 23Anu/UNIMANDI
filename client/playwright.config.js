@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   use: {
-    baseURL: process.env.E2E_BASE_URL || "http://localhost:3001",
+    baseURL: process.env.E2E_BASE_URL || "http://localhost:3000",
     trace: "on-first-retry",
   },
   projects: [
@@ -21,8 +21,8 @@ export default defineConfig({
   webServer: process.env.E2E_SKIP_WEBSERVER
     ? undefined
     : {
-        command: "npm run dev -- --port 3001",
-        url: "http://localhost:3001",
+        command: "npm run dev -- --port 3000",
+        url: "http://localhost:3000",
         reuseExistingServer: true,
         timeout: 60_000,
       },

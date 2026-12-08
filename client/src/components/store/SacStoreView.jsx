@@ -513,12 +513,14 @@ export const SacStoreView = () => {
                   </div>
                   <h3 className="font-heading font-extrabold text-xl text-[#1B2A47]">
                     {completedOrder.status === "pending_payment"
-                      ? "Counter Order Placed!"
+                      ? "Counter Order Reserved (Unpaid)"
                       : "Payment Verified & Pass Issued!"}
                   </h3>
                   <p className="text-xs text-slate-600 leading-relaxed">
                     Order <strong>#{completedOrder.id}</strong> for{" "}
-                    <strong>{completedOrder.pickupSlot || pickupSlot}</strong>.
+                    <strong>{completedOrder.pickupSlot || pickupSlot}</strong>.{" "}
+                    {completedOrder.status === "pending_payment" &&
+                      "Pay at SAC Counter #2 — the operator will verify payment before issuing your pickup code."}
                   </p>
                   <div className="flex flex-col gap-2.5 pt-2">
                     <Button
@@ -671,7 +673,7 @@ export const SacStoreView = () => {
                             {
                               id: "counter_upi",
                               label: "Pay at Counter",
-                              sub: "Confirm at SAC #2",
+                              sub: "Pay & verify at SAC #2",
                             },
                           ].map((m) => (
                             <button
