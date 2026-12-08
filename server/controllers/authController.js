@@ -3,7 +3,12 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 import { userRepo, safetyRepo } from "../repositories/index.js";
-import { getJwtSecret, getStorePass, getAllowedEmailDomains } from "../config/env.js";
+import {
+  getJwtSecret,
+  getStorePass,
+  getAllowedEmailDomains,
+  isAllEmailDomainsAllowed,
+} from "../config/env.js";
 import { setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
 import { sendError } from "../utils/errors.js";
 import { verifyTurnstileToken } from "../utils/captcha.js";
@@ -70,7 +75,10 @@ export const googleVerify = async (req, res) => {
     const emailDomain = normalizedEmail.split("@")[1] || "";
     const allowedDomains = getAllowedEmailDomains();
 
-    if (allowedDomains.length === 0 || !allowedDomains.includes(emailDomain)) {
+    if (
+      !isAllEmailDomainsAllowed() &&
+      (allowedDomains.length === 0 || !allowedDomains.includes(emailDomain))
+    ) {
       const domainHint =
         allowedDomains.length > 0
           ? `Allowed college domain(s): ${allowedDomains.join(", ")}.`

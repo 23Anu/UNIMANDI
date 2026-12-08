@@ -220,10 +220,10 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
                   <GraduationCap className="w-6 h-6" />
                 </div>
                 <h2 className="font-heading font-extrabold text-xl text-[#1B2A47]">
-                  Sign in with College Email
+                  Sign in with Google
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600">
-                  Use your institutional Google account to browse full listings, chat, and buy.
+                  Use your Google account to browse full listings, chat, and buy on UniMandi.
                 </p>
               </div>
 
@@ -276,7 +276,7 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
 
               <div className="mt-5 pt-4 border-t border-slate-100 text-center space-y-2">
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Only approved college email domains can join. By signing in, you agree to our{" "}
+                  Verified Google accounts can sign in without domain restrictions. By signing in, you agree to our{" "}
                   <Link to="/terms" className="underline text-[#1B2A47] font-medium">
                     Terms
                   </Link>{" "}

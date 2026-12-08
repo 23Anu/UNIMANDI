@@ -82,6 +82,11 @@ export const getAllowedEmailDomains = () =>
     .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
     .filter(Boolean);
 
+export const isAllEmailDomainsAllowed = () => {
+  const domains = getAllowedEmailDomains();
+  return domains.includes("*") || domains.includes("all");
+};
+
 export const getCorsOrigins = () => {
   const configured = (process.env.CORS_ORIGINS || "")
     .split(",")

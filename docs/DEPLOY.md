@@ -55,7 +55,7 @@ DATABASE_URL="postgresql://..." node scripts/migrate-json-to-pg.js
 | `DATABASE_URL` | Yes (if `pg`) | Supabase PostgreSQL connection URI |
 | `JWT_SECRET` | Yes | Random secret (`>= 16` chars, never a default) |
 | `STORE_PASS` | Yes | Strong Store Operator passcode (`>= 16` chars, never a default) |
-| `ALLOWED_EMAIL_DOMAINS` | Yes | Comma-separated college email domains (e.g. `nitp.ac.in`) |
+| `ALLOWED_EMAIL_DOMAINS` | Yes | Comma-separated college domains (e.g. `nitp.ac.in`) or `*` to allow all Google accounts |
 | `CORS_ORIGINS` | Yes | Comma-separated frontend origins (e.g. `https://unimandi.vercel.app`) |
 | `GOOGLE_CLIENT_ID` | Yes | Google OAuth 2.0 Web Client ID |
 | `SUPABASE_URL` | Yes | Supabase Project URL (for Storage) |

@@ -62,7 +62,7 @@ test.describe("UniMandi Launch Critical Journeys (Mocked API)", () => {
     );
 
     await page.goto("/");
-    await expect(page.getByText(/Sign in with College Email/i)).toBeVisible();
+    await expect(page.getByText(/Sign in with Google/i)).toBeVisible();
     await expect(page.getByText("Algorithms CLRS 4th Edition")).toBeVisible();
   });
 
