@@ -7,6 +7,21 @@ import { sendPushToUser } from "./services/pushService.js";
 
 let io = null;
 
+// Per-user sliding-window WebSocket rate limiter (prevents bypassing HTTP limiters)
+const socketWindows = new Map();
+const allowSocketAction = (userId, action, limit, windowMs) => {
+  const key = `${userId}:${action}`;
+  const now = Date.now();
+  const prev = (socketWindows.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (prev.length >= limit) {
+    socketWindows.set(key, prev);
+    return false;
+  }
+  prev.push(now);
+  socketWindows.set(key, prev);
+  return true;
+};
+
 const extractSocketToken = (socket) => {
   const authToken = socket.handshake.auth?.token;
   if (authToken && typeof authToken === "string") {
@@ -103,6 +118,16 @@ export const initSocket = (httpServer) => {
     // Real-time Message Send: validate -> persist FIRST -> emit
     socket.on("send_message", async ({ id, chatId, text, type = "text", offerAmount = null }, ack) => {
       try {
+        if (!allowSocketAction(authedUserId, "msg", 30, 60_000)) {
+          const errPayload = {
+            code: "RATE_LIMITED",
+            message: "You are sending messages too fast. Please slow down.",
+          };
+          socket.emit("error", errPayload);
+          if (typeof ack === "function") ack({ ok: false, error: errPayload });
+          return;
+        }
+
         const filterCheck = validateChatMessageText(text);
         if (!filterCheck.allowed) {
           const errPayload = { code: "MESSAGE_BLOCKED", message: filterCheck.reason };
@@ -201,6 +226,23 @@ export const initSocket = (httpServer) => {
     // Real-time "Make an Offer" — server offer rules enforced in chatRepo.createOffer
     socket.on("send_offer", async ({ chatId, amount, note = "", isFinalPrice = false }) => {
       try {
+        if (!allowSocketAction(authedUserId, "offer", 20, 15 * 60_000)) {
+          socket.emit("error", {
+            code: "RATE_LIMITED",
+            message: "Too many offer actions. Please wait before sending another offer.",
+          });
+          return;
+        }
+
+        const numAmount = Number(amount);
+        if (!Number.isFinite(numAmount) || numAmount < 1 || numAmount > 500000) {
+          socket.emit("error", {
+            code: "INVALID_OFFER_AMOUNT",
+            message: "Offer amount must be between ₹1 and ₹5,00,000.",
+          });
+          return;
+        }
+
         const offeredBy = authedUserId;
         const chat = await chatRepo.findById(chatId);
         if (!chat || !isParticipant(chat, offeredBy)) {
@@ -272,6 +314,26 @@ export const initSocket = (httpServer) => {
         }
 
         if (!["accept", "decline", "counter"].includes(action)) return;
+        const respondPeerId = chat.buyerId === responderId ? chat.sellerId : chat.buyerId;
+        if (await safetyRepo.isBlockedBetween(responderId, respondPeerId)) {
+          socket.emit("error", {
+            code: "USER_BLOCKED",
+            message: "Offers are disabled because one of you has blocked the other.",
+          });
+          return;
+        }
+        if (
+          action === "counter" &&
+          (!Number.isFinite(Number(counterAmount)) ||
+            Number(counterAmount) < 1 ||
+            Number(counterAmount) > 500000)
+        ) {
+          socket.emit("error", {
+            code: "INVALID_COUNTER_AMOUNT",
+            message: "Counter amount must be between ₹1 and ₹5,00,000.",
+          });
+          return;
+        }
 
         const safeNote = typeof note === "string" ? note.trim().slice(0, 300) : "";
         const [responder, listing] = await Promise.all([
@@ -326,6 +388,14 @@ export const initSocket = (httpServer) => {
         const chat = await chatRepo.findById(chatId);
         if (!chat || !isParticipant(chat, authedUserId)) {
           socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
+          return;
+        }
+        const dealPeerId = chat.buyerId === authedUserId ? chat.sellerId : chat.buyerId;
+        if (await safetyRepo.isBlockedBetween(authedUserId, dealPeerId)) {
+          socket.emit("error", {
+            code: "USER_BLOCKED",
+            message: "Deal confirmation is disabled because one of you has blocked the other.",
+          });
           return;
         }
 

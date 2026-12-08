@@ -151,6 +151,13 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
       .delete(`/api/listings/${listingId}`)
       .set("Authorization", `Bearer ${bobToken}`);
     expect(bobDeleteRes.status).toBe(403);
+
+    // Unsafe javascript: URL in avatar rejected by zod
+    const unsafeAvatarRes = await request(app)
+      .put(`/api/users/${alice.id}`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ avatar: "javascript:alert(1)" });
+    expect(unsafeAvatarRes.status).toBe(400);
   });
 
   it("enforces chat IDOR protection and offer business rules", async () => {

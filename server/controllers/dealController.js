@@ -1,4 +1,4 @@
-import { dealRepo } from "../repositories/index.js";
+import { dealRepo, chatRepo, safetyRepo } from "../repositories/index.js";
 import { getIO } from "../socket.js";
 import { sendError } from "../utils/errors.js";
 
@@ -7,6 +7,21 @@ export const confirmDeal = async (req, res) => {
   try {
     const { listingId } = req.params;
     const { chatId, agreedPrice = null } = req.body;
+
+    if (chatId) {
+      const chat = await chatRepo.findById(chatId);
+      if (chat && (chat.buyerId === req.user.id || chat.sellerId === req.user.id)) {
+        const peerId = chat.buyerId === req.user.id ? chat.sellerId : chat.buyerId;
+        if (await safetyRepo.isBlockedBetween(req.user.id, peerId)) {
+          return sendError(
+            res,
+            403,
+            "USER_BLOCKED",
+            "Deal confirmation is disabled because one of you has blocked the other."
+          );
+        }
+      }
+    }
 
     const result = await dealRepo.confirmDeal({
       listingId,

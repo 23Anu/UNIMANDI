@@ -9,8 +9,8 @@ import {
     ShieldCheck,
 } from "lucide-react";
 
-const UPI_ID = "8830653841@ybl";
-const UPI_NAME = "UniMandi Campus";
+const UPI_ID = import.meta.env.VITE_SAC_UPI_ID || "sacstore@campus.upi";
+const UPI_NAME = import.meta.env.VITE_SAC_UPI_NAME || "UniMandi Campus";
 
 /**
  * UPI QR Code Payment Component
@@ -147,7 +147,7 @@ export const UpiQrPayment = ({
                     ) : (
                         <>
                             <CheckCircle2 className="w-4 h-4" />
-                            <span>I've Paid ₹{amount.toLocaleString("en-IN")}</span>
+                            <span>I&apos;ve Paid ₹{amount.toLocaleString("en-IN")}</span>
                         </>
                     )}
                 </button>

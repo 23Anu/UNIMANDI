@@ -83,6 +83,7 @@ DATABASE_URL="postgresql://..." node scripts/migrate-json-to-pg.js
 | `VITE_GA_MEASUREMENT_ID` | Optional | Google Analytics 4 measurement ID (`G-...`) |
 | `VITE_POSTHOG_KEY` | Optional | PostHog project key (used if `window.posthog` is initialized) |
 | `VITE_SUPABASE_IMAGE_TRANSFORM` | Optional | Set `true` to use Supabase `/render/image/public` image transforms |
+| `VITE_SAC_UPI_ID` | Recommended | Official SAC Store UPI VPA for counter QR display |
 | `VITE_API_BASE_URL` | Prod only | Backend API URL (e.g. `https://api.unimandi.in/api`) |
 | `VITE_SOCKET_URL` | Prod only | Backend Socket.io origin (e.g. `https://api.unimandi.in`) |
 

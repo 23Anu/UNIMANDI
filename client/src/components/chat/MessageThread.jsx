@@ -267,33 +267,8 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
       setShowReceiptModal(true);
       setShowPaymentModal(false);
     } catch (err) {
-      const fallback = {
-        id: `deal_ord_${Date.now()}`,
-        pickupCode: `UM-${Math.floor(100000 + Math.random() * 900000)}`,
-        studentId: currentUser?.id || "guest",
-        studentName: buyerName,
-        studentRoll: buyerRoll,
-        studentBranch: currentUser?.branch || "Campus Deal",
-        items: [
-          {
-            productId: chat.listingId,
-            name: chat.listing?.title || "Campus Item",
-            price: amount,
-            quantity: 1,
-            category: chat.listing?.category || "Campus Deal",
-          },
-        ],
-        totalAmount: amount,
-        paymentMethod: "UPI QR",
-        status: "Ready for Pickup",
-        placedAt: new Date().toISOString(),
-        pickupSlot: "Today, Counter Pickup (SAC Counter #2)",
-        pickupLocation: "UniMandi SAC Counter #2",
-        qrDataPayload: `UNIMANDI-DEAL-${Date.now()}-${currentUser?.id || "guest"}`,
-      };
-      setGeneratedPass(fallback);
-      setShowReceiptModal(true);
       setShowPaymentModal(false);
+      alert(err?.message || "Could not create SAC counter order. Please try again.");
     } finally {
       setIsGeneratingPass(false);
     }
@@ -559,7 +534,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           )}
         </div>
 
-        {isSeller && !isMe && chat.activeOffer?.status === "pending" && !isOfferExpired && (
+        {isSeller && chat.activeOffer?.offeredBy !== currentUserId && chat.activeOffer?.status === "pending" && !isOfferExpired && (
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -709,12 +684,12 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                 {/* Note */}
                 {msg.note && (
                   <p className="mt-2 text-xs text-slate-600 bg-white/80 p-2 rounded-xl border border-slate-200/70 italic">
-                    "{msg.note}"
+                    &ldquo;{msg.note}&rdquo;
                   </p>
                 )}
 
                 {/* Seller Action Buttons when offer is pending & unexpired */}
-                {isSeller && !isMe && chat.activeOffer?.status === "pending" && !isOfferExpired && (
+                {isSeller && chat.activeOffer?.offeredBy !== currentUserId && chat.activeOffer?.status === "pending" && !isOfferExpired && (
                   <div className="pt-3 mt-3 border-t border-slate-200/80 space-y-2 animate-reveal-up">
                     <div className="flex flex-wrap gap-2">
                       <button

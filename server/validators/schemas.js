@@ -2,6 +2,19 @@ import { z } from "zod";
 
 const nonEmptyStr = (max = 500) => z.string().trim().min(1).max(max);
 const optionalStr = (max = 500) => z.string().trim().max(max).optional();
+const safeAvatarUrlSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine(
+    (val) =>
+      val === "" ||
+      val.startsWith("https://") ||
+      val.startsWith("http://") ||
+      val.startsWith("/uploads/"),
+    { message: "Avatar URL must use https://, http://, or /uploads/." }
+  )
+  .optional();
 const idParamSchema = z.object({ id: nonEmptyStr(120) });
 
 // ─── Auth Schemas ────────────────────────────────────────────────────────────
@@ -16,7 +29,7 @@ export const storeLoginSchema = z.object({
 
 export const completeProfileSchema = z.object({
   name: nonEmptyStr(100),
-  avatar: optionalStr(2000),
+  avatar: safeAvatarUrlSchema,
   bio: optionalStr(500),
   college: optionalStr(150),
   rollNo: optionalStr(50),
@@ -42,7 +55,7 @@ export const userIdParamSchema = idParamSchema;
 
 export const updateUserProfileSchema = z.object({
   name: nonEmptyStr(100).optional(),
-  avatar: optionalStr(2000),
+  avatar: safeAvatarUrlSchema,
   bio: optionalStr(500),
   college: optionalStr(150),
   rollNo: optionalStr(50),
