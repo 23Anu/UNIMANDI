@@ -58,7 +58,44 @@ initSocket(httpServer);
 // Security Headers & Gzip/Brotli Compression
 app.use(
   helmet({
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "https://accounts.google.com",
+          "https://apis.google.com",
+          "https://checkout.razorpay.com",
+          "https://challenges.cloudflare.com",
+          "https://www.googletagmanager.com",
+        ],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://accounts.google.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        connectSrc: [
+          "'self'",
+          "ws:",
+          "wss:",
+          "https://accounts.google.com",
+          "https://oauth2.googleapis.com",
+          "https://api.razorpay.com",
+          "https://lumberjack.razorpay.com",
+          "https://*.supabase.co",
+          "https://*.ingest.sentry.io",
+          "https://www.google-analytics.com",
+        ],
+        frameSrc: [
+          "'self'",
+          "https://accounts.google.com",
+          "https://api.razorpay.com",
+          "https://checkout.razorpay.com",
+          "https://challenges.cloudflare.com",
+        ],
+      },
+    },
   })
 );
 app.use(compression());
