@@ -15,8 +15,10 @@ import {
   X,
   Camera,
   Download,
+  KeyRound,
 } from "lucide-react";
 import { useStore } from "../../context/StoreContext";
+import { authApi } from "../../services/api";
 import { Badge, Button, Card, Input, Modal, Select, Tabs, Textarea } from "../ui";
 
 const sanitizeCsvCell = (val) => {
@@ -59,6 +61,12 @@ export const MerchantDashboard = () => {
   const [newProdOriginalPrice, setNewProdOriginalPrice] = useState("");
   const [newProdStock, setNewProdStock] = useState("50");
   const [newProdDesc, setNewProdDesc] = useState("");
+  const [isPasscodeModalOpen, setIsPasscodeModalOpen] = useState(false);
+  const [currentPasscode, setCurrentPasscode] = useState("");
+  const [newPasscode, setNewPasscode] = useState("");
+  const [confirmPasscode, setConfirmPasscode] = useState("");
+  const [passcodeSaving, setPasscodeSaving] = useState(false);
+  const [passcodeFeedback, setPasscodeFeedback] = useState({ type: "", text: "" });
 
   const todayStr = new Date().toDateString();
   const todaysOrders = orders.filter(
@@ -329,15 +337,27 @@ export const MerchantDashboard = () => {
             </span>
           </div>
 
-          <div className="col-span-2 sm:col-span-1 flex items-center">
+          <div className="col-span-2 sm:col-span-1 flex flex-col gap-2 justify-center">
             <Button
               variant="secondary"
               size="sm"
               onClick={handleExportCsv}
-              className="w-full h-full"
+              className="w-full"
             >
               <Download className="w-4 h-4" />
               <span>Export CSV</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setPasscodeFeedback({ type: "", text: "" });
+                setIsPasscodeModalOpen(true);
+              }}
+              className="w-full"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Change Passcode</span>
             </Button>
           </div>
         </div>
@@ -876,6 +896,99 @@ export const MerchantDashboard = () => {
             </Button>
             <Button type="submit" variant="primary">
               Save to Store
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isPasscodeModalOpen}
+        onClose={() => setIsPasscodeModalOpen(false)}
+        title="Change SAC Store Passcode"
+        size="md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setPasscodeFeedback({ type: "", text: "" });
+            if (newPasscode.trim().length < 16) {
+              setPasscodeFeedback({
+                type: "error",
+                text: "New passcode must be at least 16 characters.",
+              });
+              return;
+            }
+            if (newPasscode.trim() !== confirmPasscode.trim()) {
+              setPasscodeFeedback({
+                type: "error",
+                text: "New passcode and confirmation do not match.",
+              });
+              return;
+            }
+            setPasscodeSaving(true);
+            try {
+              const res = await authApi.storeChangePasscode({
+                currentPasscode: currentPasscode.trim(),
+                newPasscode: newPasscode.trim(),
+              });
+              setPasscodeFeedback({
+                type: "success",
+                text: res?.message || "Passcode updated successfully.",
+              });
+              setCurrentPasscode("");
+              setNewPasscode("");
+              setConfirmPasscode("");
+            } catch (err) {
+              setPasscodeFeedback({
+                type: "error",
+                text: err.message || "Failed to update passcode.",
+              });
+            } finally {
+              setPasscodeSaving(false);
+            }
+          }}
+          className="space-y-4 text-left"
+        >
+          {passcodeFeedback.text && (
+            <div
+              className={`p-3 rounded-xl text-xs font-semibold border ${
+                passcodeFeedback.type === "success"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  : "bg-rose-50 border-rose-200 text-rose-700"
+              }`}
+            >
+              {passcodeFeedback.text}
+            </div>
+          )}
+          <Input
+            label="Current Passcode"
+            type="password"
+            required
+            value={currentPasscode}
+            onChange={(e) => setCurrentPasscode(e.target.value)}
+          />
+          <Input
+            label="New Passcode (min 16 characters)"
+            type="password"
+            minLength={16}
+            required
+            value={newPasscode}
+            onChange={(e) => setNewPasscode(e.target.value)}
+          />
+          <Input
+            label="Confirm New Passcode"
+            type="password"
+            minLength={16}
+            required
+            value={confirmPasscode}
+            onChange={(e) => setConfirmPasscode(e.target.value)}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setIsPasscodeModalOpen(false)}>
+              Close
+            </Button>
+            <Button type="submit" variant="primary" isLoading={passcodeSaving}>
+              Update Passcode
             </Button>
           </div>
         </form>

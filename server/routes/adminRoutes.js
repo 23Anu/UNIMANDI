@@ -8,6 +8,7 @@ import {
   getAdminUsers,
   banOrUnbanUser,
   getAdminUserHistory,
+  resetStoreOperatorPasscode,
 } from "../controllers/adminController.js";
 import { authenticateJWT, requireRole } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
@@ -16,6 +17,7 @@ import {
   adminReportUpdateSchema,
   adminHideListingSchema,
   adminBanUserSchema,
+  adminResetStorePasscodeSchema,
 } from "../validators/schemas.js";
 
 const router = express.Router();
@@ -42,5 +44,10 @@ router.patch(
   banOrUnbanUser
 );
 router.get("/users/:id/history", validate({ params: adminIdParamSchema }), getAdminUserHistory);
+router.post(
+  "/store/reset-passcode",
+  validate({ body: adminResetStorePasscodeSchema }),
+  resetStoreOperatorPasscode
+);
 
 export default router;

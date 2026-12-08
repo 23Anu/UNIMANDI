@@ -62,6 +62,16 @@ export const authApi = {
   getAllUsers: () => request("/auth/users"),
   storeLogin: (passcode) =>
     request("/auth/store-login", { method: "POST", body: JSON.stringify({ passcode }) }),
+  storeForgotPasscode: (payload) =>
+    request("/auth/store-forgot-passcode", {
+      method: "POST",
+      body: JSON.stringify(payload || {}),
+    }),
+  storeChangePasscode: ({ currentPasscode, newPasscode }) =>
+    request("/auth/store-change-passcode", {
+      method: "POST",
+      body: JSON.stringify({ currentPasscode, newPasscode }),
+    }),
   logout: () => request("/auth/logout", { method: "POST" }),
 };
 
@@ -336,4 +346,9 @@ export const adminApi = {
       body: JSON.stringify({ isBanned, reason }),
     }),
   getUserHistory: (id) => request(`/admin/users/${id}/history`),
+  resetStorePasscode: (newPasscode) =>
+    request("/admin/store/reset-passcode", {
+      method: "POST",
+      body: JSON.stringify({ newPasscode }),
+    }),
 };

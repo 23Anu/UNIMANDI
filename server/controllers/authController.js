@@ -1,7 +1,8 @@
 import crypto from "crypto";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
-import { userRepo } from "../repositories/index.js";
+import { userRepo, safetyRepo } from "../repositories/index.js";
 import { getJwtSecret, getStorePass, getAllowedEmailDomains } from "../config/env.js";
 import { setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
 import { sendError } from "../utils/errors.js";
@@ -14,7 +15,13 @@ const getGoogleClient = () => {
 
 const sanitizeUser = (user) => {
   if (!user) return null;
-  const { password: _pw, resetToken: _rt, resetTokenExpiry: _rte, ...safeUser } = user;
+  const {
+    password: _pw,
+    passwordHash: _pwh,
+    resetToken: _rt,
+    resetTokenExpiry: _rte,
+    ...safeUser
+  } = user;
   return safeUser;
 };
 
@@ -223,33 +230,48 @@ export const getAllUsers = async (_req, res) => {
   return res.json({ users: all.map(sanitizeUser) });
 };
 
+const ensureMerchantAccount = async () => {
+  let merchant = await userRepo.findMerchant();
+  if (!merchant) {
+    merchant = await userRepo.create({
+      id: "user_kampus_store",
+      name: "SAC Store Operator",
+      email: "store@unimandi.campus",
+      phone: "",
+      role: "merchant",
+      avatar: "https://ui-avatars.com/api/?name=SAC+Store&background=FF5A1F&color=fff&bold=true",
+      college: "UniMandi Campus",
+      branch: "SAC Administration",
+      year: "Staff",
+      isVerified: true,
+      isProfileComplete: true,
+      trustScore: 5.0,
+      dealsCount: 0,
+    });
+  }
+  return merchant;
+};
+
+export const verifyMerchantPasscode = async (candidate, merchant) => {
+  if (merchant?.passwordHash) {
+    return bcrypt.compare(candidate, merchant.passwordHash);
+  }
+  return timingSafeEqualString(candidate, getStorePass());
+};
+
 // ─── STORE OPERATOR LOGIN (Passcode-based) ────────────────────────────────────
 export const storeLogin = async (req, res) => {
   try {
     const { passcode } = req.body;
-    const expectedPass = getStorePass();
+    let merchant = await userRepo.findMerchant();
+    const isValid = await verifyMerchantPasscode(passcode.trim(), merchant);
 
-    if (!timingSafeEqualString(passcode.trim(), expectedPass)) {
+    if (!isValid) {
       return sendError(res, 401, "INVALID_PASSCODE", "Invalid store passcode. Access denied.");
     }
 
-    let merchant = await userRepo.findMerchant();
     if (!merchant) {
-      merchant = await userRepo.create({
-        id: "user_kampus_store",
-        name: "SAC Store Operator",
-        email: "store@unimandi.campus",
-        phone: "",
-        role: "merchant",
-        avatar: "https://ui-avatars.com/api/?name=SAC+Store&background=FF5A1F&color=fff&bold=true",
-        college: "UniMandi Campus",
-        branch: "SAC Administration",
-        year: "Staff",
-        isVerified: true,
-        isProfileComplete: true,
-        trustScore: 5.0,
-        dealsCount: 0,
-      });
+      merchant = await ensureMerchantAccount();
     }
 
     const token = generateToken(merchant);
@@ -260,6 +282,50 @@ export const storeLogin = async (req, res) => {
     console.error("Store login error:", err);
     return sendError(res, 500, "STORE_LOGIN_ERROR", "Store login failed.");
   }
+};
+
+// ─── STORE OPERATOR CHANGE PASSCODE (Authenticated) ──────────────────────────
+export const changeStorePasscode = async (req, res) => {
+  const { currentPasscode, newPasscode } = req.body;
+  const merchant = await ensureMerchantAccount();
+
+  const matchesCurrent = await verifyMerchantPasscode(currentPasscode.trim(), merchant);
+  if (!matchesCurrent) {
+    return sendError(res, 401, "INVALID_PASSCODE", "Current passcode is incorrect.");
+  }
+
+  const passwordHash = await bcrypt.hash(newPasscode.trim(), 12);
+  await userRepo.updateById(merchant.id, { passwordHash });
+
+  return res.json({
+    success: true,
+    message: "SAC Store operator passcode updated successfully.",
+  });
+};
+
+// ─── STORE OPERATOR FORGOT PASSCODE (Queues Admin Alert) ─────────────────────
+export const requestStorePasscodeReset = async (req, res) => {
+  const { contactEmail, note } = req.body;
+  const details = [
+    contactEmail ? `Contact: ${contactEmail}` : null,
+    note ? `Note: ${note}` : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  await safetyRepo.createReport({
+    reporterId: "store_operator_portal",
+    targetType: "user",
+    targetId: "user_kampus_store",
+    reason: "SAC Store Passcode Reset Requested",
+    description: details || "SAC Store counter operator requested an Admin passcode reset.",
+  });
+
+  return res.json({
+    success: true,
+    message:
+      "Passcode reset request logged for Campus Admins. Ask an Admin to set a new passcode in /admin.",
+  });
 };
 
 // ─── LOGOUT (Clears httpOnly cookie) ─────────────────────────────────────────

@@ -10,6 +10,8 @@ import {
   History,
   Search,
   RefreshCw,
+  KeyRound,
+  Eye as EyeIcon,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { adminApi } from "../services/api";
@@ -32,6 +34,10 @@ export function AdminPage() {
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const [historyUserId, setHistoryUserId] = useState(null);
+  const [storeNewPasscode, setStoreNewPasscode] = useState("");
+  const [showStorePasscode, setShowStorePasscode] = useState(false);
+  const [storePassMsg, setStorePassMsg] = useState("");
+  const [storePassSaving, setStorePassSaving] = useState(false);
 
   const isAdmin = currentUser?.role === "admin";
 
@@ -129,6 +135,34 @@ export function AdminPage() {
     } finally {
       setBusyId("");
     }
+  };
+
+  const handleResetStorePasscode = async (e) => {
+    e.preventDefault();
+    setActionError("");
+    setStorePassMsg("");
+    if (storeNewPasscode.trim().length < 16) {
+      setActionError("SAC Store passcode must be at least 16 characters.");
+      return;
+    }
+    setStorePassSaving(true);
+    try {
+      const res = await adminApi.resetStorePasscode(storeNewPasscode.trim());
+      setStorePassMsg(res?.message || "SAC Store operator passcode has been reset.");
+      setStoreNewPasscode("");
+    } catch (err) {
+      setActionError(err.message || "Could not reset store passcode.");
+    } finally {
+      setStorePassSaving(false);
+    }
+  };
+
+  const generateStrongPasscode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+    const arr = new Uint8Array(20);
+    window.crypto.getRandomValues(arr);
+    setStoreNewPasscode(Array.from(arr, (b) => chars[b % chars.length]).join(""));
+    setShowStorePasscode(true);
   };
 
   const stats = statsQuery.data?.stats || {};
@@ -356,7 +390,51 @@ export function AdminPage() {
       )}
 
       {activeTab === "users" && (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <Card padding="md" className="space-y-3 border-orange-200 bg-orange-50/40">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#FF8A2A]" />
+                <h2 className="font-heading font-bold text-sm text-[#1B2A47]">
+                  SAC Store Operator Passcode Reset
+                </h2>
+              </div>
+              <Button type="button" size="sm" variant="secondary" onClick={generateStrongPasscode}>
+                Generate 20-char Passcode
+              </Button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Set a new passcode (min 16 characters) for <strong>/store-login</strong> if an operator forgets it or needs rotation. Copy it safely before saving.
+            </p>
+            <form onSubmit={handleResetStorePasscode} className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Input
+                  type={showStorePasscode ? "text" : "password"}
+                  value={storeNewPasscode}
+                  onChange={(e) => setStoreNewPasscode(e.target.value)}
+                  placeholder="Enter new 16+ char SAC Store passcode"
+                  minLength={16}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowStorePasscode((v) => !v)}
+                  aria-label="Toggle passcode visibility"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 min-h-[36px] px-2 text-xs text-slate-500 hover:text-[#1B2A47]"
+                >
+                  <EyeIcon className="w-4 h-4" />
+                </button>
+              </div>
+              <Button type="submit" variant="primary" isLoading={storePassSaving}>
+                Update Store Passcode
+              </Button>
+            </form>
+            {storePassMsg && (
+              <p className="text-xs font-semibold text-emerald-700">{storePassMsg}</p>
+            )}
+          </Card>
+
+          <div className="space-y-3">
           {usersQuery.isLoading ? (
             <Skeleton className="h-40 w-full rounded-2xl" />
           ) : (
@@ -417,6 +495,7 @@ export function AdminPage() {
               </Card>
             ))
           )}
+          </div>
         </div>
       )}
 

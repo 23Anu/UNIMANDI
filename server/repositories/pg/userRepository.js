@@ -8,6 +8,7 @@ export const mapUserRow = (row) => {
     campusId: row.campus_id,
     externalId: row.external_id,
     googleId: row.google_id,
+    passwordHash: row.password_hash || null,
     name: row.name,
     email: row.email,
     phone: row.phone || "",
@@ -148,6 +149,7 @@ export const userRepo = {
   async updateById(id, updates) {
     const columnMap = {
       googleId: "google_id",
+      passwordHash: "password_hash",
       name: "name",
       phone: "phone",
       college: "college",

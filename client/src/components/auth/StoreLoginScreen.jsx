@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { authApi } from "../../services/api";
 import {
   ShieldCheck,
   Store,
@@ -10,6 +11,8 @@ import {
   Loader2,
   AlertCircle,
   ArrowLeft,
+  CheckCircle2,
+  HelpCircle,
 } from "lucide-react";
 
 export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
@@ -19,6 +22,36 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
   const [showPass, setShowPass] = useState(false);
   const [storeLoading, setStoreLoading] = useState(false);
   const [storeError, setStoreError] = useState("");
+
+  const [showForgotPanel, setShowForgotPanel] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotNote, setForgotNote] = useState("");
+  const [forgotSending, setForgotSending] = useState(false);
+  const [forgotSuccess, setForgotSuccess] = useState("");
+  const [forgotError, setForgotError] = useState("");
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setForgotError("");
+    setForgotSuccess("");
+    setForgotSending(true);
+    try {
+      const res = await authApi.storeForgotPasscode({
+        contactEmail: forgotEmail.trim() || undefined,
+        note: forgotNote.trim() || undefined,
+      });
+      setForgotSuccess(
+        res?.message ||
+          "Reset request logged for Campus Admins. Ask an Admin to set a new passcode in /admin."
+      );
+      setForgotEmail("");
+      setForgotNote("");
+    } catch (err) {
+      setForgotError(err.message || "Could not send reset notification.");
+    } finally {
+      setForgotSending(false);
+    }
+  };
 
   const handleStoreLogin = async (e) => {
     e.preventDefault();
@@ -119,7 +152,7 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
               <button
                 type="submit"
                 disabled={storeLoading || !passcode.trim()}
-                className="w-full py-3.5 rounded-xl bg-[#0F1E36] hover:bg-[#1a2f52] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                className="w-full min-h-[44px] py-3.5 rounded-xl bg-[#0F1E36] hover:bg-[#1a2f52] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
               >
                 {storeLoading ? (
                   <>
@@ -133,7 +166,72 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
                   </>
                 )}
               </button>
+
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForgotPanel((v) => !v);
+                    setForgotError("");
+                    setForgotSuccess("");
+                  }}
+                  className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B2A47] hover:text-[#FF8A2A] transition-colors"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>Forgot Passcode? Request Admin Reset</span>
+                </button>
+              </div>
             </form>
+
+            {showForgotPanel && (
+              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-3 animate-reveal-up">
+                <div>
+                  <h2 className="font-heading font-bold text-sm text-[#1B2A47]">
+                    Reset SAC Store Operator Passcode
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    For counter security, only an authenticated Campus Admin can set a new Store Operator passcode inside <strong>/admin</strong>. Notify an Admin below:
+                  </p>
+                </div>
+
+                {forgotSuccess && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                    <span>{forgotSuccess}</span>
+                  </div>
+                )}
+                {forgotError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{forgotError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleForgotSubmit} className="space-y-2.5">
+                  <input
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="Your staff email (optional)"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-[#1B2A47]"
+                  />
+                  <input
+                    type="text"
+                    value={forgotNote}
+                    onChange={(e) => setForgotNote(e.target.value)}
+                    placeholder="Counter / shift details (optional)"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-[#1B2A47]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={forgotSending}
+                    className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs transition-colors disabled:opacity-50"
+                  >
+                    {forgotSending ? "Notifying Admin..." : "Send Reset Request to Admin"}
+                  </button>
+                </form>
+              </div>
+            )}
 
             <div className="mt-6 pt-5 border-t border-slate-100 text-center space-y-2">
               <p className="text-[11px] text-slate-400">

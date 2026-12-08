@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS users (
   campus_id UUID REFERENCES campuses(id) ON DELETE SET NULL,
   external_id TEXT UNIQUE,
   google_id TEXT,
+  password_hash TEXT,
   name TEXT NOT NULL,
   email TEXT UNIQUE,
   phone TEXT NOT NULL DEFAULT '',

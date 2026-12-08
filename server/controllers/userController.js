@@ -17,7 +17,13 @@ const toPublicUser = (user) => ({
 });
 
 const sanitizeSelfUser = (user) => {
-  const { password: _pw, resetToken: _rt, resetTokenExpiry: _rte, ...safe } = user;
+  const {
+    password: _pw,
+    passwordHash: _pwh,
+    resetToken: _rt,
+    resetTokenExpiry: _rte,
+    ...safe
+  } = user;
   return safe;
 };
 

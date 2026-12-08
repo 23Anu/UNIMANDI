@@ -27,6 +27,33 @@ export const storeLoginSchema = z.object({
   passcode: nonEmptyStr(200),
 });
 
+export const storeChangePasscodeSchema = z
+  .object({
+    currentPasscode: nonEmptyStr(200),
+    newPasscode: z
+      .string()
+      .trim()
+      .min(16, "New passcode must be at least 16 characters.")
+      .max(128),
+  })
+  .refine((d) => d.currentPasscode !== d.newPasscode, {
+    message: "New passcode must be different from the current passcode.",
+    path: ["newPasscode"],
+  });
+
+export const storeForgotPasscodeSchema = z.object({
+  contactEmail: z.string().trim().email().max(150).optional().or(z.literal("")),
+  note: optionalStr(400),
+});
+
+export const adminResetStorePasscodeSchema = z.object({
+  newPasscode: z
+    .string()
+    .trim()
+    .min(16, "Passcode must be at least 16 characters.")
+    .max(128),
+});
+
 export const completeProfileSchema = z.object({
   name: nonEmptyStr(100),
   avatar: safeAvatarUrlSchema,

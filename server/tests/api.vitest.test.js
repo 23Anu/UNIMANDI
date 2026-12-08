@@ -329,4 +329,52 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
     expect(wh2.body.duplicate).toBe(true);
     expect((await storeRepo.listProducts({})).find((p) => p.id === product.id).stockCount).toBe(7);
   });
+
+  it("supports forgot-passcode request, admin passcode reset, and merchant passcode change", async () => {
+    const forgotRes = await request(app)
+      .post("/api/auth/store-forgot-passcode")
+      .send({ contactEmail: "counter@nitp.ac.in", note: "Shift handoff" });
+    expect(forgotRes.status).toBe(200);
+
+    // Student cannot reset store passcode
+    const studentReset = await request(app)
+      .post("/api/admin/store/reset-passcode")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ newPasscode: "NewAdminResetPass_2026!" });
+    expect(studentReset.status).toBe(403);
+
+    // Admin resets store passcode
+    const resetPass = "AdminResetStorePass_2026!";
+    const adminReset = await request(app)
+      .post("/api/admin/store/reset-passcode")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ newPasscode: resetPass });
+    expect(adminReset.status).toBe(200);
+
+    // Old env passcode is rejected; new reset passcode works
+    const badLogin = await request(app)
+      .post("/api/auth/store-login")
+      .send({ passcode: process.env.STORE_PASS });
+    expect(badLogin.status).toBe(401);
+
+    const okLogin = await request(app)
+      .post("/api/auth/store-login")
+      .send({ passcode: resetPass });
+    expect(okLogin.status).toBe(200);
+    expect(okLogin.body.user.passwordHash).toBeUndefined();
+
+    // Merchant changes passcode using authenticated cookie/token
+    const merchantToken = signToken(okLogin.body.user);
+    const updatedPass = "MerchantChangedPass_2026!";
+    const changeRes = await request(app)
+      .post("/api/auth/store-change-passcode")
+      .set("Authorization", `Bearer ${merchantToken}`)
+      .send({ currentPasscode: resetPass, newPasscode: updatedPass });
+    expect(changeRes.status).toBe(200);
+
+    const newLogin = await request(app)
+      .post("/api/auth/store-login")
+      .send({ passcode: updatedPass });
+    expect(newLogin.status).toBe(200);
+  });
 });

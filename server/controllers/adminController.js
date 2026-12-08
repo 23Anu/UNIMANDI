@@ -1,9 +1,16 @@
+import bcrypt from "bcryptjs";
 import { safetyRepo, listingRepo, userRepo, ratingRepo, storeRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
 
 const sanitizeUser = (user) => {
   if (!user) return null;
-  const { password: _pw, resetToken: _rt, resetTokenExpiry: _rte, ...safe } = user;
+  const {
+    password: _pw,
+    passwordHash: _pwh,
+    resetToken: _rt,
+    resetTokenExpiry: _rte,
+    ...safe
+  } = user;
   return safe;
 };
 
@@ -124,5 +131,35 @@ export const getAdminUserHistory = async (req, res) => {
     reportsAgainst,
     reportsFiled,
     ratings: ratingSummary.reviews,
+  });
+};
+
+export const resetStoreOperatorPasscode = async (req, res) => {
+  const { newPasscode } = req.body;
+  let merchant = await userRepo.findMerchant();
+  if (!merchant) {
+    merchant = await userRepo.create({
+      id: "user_kampus_store",
+      name: "SAC Store Operator",
+      email: "store@unimandi.campus",
+      phone: "",
+      role: "merchant",
+      avatar: "https://ui-avatars.com/api/?name=SAC+Store&background=FF5A1F&color=fff&bold=true",
+      college: "UniMandi Campus",
+      branch: "SAC Administration",
+      year: "Staff",
+      isVerified: true,
+      isProfileComplete: true,
+      trustScore: 5.0,
+      dealsCount: 0,
+    });
+  }
+
+  const passwordHash = await bcrypt.hash(newPasscode.trim(), 12);
+  await userRepo.updateById(merchant.id, { passwordHash });
+
+  return res.json({
+    success: true,
+    message: "SAC Store operator passcode has been reset.",
   });
 };
