@@ -1,31 +1,39 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import sharp from "sharp";
 import { fileURLToPath } from "url";
 import { getSupabase, isSupabaseConfigured } from "../config/supabase.js";
+import { assertValidImageBuffer } from "../utils/fileSecurity.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const localUploadDir = path.join(__dirname, "../uploads");
 
-const MIME_TO_EXT = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
+/**
+ * Strip EXIF/GPS metadata and normalize image to clean WebP using sharp.
+ * Magic-byte verification runs first so disguised files are rejected cleanly.
+ */
+export const sanitizeAndProcessImage = async (buffer) => {
+  assertValidImageBuffer(buffer);
+  return sharp(buffer, { failOn: "error" })
+    .rotate()
+    .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 84 })
+    .toBuffer();
 };
 
 export const uploadImageBuffer = async (file, userId = "anon") => {
-  const ext = MIME_TO_EXT[file.mimetype] || ".jpg";
-  const randomName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${ext}`;
+  const sanitizedBuffer = await sanitizeAndProcessImage(file.buffer);
+  const randomName = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}.webp`;
   const objectPath = `listings/${userId}/${randomName}`;
 
   if (isSupabaseConfigured()) {
     const supabase = getSupabase();
     const bucket = process.env.SUPABASE_STORAGE_BUCKET || "unimandi-uploads";
 
-    const { error } = await supabase.storage.from(bucket).upload(objectPath, file.buffer, {
-      contentType: file.mimetype,
+    const { error } = await supabase.storage.from(bucket).upload(objectPath, sanitizedBuffer, {
+      contentType: "image/webp",
       upsert: false,
     });
 
@@ -38,7 +46,7 @@ export const uploadImageBuffer = async (file, userId = "anon") => {
       url: publicData.publicUrl,
       filename: randomName,
       storage: "supabase",
-      size: file.size,
+      size: sanitizedBuffer.length,
     };
   }
 
@@ -50,12 +58,12 @@ export const uploadImageBuffer = async (file, userId = "anon") => {
     fs.mkdirSync(localUploadDir, { recursive: true });
   }
   const destPath = path.join(localUploadDir, randomName);
-  fs.writeFileSync(destPath, file.buffer);
+  fs.writeFileSync(destPath, sanitizedBuffer);
 
   return {
     url: `/uploads/${randomName}`,
     filename: randomName,
     storage: "local-dev",
-    size: file.size,
+    size: sanitizedBuffer.length,
   };
 };

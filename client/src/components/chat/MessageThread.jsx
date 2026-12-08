@@ -23,8 +23,10 @@ import {
   Flame,
   Flag,
   AlertTriangle,
-  WifiOff
+  WifiOff,
+  UserX
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { QuickReplies } from "./QuickReplies";
 import { DealReceiptModal } from "./DealReceiptModal";
 import { PickupPassModal } from "../store/PickupPassModal";
@@ -52,6 +54,7 @@ const formatINR = (val) => {
 
 export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
   const { currentUser } = useAuth();
+  const queryClient = useQueryClient();
   const {
     sendMessage,
     makeOffer,
@@ -110,6 +113,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
 
   const isBuyer = chat.buyerId === currentUserId;
   const isSeller = chat.sellerId === currentUserId;
+  const otherUserId = chat.otherUser?.id || (isBuyer ? chat.sellerId : chat.buyerId);
 
   const userConfirmed = isBuyer
     ? chat.dealConfirmation?.buyerConfirmed
@@ -370,6 +374,35 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Negotiate / Set Price</span>
               <span className="sm:hidden">Price</span>
+            </button>
+          )}
+
+          {otherUserId && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    `Block ${chat.otherUser?.name || "this user"}? They will no longer be able to message you or see your listings.`
+                  )
+                ) {
+                  return;
+                }
+                try {
+                  await safetyApi.blockUser(otherUserId);
+                  void queryClient.invalidateQueries({ queryKey: ["listings"] });
+                  void queryClient.invalidateQueries({ queryKey: ["chats"] });
+                  if (onBack) onBack();
+                } catch {
+                  /* ignore */
+                }
+              }}
+              title="Block user"
+              aria-label="Block user"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+            >
+              <UserX className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Block</span>
             </button>
           )}
         </div>

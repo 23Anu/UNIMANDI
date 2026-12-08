@@ -7,6 +7,7 @@ const idParamSchema = z.object({ id: nonEmptyStr(120) });
 // ─── Auth Schemas ────────────────────────────────────────────────────────────
 export const googleVerifySchema = z.object({
   credential: nonEmptyStr(4096),
+  captchaToken: optionalStr(4096),
 });
 
 export const storeLoginSchema = z.object({
@@ -284,4 +285,22 @@ export const pushSubscribeSchema = z.object({
 
 export const pushUnsubscribeSchema = z.object({
   endpoint: z.string().trim().url().max(2000),
+});
+
+// ─── Admin Moderation Schemas ────────────────────────────────────────────────
+export const adminIdParamSchema = idParamSchema;
+
+export const adminReportUpdateSchema = z.object({
+  status: z.enum(["Pending Review", "Reviewed", "Action Taken", "Dismissed"]),
+  moderatorNote: optionalStr(500),
+});
+
+export const adminHideListingSchema = z.object({
+  isHidden: z.boolean(),
+  reason: optionalStr(300),
+});
+
+export const adminBanUserSchema = z.object({
+  isBanned: z.boolean(),
+  reason: optionalStr(300),
 });

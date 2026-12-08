@@ -1,5 +1,5 @@
 import { Server } from "socket.io";
-import { chatRepo, listingRepo, userRepo, dealRepo } from "./repositories/index.js";
+import { chatRepo, listingRepo, userRepo, dealRepo, safetyRepo } from "./repositories/index.js";
 import { getCorsOrigins } from "./config/env.js";
 import { AUTH_COOKIE_NAME, parseCookies, verifyJwtToken } from "./middleware/auth.js";
 import { validateChatMessageText } from "./utils/textFilter.js";
@@ -53,6 +53,9 @@ export const initSocket = (httpServer) => {
       const authUser = await verifyJwtToken(token);
       if (!authUser.exists) {
         return next(new Error("UNAUTHORIZED: Account not found"));
+      }
+      if (authUser.isBanned) {
+        return next(new Error("FORBIDDEN: Account suspended"));
       }
       socket.user = { id: authUser.id, email: authUser.email, role: authUser.role };
       return next();
@@ -120,6 +123,15 @@ export const initSocket = (httpServer) => {
         }
 
         const recipientId = chat.buyerId === senderId ? chat.sellerId : chat.buyerId;
+        if (await safetyRepo.isBlockedBetween(senderId, recipientId)) {
+          const errPayload = {
+            code: "USER_BLOCKED",
+            message: "Messaging is disabled because one of you has blocked the other.",
+          };
+          socket.emit("error", errPayload);
+          if (typeof ack === "function") ack({ ok: false, error: errPayload });
+          return;
+        }
         const isRecipientOnline = io.sockets.adapter.rooms.has(`user_${recipientId}`);
 
         const result = await chatRepo.appendMessage(chat.id, {
@@ -193,6 +205,14 @@ export const initSocket = (httpServer) => {
         const chat = await chatRepo.findById(chatId);
         if (!chat || !isParticipant(chat, offeredBy)) {
           socket.emit("error", { code: "FORBIDDEN", message: "Not authorized in this chat." });
+          return;
+        }
+        const peerId = chat.buyerId === offeredBy ? chat.sellerId : chat.buyerId;
+        if (await safetyRepo.isBlockedBetween(offeredBy, peerId)) {
+          socket.emit("error", {
+            code: "USER_BLOCKED",
+            message: "Offers are disabled because one of you has blocked the other.",
+          });
           return;
         }
 

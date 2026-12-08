@@ -37,6 +37,9 @@ export const mapUserRow = (row) => {
     avatar: row.avatar || "",
     trustScore: Number(row.trust_score ?? 5),
     dealsCount: Number(row.deals_count ?? 0),
+    isBanned: Boolean(row.is_banned),
+    bannedReason: row.banned_reason || "",
+    bannedAt: row.banned_at instanceof Date ? row.banned_at.toISOString() : row.banned_at || null,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
   };
@@ -170,6 +173,9 @@ export const userRepo = {
       isAddressVerified: "is_address_verified",
       isProfileComplete: "is_profile_complete",
       avatar: "avatar",
+      isBanned: "is_banned",
+      bannedReason: "banned_reason",
+      bannedAt: "banned_at",
     };
 
     const setClauses = [];
@@ -194,5 +200,27 @@ export const userRepo = {
       values
     );
     return mapUserRow(res.rows[0]);
+  },
+
+  async hasLockedDealBetween(userA, userB) {
+    if (!userA || !userB || userA === userB) return false;
+    const res = await query(
+      `SELECT 1
+       FROM deals d
+       WHERE d.buyer_confirmed = TRUE
+         AND d.seller_confirmed = TRUE
+         AND ((d.buyer_id = $1 AND d.seller_id = $2) OR (d.buyer_id = $2 AND d.seller_id = $1))
+       LIMIT 1`,
+      [userA, userB]
+    );
+    return res.rowCount > 0;
+  },
+
+  async deleteAccountAndData(userId) {
+    const res = await query(
+      `DELETE FROM users WHERE ${isUuid(userId) ? "id = $1" : "external_id = $1"} RETURNING id`,
+      [userId]
+    );
+    return res.rowCount > 0;
   },
 };

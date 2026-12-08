@@ -1,4 +1,4 @@
-import { users, saveDB } from "../../data/store.js";
+import { users, listings, chats, wishlistItems, pushSubscriptions, saveDB } from "../../data/store.js";
 
 export const userRepo = {
   async findById(id) {
@@ -23,6 +23,8 @@ export const userRepo = {
     const record = {
       id: userData.id || `user_${Date.now()}`,
       campusId: userData.campusId || process.env.DEFAULT_CAMPUS_SLUG || "nit-pune",
+      isBanned: false,
+      bannedReason: "",
       ...userData,
       createdAt: userData.createdAt || new Date().toISOString(),
     };
@@ -49,5 +51,36 @@ export const userRepo = {
       user.dealsCount = (user.dealsCount || 0) + 1;
       saveDB();
     }
+  },
+
+  async hasLockedDealBetween(userA, userB) {
+    if (!userA || !userB || userA === userB) return false;
+    return chats.some((c) => {
+      const pairMatches =
+        (c.buyerId === userA && c.sellerId === userB) ||
+        (c.buyerId === userB && c.sellerId === userA);
+      return (
+        pairMatches &&
+        Boolean(c.dealConfirmation?.buyerConfirmed && c.dealConfirmation?.sellerConfirmed)
+      );
+    });
+  },
+
+  async deleteAccountAndData(userId) {
+    const userIdx = users.findIndex((u) => u.id === userId);
+    if (userIdx === -1) return false;
+
+    for (let i = listings.length - 1; i >= 0; i--) {
+      if (listings[i].userId === userId) listings.splice(i, 1);
+    }
+    for (let i = wishlistItems.length - 1; i >= 0; i--) {
+      if (wishlistItems[i].userId === userId) wishlistItems.splice(i, 1);
+    }
+    for (let i = pushSubscriptions.length - 1; i >= 0; i--) {
+      if (pushSubscriptions[i].userId === userId) pushSubscriptions.splice(i, 1);
+    }
+    users.splice(userIdx, 1);
+    saveDB();
+    return true;
   },
 };

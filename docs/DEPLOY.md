@@ -68,12 +68,15 @@ DATABASE_URL="postgresql://..." node scripts/migrate-json-to-pg.js
 | `VAPID_PUBLIC_KEY` | Optional | Web Push VAPID public key (`npx web-push generate-vapid-keys`) |
 | `VAPID_PRIVATE_KEY` | Optional | Web Push VAPID private key |
 | `VAPID_SUBJECT` | Optional | Contact `mailto:` URI for Web Push |
+| `TURNSTILE_SECRET_KEY` | Recommended | Cloudflare Turnstile secret key for first-time signup CAPTCHA verification |
+| `REQUIRE_CAPTCHA` | Optional | Set `true` to fail closed if `TURNSTILE_SECRET_KEY` is missing |
 
 ### Frontend (`client/.env.local` / Vercel)
 | Variable | Required | Description |
 |---|---|---|
 | `VITE_GOOGLE_CLIENT_ID` | Yes | Same Google OAuth 2.0 Client ID |
 | `VITE_RAZORPAY_KEY_ID` | Yes | Razorpay Public Key ID |
+| `VITE_TURNSTILE_SITE_KEY` | Optional | Cloudflare Turnstile public site key matching `TURNSTILE_SECRET_KEY` |
 | `VITE_API_BASE_URL` | Prod only | Backend API URL (e.g. `https://api.unimandi.in/api`) |
 | `VITE_SOCKET_URL` | Prod only | Backend Socket.io origin (e.g. `https://api.unimandi.in`) |
 

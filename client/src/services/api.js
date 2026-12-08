@@ -48,8 +48,14 @@ const request = async (url, options = {}) => {
 
 // 1. Auth API
 export const authApi = {
-  googleVerify: (credential) =>
-    request("/auth/google-verify", { method: "POST", body: JSON.stringify({ credential }) }),
+  googleVerify: (credential, captchaToken) =>
+    request("/auth/google-verify", {
+      method: "POST",
+      body: JSON.stringify({
+        credential,
+        ...(captchaToken ? { captchaToken } : {}),
+      }),
+    }),
   getMe: () => request("/auth/me"),
   completeProfile: (profileData) =>
     request("/auth/complete-profile", { method: "POST", body: JSON.stringify(profileData) }),
@@ -234,10 +240,15 @@ export const safetyApi = {
       method: "POST",
       body: JSON.stringify(reportData),
     }),
+  getBlockedUsers: () => request("/safety/blocks"),
   blockUser: (targetUserId) =>
     request(`/safety/users/${targetUserId}/block`, {
       method: "POST",
       body: JSON.stringify({}),
+    }),
+  unblockUser: (targetUserId) =>
+    request(`/safety/users/${targetUserId}/block`, {
+      method: "DELETE",
     }),
 };
 
@@ -296,4 +307,33 @@ export const userApi = {
       body: JSON.stringify(updates),
     }),
   getRatings: (id) => request(`/users/${id}/ratings`),
+  deleteMyAccount: () => request("/users/me", { method: "DELETE" }),
+};
+
+// 11. Admin Moderation API
+export const adminApi = {
+  getStats: () => request("/admin/stats"),
+  getReports: (status) =>
+    request(
+      `/admin/reports${status && status !== "All" ? `?status=${encodeURIComponent(status)}` : ""}`
+    ),
+  updateReport: (id, payload) =>
+    request(`/admin/reports/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  getListings: (search) =>
+    request(`/admin/listings${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  setListingVisibility: (id, { isHidden, reason }) =>
+    request(`/admin/listings/${id}/visibility`, {
+      method: "PATCH",
+      body: JSON.stringify({ isHidden, reason }),
+    }),
+  getUsers: () => request("/admin/users"),
+  banUser: (id, { isBanned, reason }) =>
+    request(`/admin/users/${id}/ban`, {
+      method: "PATCH",
+      body: JSON.stringify({ isBanned, reason }),
+    }),
+  getUserHistory: (id) => request(`/admin/users/${id}/history`),
 };

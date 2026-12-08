@@ -264,6 +264,9 @@ export const ListingsProvider = ({ children }) => {
   const filteredListings = useMemo(() => {
     return enrichedListings
       .filter((item) => {
+        if (item.isExpired || item.isHidden) {
+          return false;
+        }
         if (selectedCategory !== "All" && item.category !== selectedCategory) {
           return false;
         }

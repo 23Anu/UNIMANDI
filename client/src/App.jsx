@@ -25,6 +25,7 @@ import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { PostItemPage } from "./pages/PostItemPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { AdminPage } from "./pages/AdminPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import {
   AboutPage,
@@ -65,6 +66,8 @@ function FeedView({ mode = "home" }) {
   const forYouListings = listings
     .filter(
       (item) =>
+        !item.isExpired &&
+        !item.isHidden &&
         item.status === "Available" &&
         currentUser &&
         (item.targetBranch === currentUser.branch || item.targetYear === currentUser.year)
@@ -472,6 +475,7 @@ function MainContent() {
             }
           />
           <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="/merchant" element={<MerchantRoute isMerchant={isStoreMerchant} />} />
           <Route
             path="/store-login"

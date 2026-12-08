@@ -1,10 +1,15 @@
-import { listingRepo } from "../repositories/index.js";
+import { listingRepo, safetyRepo } from "../repositories/index.js";
 import { broadcastNewListing } from "../socket.js";
 import { sendError } from "../utils/errors.js";
 
 export const getListings = async (req, res) => {
   const queryParams = req.validated?.query || req.query;
-  const result = await listingRepo.listPaginated(queryParams);
+  const excludedUserIds = req.user?.id ? await safetyRepo.listBlockedIds(req.user.id) : [];
+  const result = await listingRepo.listPaginated({
+    ...queryParams,
+    excludedUserIds,
+    includeOwnUserId: req.user?.id || null,
+  });
   return res.json(result);
 };
 
@@ -14,6 +19,20 @@ export const getListingById = async (req, res) => {
   if (!listing) {
     return sendError(res, 404, "LISTING_NOT_FOUND", "Listing not found.");
   }
+
+  const isOwnerOrAdmin =
+    Boolean(req.user?.id && req.user.id === listing.userId) || req.user?.role === "admin";
+  if ((listing.isHidden || listing.seller?.isBanned || listing.isExpired) && !isOwnerOrAdmin) {
+    return sendError(res, 404, "LISTING_NOT_FOUND", "Listing is no longer available.");
+  }
+
+  if (req.user?.id && req.user.id !== listing.userId) {
+    const blocked = await safetyRepo.isBlockedBetween(req.user.id, listing.userId);
+    if (blocked) {
+      return sendError(res, 403, "USER_BLOCKED", "This listing is unavailable.");
+    }
+  }
+
   return res.json(listing);
 };
 

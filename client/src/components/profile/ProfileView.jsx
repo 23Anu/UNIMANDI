@@ -20,13 +20,14 @@ import {
   Navigation,
   CreditCard,
   QrCode,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useStore } from "../../context/StoreContext";
 import { VerifiedBadge } from "../common/Badge";
 import { PickupPassModal } from "../store/PickupPassModal";
 import { MyListingsTabs } from "./MyListingsTabs";
-import { userApi } from "../../services/api";
+import { userApi, safetyApi } from "../../services/api";
 import { BRANCHES, YEARS, RESIDENCE_TYPES, INDIAN_STATES } from "../../data/seedListings";
 
 const SEMESTERS = [
@@ -44,8 +45,18 @@ const PREFERRED_MEETUPS = [
 
 export const ProfileView = ({ onNavigateMyListings }) => {
   const navigate = useNavigate();
-  const { currentUser, updateProfile, verifyCollegeEmail, logout } = useAuth();
+  const { currentUser, updateProfile, verifyCollegeEmail, logout, deleteAccountAndData } = useAuth();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const { studentOrders, activePickupPass, setActivePickupPass } = useStore();
+
+  const blockedQuery = useQuery({
+    queryKey: ["safety", "blocks", currentUser?.id],
+    queryFn: () => safetyApi.getBlockedUsers(),
+    enabled: Boolean(currentUser?.id),
+  });
+  const blockedUsersList = blockedQuery.data?.blockedUsers || [];
 
   const ratingsQuery = useQuery({
     queryKey: ["user", "ratings", currentUser?.id],
@@ -632,6 +643,87 @@ export const ProfileView = ({ onNavigateMyListings }) => {
         >
           Manage Listings
         </button>
+      </div>
+
+      {/* Blocked Users & Account Data Deletion (DPDP Act) */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card space-y-5 text-left">
+        {blockedUsersList.length > 0 && (
+          <div className="space-y-2 pb-4 border-b border-slate-100">
+            <h4 className="font-heading font-bold text-sm text-[#1B2A47]">
+              Blocked Users ({blockedUsersList.length})
+            </h4>
+            <div className="space-y-2">
+              {blockedUsersList.map((bu) => (
+                <div
+                  key={bu.id}
+                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <span className="font-semibold text-[#1B2A47]">{bu.name}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await safetyApi.unblockUser(bu.id);
+                      void blockedQuery.refetch();
+                    }}
+                    className="min-h-[36px] px-3 py-1 rounded-lg bg-white border border-slate-200 text-[#1B2A47] font-semibold hover:bg-slate-100"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h4 className="font-heading font-bold text-base text-rose-800 flex items-center gap-2">
+              <Trash2 className="w-4 h-4" />
+              <span>Delete my account and data</span>
+            </h4>
+            <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+              Permanently remove your profile, posted listings, wishlist, and notification settings in accordance with our Privacy Policy &amp; India DPDP Act rights.
+            </p>
+          </div>
+          {!confirmDeleteOpen ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold shrink-0"
+            >
+              Delete Account
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={async () => {
+                  setDeleteError("");
+                  setDeletingAccount(true);
+                  try {
+                    await deleteAccountAndData();
+                  } catch (err) {
+                    setDeleteError(err.message || "Failed to delete account.");
+                    setDeletingAccount(false);
+                  }
+                }}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-60"
+              >
+                {deletingAccount ? "Deleting..." : "Confirm Permanent Delete"}
+              </button>
+            </div>
+          )}
+        </div>
+        {deleteError && <p className="text-xs text-rose-700 font-semibold">{deleteError}</p>}
       </div>
 
       {(selectedOrder || activePickupPass) && (

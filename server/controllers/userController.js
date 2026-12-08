@@ -1,4 +1,5 @@
 import { userRepo, listingRepo, ratingRepo } from "../repositories/index.js";
+import { clearAuthCookie } from "../middleware/auth.js";
 import { sendError } from "../utils/errors.js";
 
 const toPublicUser = (user) => ({
@@ -33,7 +34,24 @@ export const getUserProfile = async (req, res) => {
   ]);
 
   const isSelfOrAdmin = req.user?.id === user.id || req.user?.role === "admin";
-  const baseUser = isSelfOrAdmin ? sanitizeSelfUser(user) : toPublicUser(user);
+  const hasLockedDeal =
+    !isSelfOrAdmin && req.user?.id
+      ? await userRepo.hasLockedDealBetween(req.user.id, user.id)
+      : false;
+
+  const baseUser = isSelfOrAdmin
+    ? sanitizeSelfUser(user)
+    : {
+        ...toPublicUser(user),
+        contactUnlocked: hasLockedDeal,
+        ...(hasLockedDeal
+          ? {
+              phone: user.phone || "",
+              hostel: user.hostel || user.buildingName || "",
+              pickupLocation: user.pickupLocation || "",
+            }
+          : {}),
+      };
 
   return res.json({
     ...baseUser,
@@ -110,4 +128,16 @@ export const getUserRatings = async (req, res) => {
   const { id } = req.params;
   const summary = await ratingRepo.listForUser(id);
   return res.json({ ratings: summary.reviews });
+};
+
+export const deleteMyAccount = async (req, res) => {
+  const deleted = await userRepo.deleteAccountAndData(req.user.id);
+  if (!deleted) {
+    return sendError(res, 404, "USER_NOT_FOUND", "Account not found.");
+  }
+  clearAuthCookie(res);
+  return res.json({
+    success: true,
+    message: "Your account and personal marketplace data have been permanently deleted.",
+  });
 };

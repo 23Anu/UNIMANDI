@@ -2,8 +2,14 @@ import { query, withTransaction } from "../../config/pg.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
 import { isUuid, toDeterministicUuid } from "../../utils/uuid.js";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const mapListingRow = (row, images = []) => {
   if (!row) return null;
+  const expiresAtIso =
+    row.expires_at instanceof Date ? row.expires_at.toISOString() : row.expires_at || null;
+  const expTs = expiresAtIso ? new Date(expiresAtIso).getTime() : NaN;
+  const msLeft = Number.isFinite(expTs) ? expTs - Date.now() : null;
   return {
     id: row.id,
     campusId: row.campus_id,
@@ -23,6 +29,11 @@ const mapListingRow = (row, images = []) => {
     targetBranch: row.target_branch,
     targetYear: row.target_year,
     views: Number(row.views ?? 0),
+    isHidden: Boolean(row.is_hidden),
+    hiddenReason: row.hidden_reason || null,
+    expiresAt: expiresAtIso,
+    isExpired: msLeft !== null ? msLeft <= 0 : false,
+    expiresInDays: msLeft !== null ? Math.max(0, Math.ceil(msLeft / DAY_MS)) : 30,
     relevanceScore: row.relevance_score !== undefined ? Number(row.relevance_score) : undefined,
     seller: row.seller_id
       ? {
@@ -33,6 +44,7 @@ const mapListingRow = (row, images = []) => {
           isVerified: Boolean(row.seller_is_verified),
           trustScore: Number(row.seller_trust_score ?? 5),
           avatar: row.seller_avatar || "",
+          isBanned: Boolean(row.seller_is_banned),
           ...(row.seller_deals_count !== undefined && {
             dealsCount: Number(row.seller_deals_count),
           }),
@@ -57,12 +69,33 @@ export const listingRepo = {
     search,
     userBranch,
     userYear,
+    excludedUserIds = [],
+    includeOwnUserId = null,
+    includeModerated = false,
     cursor,
     limit = 50,
   } = {}) {
     const params = [userBranch || "", userYear || ""];
     const where = [];
     let idx = 3;
+
+    if (!includeModerated) {
+      where.push("COALESCE(u.is_banned, false) = false");
+      if (includeOwnUserId) {
+        where.push(`(COALESCE(l.is_hidden, false) = false OR l.user_id::text = $${idx})`);
+        where.push(`(l.expires_at IS NULL OR l.expires_at > NOW() OR l.user_id::text = $${idx})`);
+        params.push(String(includeOwnUserId));
+        idx++;
+      } else {
+        where.push("COALESCE(l.is_hidden, false) = false");
+        where.push("(l.expires_at IS NULL OR l.expires_at > NOW())");
+      }
+    }
+
+    if (Array.isArray(excludedUserIds) && excludedUserIds.length > 0) {
+      where.push(`NOT (l.user_id::text = ANY($${idx++}::text[]))`);
+      params.push(excludedUserIds.map(String));
+    }
 
     if (category && category !== "All") {
       where.push(`LOWER(l.category) = LOWER($${idx++})`);
@@ -126,6 +159,7 @@ export const listingRepo = {
           u.is_verified AS seller_is_verified,
           u.trust_score AS seller_trust_score,
           u.avatar AS seller_avatar,
+          u.is_banned AS seller_is_banned,
           COALESCE(
             ARRAY(
               SELECT li.url FROM listing_images li
@@ -200,6 +234,7 @@ export const listingRepo = {
               u.id AS seller_id, u.name AS seller_name, u.branch AS seller_branch,
               u.year AS seller_year, u.is_verified AS seller_is_verified,
               u.trust_score AS seller_trust_score, u.avatar AS seller_avatar,
+              u.is_banned AS seller_is_banned,
               u.deals_count AS seller_deals_count,
               COALESCE(
                 ARRAY(SELECT li.url FROM listing_images li WHERE li.listing_id = l.id ORDER BY li.position ASC),
@@ -231,8 +266,8 @@ export const listingRepo = {
         `INSERT INTO listings (
           campus_id, user_id, type, category, subcategory, title, description,
           condition, price, rent_duration, location, status, gender_target,
-          target_branch, target_year
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Available', $12, $13, $14)
+          target_branch, target_year, expires_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Available', $12, $13, $14, NOW() + INTERVAL '30 days')
         RETURNING *`,
         [
           campusId,
@@ -346,10 +381,22 @@ export const listingRepo = {
   async renew(id) {
     const res = await query(
       `UPDATE listings
-       SET status = 'Available', created_at = NOW(), updated_at = NOW()
+       SET status = 'Available', created_at = NOW(), updated_at = NOW(), expires_at = NOW() + INTERVAL '30 days'
        WHERE ${isUuid(id) ? "id = $1" : "external_id = $1"}
        RETURNING id`,
       [id]
+    );
+    if (!res.rows[0]) return null;
+    return this.findById(res.rows[0].id);
+  },
+
+  async setHidden(id, isHidden, hiddenReason = null) {
+    const res = await query(
+      `UPDATE listings
+       SET is_hidden = $1, hidden_reason = $2, updated_at = NOW()
+       WHERE ${isUuid(id) ? "id = $3" : "external_id = $3"}
+       RETURNING id`,
+      [Boolean(isHidden), isHidden ? hiddenReason || "Hidden by moderation" : null, id]
     );
     if (!res.rows[0]) return null;
     return this.findById(res.rows[0].id);

@@ -1,6 +1,29 @@
 import { listings, users, saveDB } from "../../data/store.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const computeExpiryMeta = (listing) => {
+  if (!listing?.expiresAt) {
+    return {
+      expiresAt: null,
+      isExpired: false,
+      expiresInDays: 30,
+    };
+  }
+  const expTs = new Date(listing.expiresAt).getTime();
+  if (!Number.isFinite(expTs)) {
+    return { expiresAt: null, isExpired: false, expiresInDays: 30 };
+  }
+  const msLeft = expTs - Date.now();
+  return {
+    expiresAt: new Date(expTs).toISOString(),
+    isExpired: msLeft <= 0,
+    expiresInDays: Math.max(0, Math.ceil(msLeft / DAY_MS)),
+  };
+};
+
 const buildSellerSummary = (seller) =>
   seller
     ? {
@@ -11,6 +34,7 @@ const buildSellerSummary = (seller) =>
         isVerified: seller.isVerified,
         trustScore: seller.trustScore,
         avatar: seller.avatar,
+        isBanned: Boolean(seller.isBanned),
       }
     : null;
 
@@ -35,10 +59,26 @@ export const listingRepo = {
     search,
     userBranch,
     userYear,
+    excludedUserIds = [],
+    includeOwnUserId = null,
+    includeModerated = false,
     cursor,
     limit = 50,
   } = {}) {
-    let filtered = [...listings];
+    const blockedSet = new Set(Array.isArray(excludedUserIds) ? excludedUserIds : []);
+    const sellerMap = new Map(users.map((u) => [u.id, u]));
+
+    let filtered = listings.filter((l) => {
+      if (blockedSet.has(l.userId)) return false;
+      const seller = sellerMap.get(l.userId);
+      if (!includeModerated) {
+        if (seller?.isBanned) return false;
+        if (l.isHidden && l.userId !== includeOwnUserId) return false;
+        const { isExpired } = computeExpiryMeta(l);
+        if (isExpired && l.userId !== includeOwnUserId) return false;
+      }
+      return true;
+    });
 
     if (category && category !== "All") {
       filtered = filtered.filter((l) => l.category.toLowerCase() === category.toLowerCase());
@@ -116,6 +156,9 @@ export const listingRepo = {
 
       return {
         ...listing,
+        ...computeExpiryMeta(listing),
+        isHidden: Boolean(listing.isHidden),
+        hiddenReason: listing.hiddenReason || null,
         seller: buildSellerSummary(seller),
         relevanceScore,
       };
@@ -166,6 +209,9 @@ export const listingRepo = {
     const seller = users.find((u) => u.id === listing.userId);
     return {
       ...listing,
+      ...computeExpiryMeta(listing),
+      isHidden: Boolean(listing.isHidden),
+      hiddenReason: listing.hiddenReason || null,
       seller: seller
         ? {
             ...buildSellerSummary(seller),
@@ -180,8 +226,9 @@ export const listingRepo = {
   },
 
   async create(data) {
+    const now = Date.now();
     const newListing = {
-      id: `item_${Date.now()}`,
+      id: `item_${now}`,
       campusId: data.campusId || process.env.DEFAULT_CAMPUS_SLUG || "nit-pune",
       userId: data.userId,
       type: data.type,
@@ -204,7 +251,10 @@ export const listingRepo = {
       targetBranch: data.targetBranch || "All Branches",
       targetYear: data.targetYear || "All Years",
       views: 0,
-      createdAt: new Date().toISOString(),
+      isHidden: false,
+      hiddenReason: null,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: data.expiresAt || new Date(now + THIRTY_DAYS_MS).toISOString(),
     };
 
     listings.unshift(newListing);
@@ -213,6 +263,7 @@ export const listingRepo = {
     const seller = users.find((u) => u.id === data.userId);
     return {
       ...newListing,
+      ...computeExpiryMeta(newListing),
       seller: buildSellerSummary(seller),
     };
   },
@@ -244,12 +295,31 @@ export const listingRepo = {
     const listing = listings.find((l) => l.id === id);
     if (!listing) return null;
 
-    const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
     listing.status = "Available";
     listing.createdAt = now;
     listing.updatedAt = now;
+    listing.expiresAt = new Date(nowMs + THIRTY_DAYS_MS).toISOString();
     saveDB();
-    return listing;
+    return {
+      ...listing,
+      ...computeExpiryMeta(listing),
+    };
+  },
+
+  async setHidden(id, isHidden, hiddenReason = null) {
+    const listing = listings.find((l) => l.id === id);
+    if (!listing) return null;
+
+    listing.isHidden = Boolean(isHidden);
+    listing.hiddenReason = listing.isHidden ? hiddenReason || "Hidden by moderation" : null;
+    listing.updatedAt = new Date().toISOString();
+    saveDB();
+    return {
+      ...listing,
+      ...computeExpiryMeta(listing),
+    };
   },
 
   async deleteById(id) {

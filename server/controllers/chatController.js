@@ -1,4 +1,4 @@
-import { chatRepo, listingRepo, userRepo } from "../repositories/index.js";
+import { chatRepo, listingRepo, userRepo, safetyRepo } from "../repositories/index.js";
 import { getIO } from "../socket.js";
 import { sendError } from "../utils/errors.js";
 import { validateChatMessageText } from "../utils/textFilter.js";
@@ -32,6 +32,21 @@ export const startOrGetChat = async (req, res) => {
 
   if (!listing) {
     return sendError(res, 404, "LISTING_NOT_FOUND", "Listing not found.");
+  }
+
+  if (listing.userId !== buyerId) {
+    if (listing.isHidden || listing.isExpired || listing.seller?.isBanned) {
+      return sendError(res, 404, "LISTING_NOT_FOUND", "Listing is no longer available.");
+    }
+    const blocked = await safetyRepo.isBlockedBetween(buyerId, listing.userId);
+    if (blocked) {
+      return sendError(
+        res,
+        403,
+        "USER_BLOCKED",
+        "Messaging is unavailable because one user has blocked the other."
+      );
+    }
   }
 
   if (listing.userId === buyerId) {
@@ -120,6 +135,14 @@ export const sendMessage = async (req, res) => {
   }
 
   const recipientId = chat.buyerId === senderId ? chat.sellerId : chat.buyerId;
+  if (await safetyRepo.isBlockedBetween(senderId, recipientId)) {
+    return sendError(
+      res,
+      403,
+      "USER_BLOCKED",
+      "Messaging is disabled because one of you has blocked the other."
+    );
+  }
   const io = getIO();
   const isRecipientOnline = Boolean(io?.sockets?.adapter?.rooms?.has(`user_${recipientId}`));
 
@@ -206,6 +229,16 @@ export const makeOffer = async (req, res) => {
 
     if (!isChatParticipant(chat, offeredBy)) {
       return sendError(res, 403, "FORBIDDEN", "You are not a participant of this chat.");
+    }
+
+    const peerId = chat.buyerId === offeredBy ? chat.sellerId : chat.buyerId;
+    if (await safetyRepo.isBlockedBetween(offeredBy, peerId)) {
+      return sendError(
+        res,
+        403,
+        "USER_BLOCKED",
+        "Offers are disabled because one of you has blocked the other."
+      );
     }
 
     const result = await chatRepo.createOffer(chat.id, {

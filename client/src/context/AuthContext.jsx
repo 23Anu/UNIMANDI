@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { authApi } from "../services/api";
+import { authApi, userApi } from "../services/api";
 import { connectSocket, resetSocket, registerUserSocket } from "../services/socket";
 
 const AuthContext = createContext();
@@ -80,8 +80,8 @@ export const AuthProvider = ({ children }) => {
     return undefined;
   }, [currentUser]);
 
-  const loginWithGoogle = async (credential) => {
-    const res = await authApi.googleVerify(credential);
+  const loginWithGoogle = async (credential, captchaToken) => {
+    const res = await authApi.googleVerify(credential, captchaToken);
     resetSocket();
     const user = res.user;
     setCurrentUser(user);
@@ -144,6 +144,16 @@ export const AuthProvider = ({ children }) => {
     navigate("/", { replace: true });
   };
 
+  const deleteAccountAndData = async () => {
+    await userApi.deleteMyAccount();
+    resetSocket();
+    setCurrentUser(null);
+    setNeedsProfileSetup(false);
+    sessionStorage.removeItem("unimandi_session_user");
+    queryClient.clear();
+    navigate("/", { replace: true });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -154,6 +164,7 @@ export const AuthProvider = ({ children }) => {
         loginWithGoogle,
         loginAsStoreOperator,
         logout,
+        deleteAccountAndData,
         updateProfile,
         completeFullProfile,
       }}

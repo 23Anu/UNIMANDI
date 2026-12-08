@@ -156,6 +156,34 @@ export const MyListingsTabs = ({ onOpenPostModal, onSelectListing }) => {
                         </span>
                       )}
                     </div>
+
+                    {isOwn && (item.isExpired || (item.expiresInDays != null && item.expiresInDays <= 5)) && (
+                      <div
+                        className={`mt-2 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-between gap-2 ${
+                          item.isExpired
+                            ? "bg-rose-50 text-rose-800 border border-rose-200"
+                            : "bg-amber-50 text-amber-800 border border-amber-200"
+                        }`}
+                      >
+                        <span>
+                          {item.isExpired
+                            ? "Expired (hidden from feed)"
+                            : `Expires in ${item.expiresInDays} day${item.expiresInDays === 1 ? "" : "s"}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => renewListing(item.id)}
+                          className="underline font-bold shrink-0"
+                        >
+                          Renew 30d
+                        </button>
+                      </div>
+                    )}
+                    {isOwn && !item.isExpired && (item.expiresInDays == null || item.expiresInDays > 5) && (
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Auto-expires in {item.expiresInDays ?? 30} days
+                      </p>
+                    )}
                   </div>
                 </div>
 

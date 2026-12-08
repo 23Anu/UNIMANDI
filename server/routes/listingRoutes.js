@@ -8,7 +8,7 @@ import {
   renewListing,
   deleteListing,
 } from "../controllers/listingController.js";
-import { authenticateJWT } from "../middleware/auth.js";
+import { authenticateJWT, optionalJWT } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { createListingUserLimiter } from "../middleware/rateLimiters.js";
 import {
@@ -21,8 +21,8 @@ import {
 
 const router = express.Router();
 
-router.get("/", validate({ query: getListingsQuerySchema }), getListings);
-router.get("/:id", validate({ params: listingIdParamSchema }), getListingById);
+router.get("/", optionalJWT, validate({ query: getListingsQuerySchema }), getListings);
+router.get("/:id", optionalJWT, validate({ params: listingIdParamSchema }), getListingById);
 router.post(
   "/",
   authenticateJWT,

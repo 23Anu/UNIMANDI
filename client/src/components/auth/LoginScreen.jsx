@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { useQuery } from "@tanstack/react-query";
@@ -46,11 +46,60 @@ const TRUST_POINTS = [
   "5-star student trust ratings",
 ];
 
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || "";
+
 export const LoginScreen = ({ onNavigateStoreLogin }) => {
   const { loginWithGoogle } = useAuth();
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const turnstileRef = useRef(null);
+  const widgetIdRef = useRef(null);
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || !turnstileRef.current) return undefined;
+
+    const renderWidget = () => {
+      if (!window.turnstile || !turnstileRef.current || widgetIdRef.current !== null) return;
+      widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: "light",
+        callback: (token) => setCaptchaToken(token),
+        "expired-callback": () => setCaptchaToken(""),
+        "error-callback": () => setCaptchaToken(""),
+      });
+    };
+
+    if (window.turnstile) {
+      renderWidget();
+      return undefined;
+    }
+
+    const existing = document.querySelector('script[data-turnstile="true"]');
+    if (!existing) {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.dataset.turnstile = "true";
+      script.onload = renderWidget;
+      document.head.appendChild(script);
+    } else {
+      existing.addEventListener("load", renderWidget);
+    }
+
+    return () => {
+      if (window.turnstile && widgetIdRef.current !== null) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+        } catch {
+          /* ignore */
+        }
+        widgetIdRef.current = null;
+      }
+    };
+  }, []);
 
   const previewQuery = useQuery({
     queryKey: ["landing", "preview"],
@@ -65,11 +114,19 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
     setError("");
     setLoading(true);
     try {
-      await loginWithGoogle(credentialResponse.credential);
+      await loginWithGoogle(credentialResponse.credential, captchaToken || undefined);
     } catch (err) {
       setError(
         err.message || "Sign-in failed. Please use your approved college Google account."
       );
+      if (window.turnstile && widgetIdRef.current !== null) {
+        try {
+          window.turnstile.reset(widgetIdRef.current);
+          setCaptchaToken("");
+        } catch {
+          /* ignore */
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -187,7 +244,15 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
                 </div>
               )}
 
-              <div className="mt-5 flex flex-col items-center">
+              <div className="mt-5 flex flex-col items-center gap-3">
+                {TURNSTILE_SITE_KEY && (
+                  <div className="flex flex-col items-center gap-1">
+                    <div ref={turnstileRef} />
+                    <span className="text-[11px] text-slate-500">
+                      Human check for first-time campus sign-ups
+                    </span>
+                  </div>
+                )}
                 {loading ? (
                   <div className="w-full min-h-[44px] py-3 rounded-xl bg-slate-100 flex items-center justify-center gap-2 text-sm font-semibold text-[#1B2A47]">
                     <Loader2 className="w-4 h-4 animate-spin text-[#FF8A2A]" />

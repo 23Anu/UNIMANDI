@@ -84,6 +84,19 @@ export function ProfilePage() {
             </div>
           </div>
         </div>
+
+        {peer.contactUnlocked ? (
+          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+            <p className="font-bold">Contact &amp; Pickup Details (Deal Locked)</p>
+            {peer.phone && <p>Phone: <strong>{peer.phone}</strong></p>}
+            {peer.hostel && <p>Hostel / Block: <strong>{peer.hostel}</strong></p>}
+            {peer.pickupLocation && <p>Preferred Meetup: <strong>{peer.pickupLocation}</strong></p>}
+          </div>
+        ) : (
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            Phone number and hostel room/address details stay hidden until both buyer and seller lock a deal.
+          </div>
+        )}
       </Card>
 
       {Array.isArray(peer.ratingsReceived) && peer.ratingsReceived.length > 0 && (

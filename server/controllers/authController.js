@@ -5,6 +5,7 @@ import { userRepo } from "../repositories/index.js";
 import { getJwtSecret, getStorePass, getAllowedEmailDomains } from "../config/env.js";
 import { setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
 import { sendError } from "../utils/errors.js";
+import { verifyTurnstileToken } from "../utils/captcha.js";
 
 const getGoogleClient = () => {
   const clientId = process.env.GOOGLE_CLIENT_ID || "";
@@ -77,7 +78,26 @@ export const googleVerify = async (req, res) => {
 
     let user = await userRepo.findByEmail(normalizedEmail);
 
+    if (user && user.isBanned) {
+      return sendError(
+        res,
+        403,
+        "ACCOUNT_BANNED",
+        user.bannedReason || "Your account has been suspended by campus safety moderation."
+      );
+    }
+
     if (!user) {
+      const captchaCheck = await verifyTurnstileToken(req.body.captchaToken, req.ip);
+      if (!captchaCheck.ok) {
+        return sendError(
+          res,
+          400,
+          "CAPTCHA_FAILED",
+          captchaCheck.reason || "Human verification failed. Please complete the CAPTCHA challenge."
+        );
+      }
+
       user = await userRepo.create({
         googleId,
         name: name || normalizedEmail.split("@")[0],

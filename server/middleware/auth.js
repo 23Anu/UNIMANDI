@@ -55,6 +55,8 @@ export const verifyJwtToken = async (token) => {
     email: dbUser?.email || decoded.email || "",
     role,
     exists: Boolean(dbUser),
+    isBanned: Boolean(dbUser?.isBanned),
+    bannedReason: dbUser?.bannedReason || null,
   };
 };
 
@@ -90,6 +92,14 @@ export const authenticateJWT = async (req, res, next) => {
     if (!authUser.exists) {
       return sendError(res, 401, "UNAUTHORIZED", "Account no longer exists. Please sign in again.");
     }
+    if (authUser.isBanned) {
+      return sendError(
+        res,
+        403,
+        "ACCOUNT_BANNED",
+        authUser.bannedReason || "Your account has been suspended by campus safety moderation."
+      );
+    }
     req.user = { id: authUser.id, email: authUser.email, role: authUser.role };
     return next();
   } catch {
@@ -102,7 +112,7 @@ export const optionalJWT = async (req, _res, next) => {
   if (!token) return next();
   try {
     const authUser = await verifyJwtToken(token);
-    if (authUser.exists) {
+    if (authUser.exists && !authUser.isBanned) {
       req.user = { id: authUser.id, email: authUser.email, role: authUser.role };
     }
   } catch {

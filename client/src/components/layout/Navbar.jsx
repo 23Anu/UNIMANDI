@@ -30,6 +30,7 @@ export const Navbar = ({
 
   const isStoreManager =
     currentUser?.role === "merchant" || currentUser?.id === "user_kampus_store";
+  const isAdmin = currentUser?.role === "admin";
   const pendingOrdersCount =
     orders?.filter((o) =>
       ["pending_payment", "paid", "ready", "Pending Pickup", "Ready for Pickup"].includes(o.status)
@@ -112,6 +113,11 @@ export const Navbar = ({
             <NavLink to="/orders" className={navLinkClass}>
               Orders
             </NavLink>
+            {isAdmin && (
+              <NavLink to="/admin" className={navLinkClass}>
+                Admin
+              </NavLink>
+            )}
           </nav>
 
           {/* Right Action Items */}
@@ -216,6 +222,17 @@ export const Navbar = ({
                         <ShoppingBag className="w-4 h-4 text-[#1B2A47]" />
                         <span>My Store Orders</span>
                       </button>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => navigate("/admin")}
+                          className="w-full min-h-[44px] text-left px-3 py-2 text-xs font-semibold text-[#1B2A47] hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-2"
+                        >
+                          <ShieldCheck className="w-4 h-4 text-[#FF8A2A]" />
+                          <span>Admin Moderation Panel</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
