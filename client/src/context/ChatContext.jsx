@@ -598,8 +598,10 @@ export const ChatProvider = ({ children }) => {
     void reloadChatHistory(activeChatId);
   }, [activeChatId, currentUser?.id, reloadChatHistory]);
 
+  const currentUserId = currentUser?.id;
+
   useEffect(() => {
-    if (!currentUser || !isChatOpen || !activeChatId) return;
+    if (!currentUserId || !isChatOpen || !activeChatId) return;
     const socket = socketRef.current;
     if (socket && socket.connected) {
       socket.emit("mark_read", { chatId: activeChatId });
@@ -613,14 +615,14 @@ export const ChatProvider = ({ children }) => {
           ...c,
           unreadCount: 0,
           messages: (c.messages || []).map((m) =>
-            m.senderId !== currentUser.id && m.senderId !== "system" && m.status !== "read"
+            m.senderId !== currentUserId && m.senderId !== "system" && m.status !== "read"
               ? { ...m, status: "read", readAt: m.readAt || now }
               : m
           ),
         };
       })
     );
-  }, [currentUser?.id, isChatOpen, activeChatId]);
+  }, [currentUserId, isChatOpen, activeChatId]);
 
   useEffect(() => {
     try {

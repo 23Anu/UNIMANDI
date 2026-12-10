@@ -646,5 +646,161 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
     expect(verifyRes.body.listingStatus).toBe("Sold");
     expect(verifyRes.body.listing.status).toBe("Sold");
     expect(verifyRes.body.deal.pass.passCode).toMatch(/^UM-[A-F0-9]+$/);
+
+    // Seller calling POST /api/chats on their own paid listing must NEVER see buyer passCode or qrDataPayload
+    const sellerInquiryRes = await request(app)
+      .post("/api/chats")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ listingId: instantListingId });
+    expect(sellerInquiryRes.status).toBe(200);
+    expect(sellerInquiryRes.body.chat.deal?.pass?.hasPass).toBe(true);
+    expect(sellerInquiryRes.body.chat.deal?.pass?.passCode).toBeUndefined();
+    expect(sellerInquiryRes.body.chat.deal?.pass?.qrDataPayload).toBeUndefined();
+
+    // New offer cannot be submitted after verified payment
+    const postPayOffer = await request(app)
+      .post(`/api/chats/${instantChatId}/offer`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ amount: 500 });
+    expect([400, 409]).toContain(postPayOffer.status);
+  });
+
+  it("enforces security hardening: CSRF origin guard, API 404, no-store auth, upload/URL checks, webhook/refund integrity, and pass sanitization", async () => {
+    // 1. Unknown /api/* returns JSON 404 (not SPA HTML) & /api/auth/me sets Cache-Control: no-store
+    const notFoundRes = await request(app).get("/api/nonexistent-security-check");
+    expect(notFoundRes.status).toBe(404);
+    expect(notFoundRes.body.error.code).toBe("NOT_FOUND");
+
+    const meRes = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${aliceToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.headers["cache-control"]).toContain("no-store");
+
+    // 2. CSRF checks on cookie-authenticated mutations
+    const evilOriginRes = await request(app)
+      .post("/api/wishlist")
+      .set("Origin", "https://evil-attacker.example")
+      .set("Cookie", [`unimandi_token=${aliceToken}`])
+      .send({ listingId });
+    expect(evilOriginRes.status).toBe(403);
+    expect(["CSRF_FORBIDDEN", "CORS_FORBIDDEN"]).toContain(evilOriginRes.body.error.code);
+
+    const evilRefererRes = await request(app)
+      .post("/api/wishlist")
+      .set("Referer", "https://evil-attacker.example/attack.html")
+      .set("Cookie", [`unimandi_token=${aliceToken}`])
+      .send({ listingId });
+    expect(evilRefererRes.status).toBe(403);
+    expect(evilRefererRes.body.error.code).toBe("CSRF_FORBIDDEN");
+
+    const formCsrfRes = await request(app)
+      .post("/api/wishlist")
+      .set("Cookie", [`unimandi_token=${aliceToken}`])
+      .set("Content-Type", "application/x-www-form-urlencoded")
+      .send("listingId=item_1");
+    expect(formCsrfRes.status).toBe(403);
+    expect(formCsrfRes.body.error.code).toBe("CSRF_FORBIDDEN");
+
+    // 3. Reject javascript: image URLs on store products & spoofed magic bytes on upload
+    const badProductRes = await request(app)
+      .post("/api/store/products")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "Bad Image Product",
+        category: "Stationery",
+        price: 50,
+        image: "javascript:alert(1)",
+      });
+    expect(badProductRes.status).toBe(400);
+
+    const badUploadRes = await request(app)
+      .post("/api/upload/single")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .attach("image", Buffer.from("<script>alert(1)</script>"), {
+        filename: "fake.png",
+        contentType: "image/png",
+      });
+    expect(badUploadRes.status).toBe(400);
+    expect(badUploadRes.body.error.code).toBe("INVALID_IMAGE_MAGIC_BYTES");
+
+    // 4. Store webhook rejects mismatched amount; failed Razorpay refund fails closed
+    const prod = await storeRepo.createProduct({
+      name: `SecAudit Product ${Date.now()}`,
+      category: "Stationery",
+      price: 250,
+      stockCount: 5,
+    });
+    const ord = await storeRepo.createPendingOrder({
+      studentId: alice.id,
+      studentName: alice.name,
+      items: [{ productId: prod.id, name: prod.name, price: 250, quantity: 1 }],
+      totalAmount: 250,
+      paymentMethod: "Razorpay",
+    });
+    const secOrderId = `order_sec_${Date.now()}`;
+    await storeRepo.attachRazorpayOrderId(ord.id, secOrderId);
+
+    const badAmtBody = JSON.stringify({
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: `pay_bad_${Date.now()}`,
+            order_id: secOrderId,
+            amount: 100,
+            currency: "INR",
+            status: "captured",
+          },
+        },
+      },
+    });
+    const badAmtSig = crypto
+      .createHmac("sha256", RZP_WEBHOOK_SECRET)
+      .update(badAmtBody)
+      .digest("hex");
+    const badAmtWh = await request(app)
+      .post("/api/store/webhook/razorpay")
+      .set("Content-Type", "application/json")
+      .set("x-razorpay-signature", badAmtSig)
+      .send(badAmtBody);
+    expect(badAmtWh.status).toBe(400);
+    expect(badAmtWh.body.error.code).toBe("WEBHOOK_AMOUNT_MISMATCH");
+
+    // Finalize order, then simulate Razorpay refund API failure -> order must NOT mark refunded
+    const paidRes = await storeRepo.finalizePaidOrder({
+      orderId: ord.id,
+      razorpayOrderId: secOrderId,
+      paymentId: `pay_ok_${Date.now()}`,
+    });
+    expect(paidRes.order.status).toBe("ready");
+
+    const clientSpy = vi.spyOn(razorpayService, "getClient").mockReturnValueOnce({
+      payments: {
+        refund: vi.fn().mockRejectedValueOnce(new Error("Gateway timeout")),
+      },
+    });
+    const failedRefund = await request(app)
+      .patch(`/api/store/orders/${ord.id}/cancel`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ refund: true, reason: "Customer cancel" });
+    clientSpy.mockRestore();
+    expect(failedRefund.status).toBe(502);
+    expect(failedRefund.body.error.code).toBe("REFUND_FAILED");
+    const untouchedOrder = await storeRepo.findOrderById(ord.id);
+    expect(untouchedOrder.status).toBe("ready");
+
+    // 6. Store-login strict rate limiter blocks brute force (>= 6 attempts in 15 min)
+    let hitRateLimit = false;
+    for (let i = 0; i < 8; i++) {
+      const attempt = await request(app)
+        .post("/api/auth/store-login")
+        .send({ passcode: `wrong_guess_${i}` });
+      if (attempt.status === 429) {
+        hitRateLimit = true;
+        break;
+      }
+    }
+    expect(hitRateLimit).toBe(true);
   });
 });

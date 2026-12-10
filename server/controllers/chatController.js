@@ -57,7 +57,6 @@ export const startOrGetChat = async (req, res) => {
         success: true,
         chat: {
           ...existing,
-          deal: sanitizeDealForUser(existing.deal, buyerId, existing),
           listing,
         },
       });
