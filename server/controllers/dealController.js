@@ -223,11 +223,14 @@ export const handleDealWebhookEvent = async ({ eventType, paymentEntity, orderEn
   if (!target) return { handled: false, notFound: true };
 
   if (eventType === "payment.captured" && paymentEntity) {
-    if (
-      paymentEntity.status &&
-      paymentEntity.status !== "captured"
-    ) {
+    if (paymentEntity.status && paymentEntity.status !== "captured") {
       return { handled: true, ignored: true };
+    }
+    if (paymentEntity.currency && paymentEntity.currency !== "INR") {
+      throw Object.assign(new Error("Webhook payment currency mismatch."), {
+        status: 400,
+        code: "WEBHOOK_CURRENCY_MISMATCH",
+      });
     }
     const expectedPaise = Math.round(target.agreedPrice * 100);
     if (paymentEntity.amount !== undefined && Number(paymentEntity.amount) !== expectedPaise) {
@@ -272,7 +275,12 @@ export const dealRazorpayWebhook = async (req, res) => {
       return sendError(res, 400, "INVALID_WEBHOOK_SIGNATURE", "Invalid webhook signature.");
     }
 
-    const payload = JSON.parse(rawBody.toString("utf8"));
+    let payload;
+    try {
+      payload = JSON.parse(rawBody.toString("utf8"));
+    } catch {
+      return sendError(res, 400, "INVALID_WEBHOOK_PAYLOAD", "Invalid webhook JSON payload.");
+    }
     const eventType = payload?.event || "";
     const paymentEntity = payload?.payload?.payment?.entity;
     const orderEntity = payload?.payload?.order?.entity;

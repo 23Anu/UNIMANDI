@@ -241,7 +241,7 @@ export const createProductSchema = z.object({
   originalPrice: z.coerce.number().positive().max(100000).optional(),
   stockCount: z.coerce.number().int().min(0).max(100000).optional(),
   unit: optionalStr(30),
-  image: optionalStr(2000),
+  image: imageUrlSchema.optional().or(z.literal("")),
   description: optionalStr(1000),
 });
 

@@ -64,18 +64,17 @@ export const dealRepo = {
 
       const chat = chatRes.rows[0];
 
-      // 3. Determine agreed price
+      // 3. Determine agreed price from stored server offer/listing state (never untrusted body)
       const offerRes = await client.query(
-        "SELECT amount FROM offers WHERE chat_id = $1 ORDER BY created_at DESC LIMIT 1",
+        "SELECT amount FROM offers WHERE chat_id = $1 AND status IN ('accepted', 'pending') ORDER BY created_at DESC LIMIT 1",
         [chat.id]
       );
-      const finalAmount = agreedPrice
-        ? Number(agreedPrice)
-        : chat.final_amount
-          ? Number(chat.final_amount)
-          : offerRes.rows[0]?.amount
-            ? Number(offerRes.rows[0].amount)
-            : Number(listing.price);
+      const finalAmount = chat.final_amount
+        ? Number(chat.final_amount)
+        : offerRes.rows[0]?.amount
+          ? Number(offerRes.rows[0].amount)
+          : Number(listing.price);
+      void agreedPrice;
 
       // 4. Lock or create deal row
       let dealRes = await client.query(

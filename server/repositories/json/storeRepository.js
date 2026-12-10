@@ -199,6 +199,9 @@ export const storeRepo = {
     razorpayOrderId = null,
     paymentId = "",
     eventId = null,
+    paidAmountPaise = null,
+    currency = null,
+    paymentStatus = null,
     note = "Payment verified",
   }) {
     return withStoreLock(async () => {
@@ -217,6 +220,19 @@ export const storeRepo = {
 
       if (!order) {
         throw new RepoError(404, "ORDER_NOT_FOUND", "Order not found.");
+      }
+
+      if (currency && currency !== "INR") {
+        throw new RepoError(400, "WEBHOOK_CURRENCY_MISMATCH", "Payment currency does not match INR.");
+      }
+      if (paidAmountPaise !== null && paidAmountPaise !== undefined) {
+        const expectedPaise = Math.round(Number(order.totalAmount || 0) * 100);
+        if (Number(paidAmountPaise) !== expectedPaise) {
+          throw new RepoError(400, "WEBHOOK_AMOUNT_MISMATCH", "Webhook payment amount does not match order total.");
+        }
+      }
+      if (paymentStatus && paymentStatus !== "captured") {
+        throw new RepoError(409, "PAYMENT_NOT_CAPTURED", `Payment status is "${paymentStatus}".`);
       }
 
       if (["paid", "ready", "picked_up", "Ready for Pickup", "Picked Up / Completed"].includes(order.status)) {

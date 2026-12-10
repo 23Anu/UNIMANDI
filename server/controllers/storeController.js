@@ -207,13 +207,21 @@ export const razorpayWebhook = async (req, res) => {
       return sendError(res, 400, "INVALID_WEBHOOK_SIGNATURE", "Invalid webhook signature.");
     }
 
-    const payload = JSON.parse(rawBody.toString("utf8"));
+    let payload;
+    try {
+      payload = JSON.parse(rawBody.toString("utf8"));
+    } catch {
+      return sendError(res, 400, "INVALID_WEBHOOK_PAYLOAD", "Invalid webhook JSON payload.");
+    }
     const eventType = payload?.event || "";
     const paymentEntity = payload?.payload?.payment?.entity;
     const orderEntity = payload?.payload?.order?.entity;
 
     const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || null;
     const paymentId = paymentEntity?.id || "";
+    const paidAmountPaise = paymentEntity?.amount ?? orderEntity?.amount_paid ?? null;
+    const currency = paymentEntity?.currency || orderEntity?.currency || null;
+    const paymentStatus = eventType === "payment.captured" ? paymentEntity?.status || null : null;
     const eventId =
       req.headers["x-razorpay-event-id"] ||
       `${eventType}:${paymentId || razorpayOrderId || "unknown"}`;
@@ -243,6 +251,9 @@ export const razorpayWebhook = async (req, res) => {
           razorpayOrderId,
           paymentId,
           eventId: String(eventId),
+          paidAmountPaise,
+          currency,
+          paymentStatus,
           note: `Confirmed via Razorpay webhook (${eventType})`,
         });
       } catch (storeErr) {
@@ -371,16 +382,28 @@ export const cancelOrder = async (req, res) => {
     let refundId = null;
     if (refund && existing.paymentMethod === "Razorpay" && existing.paymentId) {
       const rzp = getRazorpay();
-      if (rzp) {
-        try {
-          const refundRes = await rzp.payments.refund(existing.paymentId, {
-            amount: Math.round(existing.totalAmount * 100),
-            notes: { orderId: existing.id, reason: reason || "Merchant refund" },
-          });
-          refundId = refundRes?.id || null;
-        } catch (rzpErr) {
-          console.error("Razorpay refund warning:", rzpErr?.message || "refund error");
-        }
+      if (!rzp) {
+        return sendError(
+          res,
+          503,
+          "PAYMENT_GATEWAY_UNAVAILABLE",
+          "Cannot issue online Razorpay refund while gateway is not configured."
+        );
+      }
+      try {
+        const refundRes = await rzp.payments.refund(existing.paymentId, {
+          amount: Math.round(existing.totalAmount * 100),
+          notes: { orderId: existing.id, reason: reason || "Merchant refund" },
+        });
+        refundId = refundRes?.id || null;
+      } catch (rzpErr) {
+        console.error("Razorpay refund failed:", rzpErr?.message || "refund error");
+        return sendError(
+          res,
+          502,
+          "REFUND_FAILED",
+          "Razorpay refund failed; order status and stock were not modified."
+        );
       }
     }
 

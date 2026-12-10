@@ -435,3 +435,19 @@ BEGIN
     );
   END LOOP;
 END $$;
+
+-- ── Row-Level Security (Deny PostgREST anon/authenticated direct access) ──────
+DO $$
+DECLARE
+  t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'campuses', 'users', 'listings', 'listing_images', 'chats', 'messages',
+    'push_subscriptions', 'offers', 'deals', 'ratings', 'reports', 'blocks',
+    'store_products', 'store_orders', 'razorpay_webhook_events',
+    'store_order_items', 'wishlist_items'
+  ]
+  LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY;', t);
+  END LOOP;
+END $$;

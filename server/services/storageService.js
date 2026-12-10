@@ -16,7 +16,7 @@ const localUploadDir = path.join(__dirname, "../uploads");
  */
 export const sanitizeAndProcessImage = async (buffer) => {
   assertValidImageBuffer(buffer);
-  return sharp(buffer, { failOn: "error" })
+  return sharp(buffer, { failOn: "error", limitInputPixels: 25_000_000 })
     .rotate()
     .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 84 })
@@ -25,8 +25,9 @@ export const sanitizeAndProcessImage = async (buffer) => {
 
 export const uploadImageBuffer = async (file, userId = "anon") => {
   const sanitizedBuffer = await sanitizeAndProcessImage(file.buffer);
+  const safeUserSegment = String(userId || "anon").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
   const randomName = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}.webp`;
-  const objectPath = `listings/${userId}/${randomName}`;
+  const objectPath = `listings/${safeUserSegment}/${randomName}`;
 
   if (isSupabaseConfigured()) {
     const supabase = getSupabase();

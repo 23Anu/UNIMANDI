@@ -71,13 +71,16 @@ export const dealRepo = {
         throw new RepoError(400, "LISTING_CLOSED", "This listing is already sold or rented out.");
       }
 
-      if (agreedPrice) {
-        chat.finalAmount = Number(agreedPrice);
-      } else if (!chat.finalAmount && chat.activeOffer?.amount) {
-        chat.finalAmount = chat.activeOffer.amount;
-      } else if (!chat.finalAmount) {
-        chat.finalAmount = listing.price;
+      if (chat.activeOffer?.status === "accepted" && Number(chat.finalAmount) > 0) {
+        chat.finalAmount = Number(chat.finalAmount);
+      } else if (chat.finalAmount) {
+        chat.finalAmount = Number(chat.finalAmount);
+      } else if (chat.activeOffer?.status === "pending" && chat.activeOffer?.amount) {
+        chat.finalAmount = Number(chat.activeOffer.amount);
+      } else {
+        chat.finalAmount = Number(listing.price);
       }
+      void agreedPrice;
 
       if (!chat.dealConfirmation) {
         chat.dealConfirmation = {
