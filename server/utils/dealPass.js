@@ -60,3 +60,14 @@ export const sanitizeDealForUser = (deal, userId, chat = null) => {
     pass,
   };
 };
+
+/**
+ * Strip secret handover pass codes & payment IDs when broadcasting chat updates to shared rooms.
+ */
+export const sanitizeChatForBroadcast = (chat) => {
+  if (!chat) return null;
+  return {
+    ...chat,
+    deal: sanitizeDealForUser(chat.deal, null, chat),
+  };
+};

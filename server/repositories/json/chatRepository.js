@@ -79,6 +79,7 @@ export const chatRepo = {
     const otherUser = users.find((u) => u.id === existing.buyerId);
     return {
       ...existing,
+      deal: sanitizeDealForUser(existing.deal, sellerId, existing),
       listing,
       otherUser: toPublicChatPeer(otherUser),
       unreadCount: computeUnreadCount(existing, sellerId),
@@ -249,6 +250,9 @@ export const chatRepo = {
     const listing = listings.find((l) => l.id === chat.listingId);
     if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
       throw new RepoError(400, "LISTING_CLOSED", "Cannot make an offer on a Sold or Rented listing.");
+    }
+    if (chat.deal?.paymentStatus === "paid" || chat.deal?.paymentStatus === "redeemed") {
+      throw new RepoError(409, "DEAL_ALREADY_PAID", "Payment for this deal has already been verified.");
     }
 
     normalizeOfferExpiry(chat);

@@ -9,6 +9,7 @@ const sanitizeUser = (user) => {
     passwordHash: _pwh,
     resetToken: _rt,
     resetTokenExpiry: _rte,
+    tokenVersion: _tv,
     ...safe
   } = user;
   return safe;
@@ -101,6 +102,7 @@ export const banOrUnbanUser = async (req, res) => {
     isBanned: Boolean(isBanned),
     bannedReason: isBanned ? reason || "Suspended by campus safety moderation" : "",
     bannedAt: isBanned ? new Date().toISOString() : null,
+    tokenVersion: Number(existing.tokenVersion || 0) + 1,
   });
 
   return res.json({ success: true, user: sanitizeUser(updated) });
@@ -156,7 +158,10 @@ export const resetStoreOperatorPasscode = async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(newPasscode.trim(), 12);
-  await userRepo.updateById(merchant.id, { passwordHash });
+  await userRepo.updateById(merchant.id, {
+    passwordHash,
+    tokenVersion: Number(merchant.tokenVersion || 0) + 1,
+  });
 
   return res.json({
     success: true,

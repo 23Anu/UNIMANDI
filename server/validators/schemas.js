@@ -44,6 +44,7 @@ export const storeChangePasscodeSchema = z
 export const storeForgotPasscodeSchema = z.object({
   contactEmail: z.string().trim().email().max(150).optional().or(z.literal("")),
   note: optionalStr(400),
+  captchaToken: optionalStr(4096),
 });
 
 export const adminResetStorePasscodeSchema = z.object({

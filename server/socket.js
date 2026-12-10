@@ -4,6 +4,7 @@ import { getCorsOrigins } from "./config/env.js";
 import { AUTH_COOKIE_NAME, parseCookies, verifyJwtToken } from "./middleware/auth.js";
 import { validateChatMessageText } from "./utils/textFilter.js";
 import { sendPushToUser } from "./services/pushService.js";
+import { sanitizeChatForBroadcast } from "./utils/dealPass.js";
 
 let io = null;
 
@@ -68,6 +69,9 @@ export const initSocket = (httpServer) => {
       const authUser = await verifyJwtToken(token);
       if (!authUser.exists) {
         return next(new Error("UNAUTHORIZED: Account not found"));
+      }
+      if (authUser.isVersionRevoked) {
+        return next(new Error("UNAUTHORIZED: Session revoked"));
       }
       if (authUser.isBanned) {
         return next(new Error("FORBIDDEN: Account suspended"));
@@ -280,7 +284,7 @@ export const initSocket = (httpServer) => {
           chatId: chat.id,
           activeOffer: result.activeOffer,
           message: result.message,
-          chat: result.chat,
+          chat: sanitizeChatForBroadcast(result.chat),
         });
 
         io.to(`user_${recipientId}`).emit("offer_notification", {
@@ -359,7 +363,7 @@ export const initSocket = (httpServer) => {
           chatId: chat.id,
           activeOffer: result.activeOffer,
           message: result.message,
-          chat: result.chat,
+          chat: sanitizeChatForBroadcast(result.chat),
           finalAmount: result.finalAmount,
         });
 

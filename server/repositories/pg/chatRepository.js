@@ -385,6 +385,17 @@ export const chatRepo = {
         throw new RepoError(400, "LISTING_CLOSED", "Cannot make an offer on a Sold or Rented listing.");
       }
 
+      const dealCheck = await client.query(
+        "SELECT payment_status FROM deals WHERE chat_id = $1 LIMIT 1",
+        [chatId]
+      );
+      if (
+        dealCheck.rows[0]?.payment_status === "paid" ||
+        dealCheck.rows[0]?.payment_status === "redeemed"
+      ) {
+        throw new RepoError(409, "DEAL_ALREADY_PAID", "Payment for this deal has already been verified.");
+      }
+
       await client.query(
         "UPDATE offers SET status = 'expired' WHERE chat_id = $1 AND status = 'pending' AND expires_at <= NOW()",
         [chatId]
@@ -457,6 +468,17 @@ export const chatRepo = {
 
       if (chatRow.listing_status === "Sold" || chatRow.listing_status === "Rented Out") {
         throw new RepoError(400, "LISTING_CLOSED", "Listing is already Sold or Rented Out.");
+      }
+
+      const paidCheck = await client.query(
+        "SELECT payment_status FROM deals WHERE chat_id = $1 LIMIT 1",
+        [chatId]
+      );
+      if (
+        paidCheck.rows[0]?.payment_status === "paid" ||
+        paidCheck.rows[0]?.payment_status === "redeemed"
+      ) {
+        throw new RepoError(409, "DEAL_ALREADY_PAID", "Payment for this deal has already been verified.");
       }
 
       const offerRes = await client.query(

@@ -375,14 +375,20 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
     expect(okLogin.status).toBe(200);
     expect(okLogin.body.user.passwordHash).toBeUndefined();
 
-    // Merchant changes passcode using authenticated cookie/token
-    const merchantToken = signToken(okLogin.body.user);
+    // Merchant changes passcode using authenticated cookie from store-login
+    const merchantCookies = okLogin.headers["set-cookie"] || [];
     const updatedPass = "MerchantChangedPass_2026!";
     const changeRes = await request(app)
       .post("/api/auth/store-change-passcode")
-      .set("Authorization", `Bearer ${merchantToken}`)
+      .set("Cookie", merchantCookies)
       .send({ currentPasscode: resetPass, newPasscode: updatedPass });
     expect(changeRes.status).toBe(200);
+
+    // Pre-change cookie is immediately revoked by tokenVersion increment
+    const staleRes = await request(app)
+      .get("/api/auth/me")
+      .set("Cookie", merchantCookies);
+    expect(staleRes.status).toBe(401);
 
     const newLogin = await request(app)
       .post("/api/auth/store-login")

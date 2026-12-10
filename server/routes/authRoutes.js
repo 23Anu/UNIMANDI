@@ -10,6 +10,7 @@ import {
   logout,
 } from "../controllers/authController.js";
 import { authenticateJWT, requireRole } from "../middleware/auth.js";
+import { storePasscodeLimiter, forgotPasscodeLimiter } from "../middleware/rateLimiters.js";
 import { validate } from "../middleware/validate.js";
 import {
   googleVerifySchema,
@@ -25,9 +26,15 @@ const router = express.Router();
 router.post("/google-verify", validate({ body: googleVerifySchema }), googleVerify);
 
 // ── Store Operator Passcode Auth & Reset ─────────────────────────────────────
-router.post("/store-login", validate({ body: storeLoginSchema }), storeLogin);
+router.post(
+  "/store-login",
+  storePasscodeLimiter,
+  validate({ body: storeLoginSchema }),
+  storeLogin
+);
 router.post(
   "/store-forgot-passcode",
+  forgotPasscodeLimiter,
   validate({ body: storeForgotPasscodeSchema }),
   requestStorePasscodeReset
 );

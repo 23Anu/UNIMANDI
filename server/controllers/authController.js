@@ -25,6 +25,7 @@ const sanitizeUser = (user) => {
     passwordHash: _pwh,
     resetToken: _rt,
     resetTokenExpiry: _rte,
+    tokenVersion: _tv,
     ...safeUser
   } = user;
   return safeUser;
@@ -38,7 +39,12 @@ const timingSafeEqualString = (a, b) => {
 
 const generateToken = (user) =>
   jwt.sign(
-    { id: user.id, email: user.email, role: user.role || "student" },
+    {
+      id: user.id,
+      email: user.email,
+      role: user.role || "student",
+      tv: Number(user.tokenVersion || 0),
+    },
     getJwtSecret(),
     { expiresIn: "7d" }
   );
@@ -303,7 +309,14 @@ export const changeStorePasscode = async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(newPasscode.trim(), 12);
-  await userRepo.updateById(merchant.id, { passwordHash });
+  const nextVersion = Number(merchant.tokenVersion || 0) + 1;
+  const updatedMerchant = await userRepo.updateById(merchant.id, {
+    passwordHash,
+    tokenVersion: nextVersion,
+  });
+
+  const refreshedToken = generateToken(updatedMerchant || { ...merchant, tokenVersion: nextVersion });
+  setAuthCookie(res, refreshedToken);
 
   return res.json({
     success: true,
@@ -313,7 +326,17 @@ export const changeStorePasscode = async (req, res) => {
 
 // ─── STORE OPERATOR FORGOT PASSCODE (Queues Admin Alert) ─────────────────────
 export const requestStorePasscodeReset = async (req, res) => {
-  const { contactEmail, note } = req.body;
+  const { contactEmail, note, captchaToken } = req.body;
+  const captchaCheck = await verifyTurnstileToken(captchaToken, req.ip);
+  if (!captchaCheck.ok) {
+    return sendError(
+      res,
+      400,
+      "CAPTCHA_FAILED",
+      captchaCheck.message || "Human verification failed. Please complete the CAPTCHA challenge."
+    );
+  }
+
   const details = [
     contactEmail ? `Contact: ${contactEmail}` : null,
     note ? `Note: ${note}` : null,
