@@ -1,5 +1,6 @@
 import { chats, listings, users, saveDB } from "../../data/store.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
+import { sanitizeDealForUser } from "../../utils/dealPass.js";
 import { RepoError } from "../errors.js";
 
 const toPublicChatPeer = (user) =>
@@ -43,6 +44,7 @@ export const chatRepo = {
 
       return {
         ...c,
+        deal: sanitizeDealForUser(c.deal, userId, c),
         listing: listing || null,
         otherUser: toPublicChatPeer(otherUser),
         unreadCount: computeUnreadCount(c, userId),
@@ -113,7 +115,7 @@ export const chatRepo = {
     return chat;
   },
 
-  async getMessagesPaginated(chatId, { cursor, since, limit = 50 } = {}) {
+  async getMessagesPaginated(chatId, { cursor, since, limit = 50, forUserId = null } = {}) {
     const chat = chats.find((c) => c.id === chatId);
     if (!chat) return null;
     normalizeOfferExpiry(chat);
@@ -123,6 +125,11 @@ export const chatRepo = {
     const seller = users.find((u) => u.id === chat.sellerId);
     const allMessages = chat.messages || [];
 
+    const sanitizedChat = {
+      ...chat,
+      deal: sanitizeDealForUser(chat.deal, forUserId, chat),
+    };
+
     // Reconnect catch-up by "since" ISO timestamp
     if (since) {
       const sinceMs = new Date(since).getTime();
@@ -130,7 +137,7 @@ export const chatRepo = {
         ? allMessages.filter((m) => new Date(m.timestamp).getTime() > sinceMs)
         : allMessages;
       return {
-        chat,
+        chat: sanitizedChat,
         listing,
         buyer: toPublicChatPeer(buyer),
         seller: toPublicChatPeer(seller),
@@ -165,7 +172,7 @@ export const chatRepo = {
         : null;
 
     return {
-      chat,
+      chat: sanitizedChat,
       listing,
       buyer: toPublicChatPeer(buyer),
       seller: toPublicChatPeer(seller),
@@ -177,16 +184,19 @@ export const chatRepo = {
 
   async appendMessage(
     chatId,
-    { id, senderId, text, type = "text", offerAmount = null, status = "sent" }
+    { id, clientId = null, senderId, text, type = "text", offerAmount = null, status = "sent" }
   ) {
     const chat = chats.find((c) => c.id === chatId);
     if (!chat) return null;
 
     const cleanText = text.trim();
+    const effectiveClientId = clientId || id || null;
     const existingRecent = chat.messages.find(
       (m) =>
+        (effectiveClientId && (m.clientId === effectiveClientId || m.id === effectiveClientId)) ||
         (id && m.id === id) ||
-        (m.senderId === senderId &&
+        (!effectiveClientId &&
+          m.senderId === senderId &&
           m.text === cleanText &&
           Math.abs(new Date(m.timestamp).getTime() - Date.now()) < 3000)
     );
@@ -196,7 +206,8 @@ export const chatRepo = {
     }
 
     const newMessage = {
-      id: id || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: id || effectiveClientId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      clientId: effectiveClientId,
       senderId,
       type,
       offerAmount,
@@ -301,11 +312,15 @@ export const chatRepo = {
       throw new RepoError(404, "OFFER_NOT_FOUND", "Chat or active offer not found.");
     }
 
-    if (chat.sellerId !== responderId) {
+    if (chat.buyerId !== responderId && chat.sellerId !== responderId) {
+      throw new RepoError(403, "FORBIDDEN", "You are not a participant of this chat.");
+    }
+
+    if (chat.activeOffer.offeredBy === responderId) {
       throw new RepoError(
         403,
-        "ONLY_SELLER_CAN_RESPOND",
-        "Only the seller can accept, decline, or counter an offer."
+        "CANNOT_RESPOND_TO_OWN_OFFER",
+        "You cannot respond to your own offer. Wait for the other party to accept, decline, or counter."
       );
     }
 
@@ -332,39 +347,75 @@ export const chatRepo = {
       throw new RepoError(400, "LISTING_CLOSED", "Listing is already Sold or Rented Out.");
     }
 
-    let systemMsgText = "";
+    const partyLabel = responderId === chat.sellerId ? "Seller" : "Buyer";
+    const now = new Date();
+    let responseMsg;
+
     if (action === "accept") {
       chat.activeOffer.status = "accepted";
-      chat.finalAmount = chat.activeOffer.amount;
-      systemMsgText = `🎉 Final Price Agreed: ₹${chat.activeOffer.amount.toLocaleString("en-IN")} accepted by ${responderName || "Seller"}! Both parties can now Lock Deal.`;
+      chat.finalAmount = Number(chat.activeOffer.amount);
+      chat.deal = {
+        ...(chat.deal || {}),
+        buyerId: chat.buyerId,
+        sellerId: chat.sellerId,
+        agreedPrice: chat.finalAmount,
+        paymentStatus: chat.deal?.paymentStatus || "unpaid",
+      };
+      responseMsg = {
+        id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        senderId: "system",
+        type: "system",
+        status: "sent",
+        readAt: null,
+        text: `🎉 Final Price Agreed: ₹${chat.finalAmount.toLocaleString("en-IN")} accepted by ${responderName || partyLabel}! Buyer can now complete verified payment.`,
+        timestamp: now.toISOString(),
+      };
     } else if (action === "decline") {
       chat.activeOffer.status = "declined";
-      systemMsgText = `❌ Offer of ₹${chat.activeOffer.amount.toLocaleString("en-IN")} was declined.`;
+      responseMsg = {
+        id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        senderId: "system",
+        type: "system",
+        status: "sent",
+        readAt: null,
+        text: `❌ Offer of ₹${Number(chat.activeOffer.amount).toLocaleString("en-IN")} was declined by ${responderName || partyLabel}.`,
+        timestamp: now.toISOString(),
+      };
     } else if (action === "counter") {
       const numCounter = Number(counterAmount);
       const maxBound = listing?.price ? Math.max(Number(listing.price) * 5, 500000) : 500000;
       if (!Number.isFinite(numCounter) || numCounter < 1 || numCounter > maxBound) {
         throw new RepoError(400, "INVALID_OFFER_AMOUNT", "Invalid counter-offer amount.");
       }
-      chat.activeOffer.status = "countered";
-      chat.activeOffer.counterAmount = numCounter;
-      chat.finalAmount = numCounter;
-      chat.activeOffer.note = note || "";
-      systemMsgText = `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || "Seller"}${note ? ` ("${note}")` : ""}.`;
+      const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+      chat.activeOffer = {
+        amount: numCounter,
+        offeredBy: responderId,
+        status: "pending",
+        counterAmount: numCounter,
+        isFinalPrice: false,
+        note: note || "",
+        createdAt: now.toISOString(),
+        expiresAt,
+      };
+      responseMsg = {
+        id: `msg_offer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        senderId: responderId,
+        type: "offer",
+        offerAmount: numCounter,
+        isFinalPrice: false,
+        note: note || "",
+        status: "sent",
+        readAt: null,
+        text: note
+          ? `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || partyLabel} ("${note}")`
+          : `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || partyLabel}`,
+        timestamp: now.toISOString(),
+      };
     }
 
-    const responseMsg = {
-      id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      senderId: "system",
-      type: "system",
-      status: "sent",
-      readAt: null,
-      text: systemMsgText,
-      timestamp: new Date().toISOString(),
-    };
-
     chat.messages.push(responseMsg);
-    chat.updatedAt = new Date().toISOString();
+    chat.updatedAt = now.toISOString();
     saveDB();
 
     return {

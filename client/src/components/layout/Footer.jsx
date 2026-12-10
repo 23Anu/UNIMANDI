@@ -10,8 +10,12 @@ export const Footer = () => {
           <div>
             <div className="flex items-center gap-2.5 mb-2.5">
               <img
-                src="/logo.png"
+                src="/logo-96.webp"
                 alt="UNIMANDI"
+                width="32"
+                height="32"
+                loading="lazy"
+                decoding="async"
                 className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 border border-slate-200 shadow-2xs"
               />
               <div className="flex items-center gap-2">

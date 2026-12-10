@@ -135,10 +135,10 @@ export const chatApi = {
       method: "POST",
       body: JSON.stringify({}),
     }),
-  sendMessage: (chatId, { id, text, type = "text", offerAmount = null }) =>
+  sendMessage: (chatId, { id, clientId, text, type = "text", offerAmount = null }) =>
     request(`/chats/${chatId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ id, text, type, offerAmount }),
+      body: JSON.stringify({ id, clientId: clientId || id, text, type, offerAmount }),
     }),
   makeOffer: (chatId, { amount, note, isFinalPrice = false }) =>
     request(`/chats/${chatId}/offer`, {
@@ -167,12 +167,27 @@ export const pushApi = {
     }),
 };
 
-// 4. Two-Sided Deals API
+// 4. Two-Sided Deals, Verified Payment & Single-Use Handover Pass API
 export const dealApi = {
   confirmDeal: (listingId, payload = {}) =>
     request(`/deals/${listingId}/confirm`, {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+  createPaymentOrder: (chatId, { buyAtOriginalPrice = false } = {}) =>
+    request(`/deals/${chatId}/create-payment-order`, {
+      method: "POST",
+      body: JSON.stringify({ buyAtOriginalPrice: Boolean(buyAtOriginalPrice) }),
+    }),
+  verifyPayment: (chatId, { razorpayOrderId, razorpayPaymentId, razorpaySignature }) =>
+    request(`/deals/${chatId}/verify-payment`, {
+      method: "POST",
+      body: JSON.stringify({ razorpayOrderId, razorpayPaymentId, razorpaySignature }),
+    }),
+  redeemPass: (chatId, { passCode }) =>
+    request(`/deals/${chatId}/redeem`, {
+      method: "POST",
+      body: JSON.stringify({ passCode }),
     }),
 };
 

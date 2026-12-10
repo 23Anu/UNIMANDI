@@ -1,5 +1,6 @@
 import { query, withTransaction } from "../../config/pg.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
+import { sanitizeDealForUser } from "../../utils/dealPass.js";
 import { isUuid } from "../../utils/uuid.js";
 import { RepoError } from "../errors.js";
 
@@ -18,6 +19,7 @@ const toPublicChatPeer = (row, prefix) =>
 
 const mapMessageRow = (m) => ({
   id: m.id,
+  clientId: m.client_id || null,
   senderId: m.is_system ? "system" : m.sender_id,
   type: m.type,
   offerAmount: m.offer_amount !== null ? Number(m.offer_amount) : null,
@@ -28,6 +30,29 @@ const mapMessageRow = (m) => ({
   readAt: m.read_at instanceof Date ? m.read_at.toISOString() : m.read_at || null,
   timestamp: m.created_at instanceof Date ? m.created_at.toISOString() : m.created_at,
 });
+
+const mapPgDealRow = (deal) =>
+  deal
+    ? {
+        buyerId: deal.buyer_id,
+        sellerId: deal.seller_id,
+        agreedPrice: deal.agreed_price !== null ? Number(deal.agreed_price) : null,
+        paymentStatus: deal.payment_status || "unpaid",
+        razorpayOrderId: deal.razorpay_order_id || null,
+        paidAt: deal.paid_at instanceof Date ? deal.paid_at.toISOString() : deal.paid_at || null,
+        passCode: deal.pass_code || null,
+        passStatus: deal.pass_status || null,
+        passIssuedAt:
+          deal.pass_issued_at instanceof Date
+            ? deal.pass_issued_at.toISOString()
+            : deal.pass_issued_at || null,
+        qrDataPayload: deal.qr_data_payload || null,
+        redeemedAt:
+          deal.redeemed_at instanceof Date
+            ? deal.redeemed_at.toISOString()
+            : deal.redeemed_at || null,
+      }
+    : null;
 
 const hydrateChatRow = async (chatRow, forUserId = null) => {
   if (!chatRow) return null;
@@ -72,6 +97,11 @@ const hydrateChatRow = async (chatRow, forUserId = null) => {
           expiresAt: offer.expires_at instanceof Date ? offer.expires_at.toISOString() : offer.expires_at,
         }
       : null,
+    deal: deal ? sanitizeDealForUser(mapPgDealRow(deal), forUserId, {
+      buyerId: chatRow.buyer_id,
+      sellerId: chatRow.seller_id,
+      finalAmount: chatRow.final_amount !== null ? Number(chatRow.final_amount) : null,
+    }) : null,
     dealConfirmation: deal
       ? {
           buyerConfirmed: Boolean(deal.buyer_confirmed),
@@ -130,13 +160,13 @@ export const chatRepo = {
     );
   },
 
-  async findById(id) {
+  async findById(id, forUserId = null) {
     if (!id) return null;
     const res = await query(
       `SELECT * FROM chats WHERE ${isUuid(id) ? "id = $1" : "external_id = $1"} LIMIT 1`,
       [id]
     );
-    return hydrateChatRow(res.rows[0]);
+    return hydrateChatRow(res.rows[0], forUserId);
   },
 
   async findByListingAndParticipants(listingId, buyerId, sellerId) {
@@ -144,7 +174,7 @@ export const chatRepo = {
       "SELECT * FROM chats WHERE listing_id = $1 AND buyer_id = $2 AND seller_id = $3 LIMIT 1",
       [listingId, buyerId, sellerId]
     );
-    return hydrateChatRow(res.rows[0]);
+    return hydrateChatRow(res.rows[0], buyerId);
   },
 
   async findExistingSellerInquiry(listingId, sellerId) {
@@ -167,7 +197,7 @@ export const chatRepo = {
   },
 
   async createChat({ listingId, buyerId, sellerId, initialMessage }) {
-    return withTransaction(async (client) => {
+    const chatRow = await withTransaction(async (client) => {
       const chatRes = await client.query(
         `INSERT INTO chats (listing_id, buyer_id, seller_id)
          VALUES ($1, $2, $3)
@@ -175,24 +205,25 @@ export const chatRepo = {
          RETURNING *`,
         [listingId, buyerId, sellerId]
       );
-      const chatRow = chatRes.rows[0];
+      const created = chatRes.rows[0];
       const existingMsgs = await client.query(
         "SELECT id FROM messages WHERE chat_id = $1 LIMIT 1",
-        [chatRow.id]
+        [created.id]
       );
       if (existingMsgs.rowCount === 0) {
         await client.query(
           `INSERT INTO messages (chat_id, sender_id, is_system, type, text, status)
            VALUES ($1, $2, FALSE, 'text', $3, 'sent')`,
-          [chatRow.id, buyerId, initialMessage]
+          [created.id, buyerId, initialMessage]
         );
       }
-      return hydrateChatRow(chatRow);
+      return created;
     });
+    return hydrateChatRow(chatRow, buyerId);
   },
 
-  async getMessagesPaginated(chatId, { cursor, since, limit = 50 } = {}) {
-    const chat = await this.findById(chatId);
+  async getMessagesPaginated(chatId, { cursor, since, limit = 50, forUserId = null } = {}) {
+    const chat = await this.findById(chatId, forUserId);
     if (!chat) return null;
 
     let messages;
@@ -275,25 +306,38 @@ export const chatRepo = {
 
   async appendMessage(
     chatId,
-    { id, senderId, text, type = "text", offerAmount = null, status = "sent" }
+    { id, clientId = null, senderId, text, type = "text", offerAmount = null, status = "sent" }
   ) {
     const cleanText = text.trim();
+    const effectiveClientId = clientId || id || null;
     const res = await withTransaction(async (client) => {
       const recent = await client.query(
         `SELECT * FROM messages
-         WHERE chat_id = $1 AND (id::text = $4 OR (sender_id = $2 AND text = $3 AND created_at > NOW() - INTERVAL '3 seconds'))
+         WHERE chat_id = $1 AND (
+           ($4 <> '' AND (client_id = $4 OR id::text = $4))
+           OR ($4 = '' AND sender_id = $2 AND text = $3 AND created_at > NOW() - INTERVAL '3 seconds')
+         )
          LIMIT 1`,
-        [chatId, senderId, cleanText, id || ""]
+        [chatId, senderId, cleanText, effectiveClientId || ""]
       );
       if (recent.rows[0]) {
         return { deduplicated: true, row: recent.rows[0] };
       }
 
       const ins = await client.query(
-        `INSERT INTO messages (id, chat_id, sender_id, is_system, type, text, offer_amount, status)
-         VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, FALSE, $4, $5, $6, $7)
+        `INSERT INTO messages (id, client_id, chat_id, sender_id, is_system, type, text, offer_amount, status)
+         VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, FALSE, $5, $6, $7, $8)
          RETURNING *`,
-        [isUuid(id) ? id : null, chatId, senderId, type, cleanText, offerAmount, status]
+        [
+          isUuid(id) ? id : null,
+          effectiveClientId,
+          chatId,
+          senderId,
+          type,
+          cleanText,
+          offerAmount,
+          status,
+        ]
       );
       await client.query("UPDATE chats SET updated_at = NOW() WHERE id = $1", [chatId]);
       return { deduplicated: false, row: ins.rows[0] };
@@ -407,12 +451,8 @@ export const chatRepo = {
       const chatRow = chatRes.rows[0];
       if (!chatRow) throw new RepoError(404, "CHAT_NOT_FOUND", "Chat not found.");
 
-      if (chatRow.seller_id !== responderId) {
-        throw new RepoError(
-          403,
-          "ONLY_SELLER_CAN_RESPOND",
-          "Only the seller can accept, decline, or counter an offer."
-        );
+      if (chatRow.buyer_id !== responderId && chatRow.seller_id !== responderId) {
+        throw new RepoError(403, "FORBIDDEN", "You are not a participant of this chat.");
       }
 
       if (chatRow.listing_status === "Sold" || chatRow.listing_status === "Rented Out") {
@@ -425,6 +465,14 @@ export const chatRepo = {
       );
       const offer = offerRes.rows[0];
       if (!offer) throw new RepoError(404, "OFFER_NOT_FOUND", "Active offer not found.");
+
+      if (offer.offered_by === responderId) {
+        throw new RepoError(
+          403,
+          "CANNOT_RESPOND_TO_OWN_OFFER",
+          "You cannot respond to your own offer. Wait for the other party to accept, decline, or counter."
+        );
+      }
 
       if (offer.status === "pending" && offer.expires_at && new Date(offer.expires_at).getTime() <= Date.now()) {
         await client.query("UPDATE offers SET status = 'expired' WHERE id = $1", [offer.id]);
@@ -439,18 +487,39 @@ export const chatRepo = {
         throw new RepoError(400, "OFFER_NOT_PENDING", "This offer has already been resolved.");
       }
 
-      let systemMsgText = "";
+      const partyLabel = responderId === chatRow.seller_id ? "Seller" : "Buyer";
+      let insMsg;
+
       if (action === "accept") {
+        const agreedAmt = Number(offer.amount);
         await client.query("UPDATE offers SET status = 'accepted' WHERE id = $1", [offer.id]);
         await client.query("UPDATE chats SET final_amount = $1, updated_at = NOW() WHERE id = $2", [
-          offer.amount,
+          agreedAmt,
           chatId,
         ]);
-        systemMsgText = `🎉 Final Price Agreed: ₹${Number(offer.amount).toLocaleString("en-IN")} accepted by ${responderName || "Seller"}! Both parties can now Lock Deal.`;
+        await client.query(
+          `INSERT INTO deals (chat_id, listing_id, buyer_id, seller_id, agreed_price)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (chat_id) DO UPDATE SET agreed_price = EXCLUDED.agreed_price`,
+          [chatId, chatRow.listing_id, chatRow.buyer_id, chatRow.seller_id, agreedAmt]
+        );
+        const sysText = `🎉 Final Price Agreed: ₹${agreedAmt.toLocaleString("en-IN")} accepted by ${responderName || partyLabel}! Buyer can now complete verified payment.`;
+        insMsg = await client.query(
+          `INSERT INTO messages (chat_id, sender_id, is_system, type, text, status)
+           VALUES ($1, NULL, TRUE, 'system', $2, 'sent')
+           RETURNING *`,
+          [chatId, sysText]
+        );
       } else if (action === "decline") {
         await client.query("UPDATE offers SET status = 'declined' WHERE id = $1", [offer.id]);
         await client.query("UPDATE chats SET updated_at = NOW() WHERE id = $1", [chatId]);
-        systemMsgText = `❌ Offer of ₹${Number(offer.amount).toLocaleString("en-IN")} was declined.`;
+        const sysText = `❌ Offer of ₹${Number(offer.amount).toLocaleString("en-IN")} was declined by ${responderName || partyLabel}.`;
+        insMsg = await client.query(
+          `INSERT INTO messages (chat_id, sender_id, is_system, type, text, status)
+           VALUES ($1, NULL, TRUE, 'system', $2, 'sent')
+           RETURNING *`,
+          [chatId, sysText]
+        );
       } else if (action === "counter") {
         const numCounter = Number(counterAmount);
         const maxBound = chatRow.listing_price
@@ -460,22 +529,26 @@ export const chatRepo = {
           throw new RepoError(400, "INVALID_OFFER_AMOUNT", "Invalid counter-offer amount.");
         }
         await client.query(
-          "UPDATE offers SET status = 'countered', counter_amount = $1, note = $2 WHERE id = $3",
-          [numCounter, note || "", offer.id]
+          "UPDATE offers SET status = 'countered', counter_amount = $1 WHERE id = $2",
+          [numCounter, offer.id]
         );
-        await client.query("UPDATE chats SET final_amount = $1, updated_at = NOW() WHERE id = $2", [
-          numCounter,
-          chatId,
-        ]);
-        systemMsgText = `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || "Seller"}${note ? ` ("${note}")` : ""}.`;
+        await client.query(
+          `INSERT INTO offers (chat_id, offered_by, amount, counter_amount, status, is_final_price, note, expires_at)
+           VALUES ($1, $2, $3, $3, 'pending', FALSE, $4, NOW() + INTERVAL '24 hours')`,
+          [chatId, responderId, numCounter, note || ""]
+        );
+        await client.query("UPDATE chats SET updated_at = NOW() WHERE id = $1", [chatId]);
+        const counterMsgText = note
+          ? `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || partyLabel} ("${note}")`
+          : `🔄 Counter-offer proposed: ₹${numCounter.toLocaleString("en-IN")} by ${responderName || partyLabel}`;
+        insMsg = await client.query(
+          `INSERT INTO messages (chat_id, sender_id, is_system, type, text, offer_amount, is_final_price, note, status)
+           VALUES ($1, $2, FALSE, 'offer', $3, $4, FALSE, $5, 'sent')
+           RETURNING *`,
+          [chatId, responderId, counterMsgText, numCounter, note || ""]
+        );
       }
 
-      const insMsg = await client.query(
-        `INSERT INTO messages (chat_id, sender_id, is_system, type, text, status)
-         VALUES ($1, NULL, TRUE, 'system', $2, 'sent')
-         RETURNING *`,
-        [chatId, systemMsgText]
-      );
       return insMsg.rows[0];
     });
 

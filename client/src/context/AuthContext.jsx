@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { authApi, userApi } from "../services/api";
-import { connectSocket, resetSocket, registerUserSocket } from "../services/socket";
+import { resetSocket } from "../services/socket";
 import { trackOncePerUser } from "../utils/analytics";
 
 const AuthContext = createContext();
@@ -56,21 +56,13 @@ export const AuthProvider = ({ children }) => {
     }
   }, [meQuery.isSuccess, meQuery.isError, meQuery.data]);
 
-  // Sync user state and authenticated socket connection
+  // Sync user state cleanly; ChatContext owns the authenticated socket lifecycle per user session
   useEffect(() => {
     try {
       if (currentUser) {
         sessionStorage.setItem("unimandi_session_user", JSON.stringify(currentUser));
         setNeedsProfileSetup(!currentUser.isProfileComplete);
-
-        const socket = connectSocket();
-        socket.on("connect", registerUserSocket);
-        if (socket.connected) {
-          registerUserSocket();
-        }
-        return () => {
-          socket.off("connect", registerUserSocket);
-        };
+        return undefined;
       }
       sessionStorage.removeItem("unimandi_session_user");
       setNeedsProfileSetup(false);

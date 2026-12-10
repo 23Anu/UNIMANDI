@@ -178,6 +178,7 @@ CREATE INDEX IF NOT EXISTS idx_chats_participants ON chats(buyer_id, seller_id, 
 CREATE TABLE IF NOT EXISTS messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   external_id TEXT UNIQUE,
+  client_id TEXT,
   chat_id UUID NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
   sender_id UUID REFERENCES users(id) ON DELETE SET NULL,
   is_system BOOLEAN NOT NULL DEFAULT FALSE,
@@ -192,8 +193,12 @@ CREATE TABLE IF NOT EXISTS messages (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS client_id TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_messages_chat_created
   ON messages(chat_id, created_at ASC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_messages_chat_client_id
+  ON messages(chat_id, client_id) WHERE client_id IS NOT NULL;
 
 -- ── 6b. Web Push Subscriptions ───────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -225,7 +230,7 @@ CREATE TABLE IF NOT EXISTS offers (
 
 CREATE INDEX IF NOT EXISTS idx_offers_chat_status ON offers(chat_id, status, created_at DESC);
 
--- ── 8. Deals (Two-Sided Lock) ────────────────────────────────────────────────
+-- ── 8. Deals (Two-Sided Lock & Verified Handover Pass) ─────────────────────────
 CREATE TABLE IF NOT EXISTS deals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   chat_id UUID NOT NULL UNIQUE REFERENCES chats(id) ON DELETE CASCADE,
@@ -233,12 +238,35 @@ CREATE TABLE IF NOT EXISTS deals (
   buyer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   agreed_price INTEGER NOT NULL CHECK (agreed_price > 0),
+  payment_status TEXT NOT NULL DEFAULT 'unpaid',
+  razorpay_order_id TEXT UNIQUE,
+  razorpay_payment_id TEXT,
+  paid_at TIMESTAMPTZ,
+  pass_code TEXT UNIQUE,
+  pass_code_hash TEXT UNIQUE,
+  pass_status TEXT,
+  pass_issued_at TIMESTAMPTZ,
+  qr_data_payload TEXT,
+  redeemed_at TIMESTAMPTZ,
+  redeemed_by UUID REFERENCES users(id) ON DELETE SET NULL,
   buyer_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
   seller_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
   completed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid';
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT UNIQUE;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS pass_code TEXT UNIQUE;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS pass_code_hash TEXT UNIQUE;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS pass_status TEXT;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS pass_issued_at TIMESTAMPTZ;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS qr_data_payload TEXT;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS redeemed_at TIMESTAMPTZ;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS redeemed_by UUID REFERENCES users(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_deals_listing_id ON deals(listing_id);
 
@@ -345,8 +373,12 @@ CREATE TABLE IF NOT EXISTS razorpay_webhook_events (
   event_id TEXT PRIMARY KEY,
   event_type TEXT NOT NULL,
   order_id UUID REFERENCES store_orders(id) ON DELETE SET NULL,
+  deal_id UUID REFERENCES deals(id) ON DELETE SET NULL,
   processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE razorpay_webhook_events
+  ADD COLUMN IF NOT EXISTS deal_id UUID REFERENCES deals(id) ON DELETE SET NULL;
 
 -- ── 14. SAC Store Order Items ────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS store_order_items (

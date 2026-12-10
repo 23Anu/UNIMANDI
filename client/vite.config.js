@@ -1,6 +1,21 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const sharedProxy = {
+  '/api': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+  },
+  '/uploads': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+  },
+};
+
+const sharedHeaders = {
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -20,18 +35,13 @@ export default defineConfig({
     host: true,
     port: 3000,
     allowedHosts: true,
-    headers: {
-      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-    },
-    proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-      },
-      '/uploads': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-      },
-    },
+    headers: sharedHeaders,
+    proxy: sharedProxy,
+  },
+  preview: {
+    host: true,
+    port: 4173,
+    headers: sharedHeaders,
+    proxy: sharedProxy,
   },
 });

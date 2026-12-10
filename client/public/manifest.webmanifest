@@ -11,14 +11,14 @@
   "categories": ["shopping", "education", "social"],
   "icons": [
     {
-      "src": "/logo.png",
-      "sizes": "192x192",
+      "src": "/logo-96.png",
+      "sizes": "96x96",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/logo.png",
-      "sizes": "512x512",
+      "src": "/logo-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     }

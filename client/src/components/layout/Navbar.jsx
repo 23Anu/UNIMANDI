@@ -50,8 +50,11 @@ export const Navbar = ({
           {/* Logo & Campus Tag */}
           <Link to="/" className="flex items-center gap-2.5 group min-h-[44px]">
             <img
-              src="/logo.png"
+              src="/logo-96.webp"
               alt="UNIMANDI Logo"
+              width="40"
+              height="40"
+              decoding="async"
               className="w-10 h-10 object-contain rounded-xl shadow-xs border border-slate-200/80 bg-white p-0.5 group-hover:scale-105 transition-transform"
             />
             <div>

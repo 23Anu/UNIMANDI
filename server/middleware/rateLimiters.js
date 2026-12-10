@@ -9,19 +9,20 @@ const rateLimitHandler = (message) => (_req, res) =>
   });
 
 export const globalIpLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: 60 * 1000,
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
-  handler: rateLimitHandler("Too many requests from this IP, please try again after 15 minutes."),
+  handler: rateLimitHandler("Too many requests from this IP, please try again after 1 minute."),
 });
 
 export const authIpLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: 2 * 60 * 1000,
   max: 40,
+  skip: (req) => req.path === "/me",
   standardHeaders: true,
   legacyHeaders: false,
-  handler: rateLimitHandler("Too many authentication attempts, please try again later."),
+  handler: rateLimitHandler("Too many authentication attempts, please try again after 2 minutes."),
 });
 
 const userKeyGenerator = (req) => req.user?.id || ipKeyGenerator(req.ip);

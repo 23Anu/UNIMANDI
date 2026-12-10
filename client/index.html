@@ -2,22 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo.png" />
-    <link rel="apple-touch-icon" href="/logo.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/logo-96.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/logo-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#1B2A47" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>UNIMANDI — Buy • Sell • Rent • Connect | Campus Marketplace</title>
     <meta name="description" content="UNIMANDI — Buy • Sell • Rent • Connect. A trusted peer-to-peer campus marketplace for college students to rent, sell, and discover academic resources, electronics, and books." />
-    
-    <!-- Google Fonts: Poppins / Plus Jakarta Sans (Headings) & Inter (Body) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Non-blocking Google Fonts (lean weights, optional display to prevent layout thrash) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Poppins:wght@700;800&display=optional"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Poppins:wght@700;800&display=optional"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body class="bg-[#FDFDFB] text-[#1B2A47] font-sans antialiased selection:bg-[#FF8A2A] selection:text-white min-h-screen">
     <div id="root"></div>
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -176,6 +176,7 @@ export const startChatSchema = z.object({
 
 export const sendMessageSchema = z.object({
   id: optionalStr(120),
+  clientId: optionalStr(120),
   text: nonEmptyStr(2000),
   type: z.enum(["text", "offer", "system"]).optional().default("text"),
   offerAmount: z.coerce.number().positive().max(500000).nullable().optional(),
@@ -203,9 +204,27 @@ export const dealListingParamSchema = z.object({
   listingId: nonEmptyStr(120),
 });
 
+export const dealChatParamSchema = z.object({
+  chatId: nonEmptyStr(120),
+});
+
 export const confirmDealSchema = z.object({
   chatId: optionalStr(120),
   agreedPrice: z.coerce.number().positive().max(500000).nullable().optional(),
+});
+
+export const verifyDealPaymentSchema = z.object({
+  razorpayOrderId: nonEmptyStr(150),
+  razorpayPaymentId: nonEmptyStr(150),
+  razorpaySignature: nonEmptyStr(300),
+});
+
+export const createDealPaymentOrderSchema = z.object({
+  buyAtOriginalPrice: z.boolean().optional().default(false),
+});
+
+export const redeemDealPassSchema = z.object({
+  passCode: nonEmptyStr(160),
 });
 
 // ─── Store Schemas ───────────────────────────────────────────────────────────

@@ -2,7 +2,7 @@ const SUPABASE_TRANSFORM_ENABLED = import.meta.env.VITE_SUPABASE_IMAGE_TRANSFORM
 
 /**
  * Rewrite Supabase Storage public URLs to Supabase Image Transformation CDN
- * when enabled, and append responsive width/quality hints for Unsplash URLs.
+ * when enabled, and enforce compact responsive width/quality for Unsplash URLs.
  */
 export const getOptimizedImageUrl = (url, { width = 640, quality = 80 } = {}) => {
   if (!url || typeof url !== "string") return url;
@@ -16,9 +16,17 @@ export const getOptimizedImageUrl = (url, { width = 640, quality = 80 } = {}) =>
     return `${transformed}${sep}width=${width}&quality=${quality}`;
   }
 
-  if (url.includes("images.unsplash.com") && !url.includes("w=")) {
-    const sep = url.includes("?") ? "&" : "?";
-    return `${url}${sep}w=${width}&q=${quality}&auto=format&fit=crop`;
+  if (url.includes("images.unsplash.com")) {
+    try {
+      const parsed = new URL(url);
+      parsed.searchParams.set("w", String(width));
+      parsed.searchParams.set("q", String(quality));
+      parsed.searchParams.set("auto", "format");
+      parsed.searchParams.set("fit", "crop");
+      return parsed.toString();
+    } catch {
+      return url;
+    }
   }
 
   return url;

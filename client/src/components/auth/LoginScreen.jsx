@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { listingsApi } from "../../services/api";
-import { Badge, Card, Skeleton } from "../ui";
+import { getOptimizedImageUrl } from "../../utils/imageUrl";
+import { Badge, Card } from "../ui";
 
 const HOW_IT_WORKS = [
   {
@@ -147,8 +148,11 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
       <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3 border-b border-slate-200/70">
         <div className="flex items-center gap-2.5">
           <img
-            src="/logo.png"
+            src="/logo-96.webp"
             alt="UNIMANDI Logo"
+            width="40"
+            height="40"
+            decoding="async"
             className="w-10 h-10 object-contain rounded-xl shadow-xs bg-white p-0.5 border border-slate-200"
           />
           <div>
@@ -302,7 +306,10 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
         </section>
 
         {/* 3-Step Explainer */}
-        <section className="space-y-4 text-left">
+        <section
+          className="space-y-4 text-left"
+          style={{ contentVisibility: "auto", containIntrinsicSize: "1px 180px" }}
+        >
           <h2 className="font-heading font-bold text-lg sm:text-xl text-[#1B2A47]">
             How UniMandi Works in 3 Simple Steps
           </h2>
@@ -330,7 +337,10 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
         </section>
 
         {/* Recent Campus Listings Preview */}
-        <section className="space-y-4 text-left">
+        <section
+          className="space-y-4 text-left min-h-[300px]"
+          style={{ contentVisibility: "auto", containIntrinsicSize: "1px 320px" }}
+        >
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-heading font-bold text-lg sm:text-xl text-[#1B2A47]">
@@ -346,25 +356,31 @@ export const LoginScreen = ({ onNavigateStoreLogin }) => {
           {previewQuery.isLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Card key={i} padding="sm" className="space-y-2.5">
-                  <Skeleton className="w-full h-36 rounded-xl" />
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-4 w-1/3" />
+                <Card key={i} padding="none" className="overflow-hidden flex flex-col">
+                  <div className="aspect-[4/3] bg-slate-200/70" />
+                  <div className="p-3.5 space-y-2">
+                    <div className="h-4 w-3/4 rounded bg-slate-200/70" />
+                    <div className="h-4 w-1/3 rounded bg-slate-200/70" />
+                  </div>
                 </Card>
               ))}
             </div>
           ) : previewListings.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {previewListings.map((item) => (
+              {previewListings.map((item, idx) => (
                 <Card key={item.id} padding="none" className="overflow-hidden flex flex-col">
                   <div className="relative aspect-[4/3] bg-slate-100">
                     <img
-                      src={
+                      src={getOptimizedImageUrl(
                         item.images?.[0] ||
-                        "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80"
-                      }
+                          "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=480&auto=format&fit=crop&q=75",
+                        { width: 480, quality: 75 }
+                      )}
                       alt={item.title}
-                      loading="lazy"
+                      width="480"
+                      height="360"
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-2 left-2">

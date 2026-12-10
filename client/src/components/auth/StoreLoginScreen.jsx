@@ -78,8 +78,11 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
       <header className="w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img
-            src="/logo.png"
+            src="/logo-96.webp"
             alt="UNIMANDI Logo"
+            width="40"
+            height="40"
+            decoding="async"
             className="w-10 h-10 object-contain rounded-xl shadow-sm bg-white p-0.5 border border-slate-200"
           />
           <div>

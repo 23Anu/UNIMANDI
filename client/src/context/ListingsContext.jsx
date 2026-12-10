@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { CATEGORY_TREE } from "../data/seedListings";
 import { useAuth } from "./AuthContext";
 import { listingsApi, wishlistApi } from "../services/api";
-import { getSocket } from "../services/socket";
+import { subscribeActiveSocket } from "../services/socket";
 import { trackOncePerUser } from "../utils/analytics";
 
 const ListingsContext = createContext();
@@ -51,6 +51,7 @@ export const ListingsProvider = ({ children }) => {
         userBranch: currentUser?.branch,
         userYear: currentUser?.year,
       }),
+    enabled: Boolean(currentUser),
     staleTime: 30_000,
   });
 
@@ -169,10 +170,8 @@ export const ListingsProvider = ({ children }) => {
     updateFilterParam(DEFAULT_FILTERS);
   }, [updateFilterParam]);
 
-  // Listen for real-time listing broadcasts via Socket.io
+  // Listen for real-time listing broadcasts on whichever active authenticated socket is mounted
   useEffect(() => {
-    const socket = getSocket();
-
     const handleNewListing = (newListing) => {
       setListingsCache((prev) => {
         if (prev.some((l) => l.id === newListing.id)) return prev;
@@ -186,12 +185,27 @@ export const ListingsProvider = ({ children }) => {
       );
     };
 
-    socket.on("new_listing_posted", handleNewListing);
-    socket.on("listing_updated", handleListingUpdate);
+    let boundSocket = null;
+    const detach = (sock) => {
+      if (!sock) return;
+      sock.off("new_listing_posted", handleNewListing);
+      sock.off("listing_updated", handleListingUpdate);
+    };
+
+    const unsubscribe = subscribeActiveSocket((socket) => {
+      if (boundSocket && boundSocket !== socket) {
+        detach(boundSocket);
+      }
+      boundSocket = socket;
+      if (socket) {
+        socket.on("new_listing_posted", handleNewListing);
+        socket.on("listing_updated", handleListingUpdate);
+      }
+    });
 
     return () => {
-      socket.off("new_listing_posted", handleNewListing);
-      socket.off("listing_updated", handleListingUpdate);
+      unsubscribe();
+      detach(boundSocket);
     };
   }, [setListingsCache]);
 
@@ -265,7 +279,13 @@ export const ListingsProvider = ({ children }) => {
   const filteredListings = useMemo(() => {
     return enrichedListings
       .filter((item) => {
-        if (item.isExpired || item.isHidden) {
+        if (
+          item.isExpired ||
+          item.isHidden ||
+          item.status === "Sold" ||
+          item.status === "Rented Out" ||
+          item.status === "Sold / Rented Out"
+        ) {
           return false;
         }
         if (selectedCategory !== "All" && item.category !== selectedCategory) {

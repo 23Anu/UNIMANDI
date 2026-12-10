@@ -226,7 +226,7 @@ try {
   assert.equal(secondOfferRes._out.statusCode, 409);
   assert.equal(secondOfferRes._out.body.error.code, "PENDING_OFFER_EXISTS");
 
-  // 3e. Buyer cannot accept/decline/counter their own or pending offer (only seller can respond)
+  // 3e. Offer proposer (buyer) cannot accept/decline/counter their own offer (only the counterparty can respond)
   const buyerAcceptRes = makeRes();
   await respondOffer(
     {
@@ -237,7 +237,7 @@ try {
     buyerAcceptRes
   );
   assert.equal(buyerAcceptRes._out.statusCode, 403);
-  assert.equal(buyerAcceptRes._out.body.error.code, "ONLY_SELLER_CAN_RESPOND");
+  assert.equal(buyerAcceptRes._out.body.error.code, "CANNOT_RESPOND_TO_OWN_OFFER");
 
   // 3f. Expired offer (>24h) cannot be accepted even by seller
   const storedChat = await chatRepo.findById(chat.id);

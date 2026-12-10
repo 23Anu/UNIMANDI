@@ -28,6 +28,7 @@ try {
   process.env.RAZORPAY_WEBHOOK_SECRET = "unit_test_webhook_secret_12345";
 
   const { storeRepo, userRepo } = await import("../repositories/index.js");
+  const { razorpayService } = await import("../services/razorpayService.js");
   const {
     verifyRazorpaySignature,
     verifyRazorpayWebhookSignature,
@@ -132,18 +133,30 @@ try {
   );
 
   const validRes = makeRes();
-  await verifyPayment(
-    {
-      user: { id: student.id, role: "student" },
-      body: {
-        orderId: pendingRzpOrder.id,
-        razorpayOrderId: rzpOrderId,
-        razorpayPaymentId: validPaymentId,
-        razorpaySignature: validSig,
+  const origFetchPayment = razorpayService.fetchPayment;
+  razorpayService.fetchPayment = async () => ({
+    id: validPaymentId,
+    order_id: rzpOrderId,
+    amount: 200000,
+    currency: "INR",
+    status: "captured",
+  });
+  try {
+    await verifyPayment(
+      {
+        user: { id: student.id, role: "student" },
+        body: {
+          orderId: pendingRzpOrder.id,
+          razorpayOrderId: rzpOrderId,
+          razorpayPaymentId: validPaymentId,
+          razorpaySignature: validSig,
+        },
       },
-    },
-    validRes
-  );
+      validRes
+    );
+  } finally {
+    razorpayService.fetchPayment = origFetchPayment;
+  }
   assert.equal(validRes._out.statusCode, 200);
   const finalizedOrder = validRes._out.body.order;
   assert.equal(finalizedOrder.status, "ready");

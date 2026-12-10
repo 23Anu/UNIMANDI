@@ -4,100 +4,17 @@ import { useAuth } from "./AuthContext";
 import { useListings } from "./ListingsContext";
 import { initialUsers } from "../data/seedListings";
 import { chatApi, dealApi } from "../services/api";
-import { connectSocket, getSocket, joinChatRoom } from "../services/socket";
+import {
+  createManagedSocket,
+  disposeManagedSocket,
+  joinChatRoom,
+} from "../services/socket";
 import { trackOncePerUser } from "../utils/analytics";
 
 const ChatContext = createContext();
 const OUTBOX_STORAGE_KEY = "unimandi_chat_outbox_v1";
 
-const SEED_CHATS = [
-  {
-    id: "chat_201",
-    listingId: "item_101",
-    buyerId: "user_3",
-    sellerId: "user_1",
-    activeOffer: {
-      amount: 50,
-      offeredBy: "user_3",
-      status: "accepted",
-      counterAmount: null,
-    },
-    dealConfirmation: {
-      buyerConfirmed: true,
-      sellerConfirmed: false,
-      completedAt: null,
-    },
-    messages: [
-      {
-        id: "msg_1",
-        senderId: "user_3",
-        text: "Hi Aarav, is the OS book with notes still available?",
-        timestamp: "2026-09-08T10:10:00Z",
-      },
-      {
-        id: "msg_offer_1",
-        senderId: "user_3",
-        type: "offer",
-        offerAmount: 50,
-        text: "🤝 Made an offer of ₹50/week (Listed: ₹60)",
-        timestamp: "2026-09-08T10:12:00Z",
-      },
-      {
-        id: "msg_2",
-        senderId: "user_1",
-        text: "Yes Rohan, offer accepted! You can pick it up from Hostel 4 tonight.",
-        timestamp: "2026-09-08T10:15:00Z",
-      },
-      {
-        id: "msg_3",
-        senderId: "user_3",
-        text: "Great! Can we meet near the Nescafe stall at 6 PM?",
-        timestamp: "2026-09-08T10:18:00Z",
-      },
-    ],
-    updatedAt: "2026-09-08T10:18:00Z",
-  },
-  {
-    id: "chat_202",
-    listingId: "item_102",
-    buyerId: "user_1",
-    sellerId: "user_2",
-    activeOffer: {
-      amount: 1600,
-      offeredBy: "user_1",
-      status: "pending",
-      counterAmount: null,
-    },
-    dealConfirmation: {
-      buyerConfirmed: false,
-      sellerConfirmed: false,
-      completedAt: null,
-    },
-    messages: [
-      {
-        id: "msg_201",
-        senderId: "user_1",
-        text: "Hi Priya! Is the TI-84 Graphic Calculator available for inspection?",
-        timestamp: "2026-09-08T11:00:00Z",
-      },
-      {
-        id: "msg_202",
-        senderId: "user_2",
-        text: "Hey Aarav! Yes, it is in great condition with fresh batteries. You can test it at Girls Hostel B or SAC.",
-        timestamp: "2026-09-08T11:05:00Z",
-      },
-      {
-        id: "msg_offer_202",
-        senderId: "user_1",
-        type: "offer",
-        offerAmount: 1600,
-        text: "🤝 Made an offer of ₹1,600 (Listed: ₹1,800)",
-        timestamp: "2026-09-08T11:10:00Z",
-      },
-    ],
-    updatedAt: "2026-09-08T11:10:00Z",
-  }
-];
+const getMessageClientKey = (m) => m?.clientId || m?.id || null;
 
 const mergeIncomingChatMessage = (existingChats, chatId, message, chatPayload) => {
   const nextChats = [...existingChats];
@@ -109,10 +26,13 @@ const mergeIncomingChatMessage = (existingChats, chatId, message, chatPayload) =
 
   const current = nextChats[index] || {};
   const currentMessages = Array.isArray(current.messages) ? current.messages : [];
+  const incomingClientId = getMessageClientKey(message);
   const existingIdx = currentMessages.findIndex(
     (m) =>
+      (incomingClientId && (m.clientId === incomingClientId || m.id === incomingClientId)) ||
       (message?.id && m.id === message.id) ||
-      (m.senderId === message?.senderId &&
+      (!incomingClientId &&
+        m.senderId === message?.senderId &&
         m.text === message?.text &&
         Math.abs(new Date(m.timestamp || 0).getTime() - new Date(message?.timestamp || 0).getTime()) < 4000)
   );
@@ -144,16 +64,29 @@ const mergeMissedMessagesIntoChats = (existingChats, chatId, incomingMessages = 
   }
 
   const current = nextChats[index] || {};
-  const byId = new Map();
+  const mergedList = [];
+  const findExistingIdx = (msg) => {
+    const cid = getMessageClientKey(msg);
+    return mergedList.findIndex(
+      (existing) =>
+        (cid && (existing.clientId === cid || existing.id === cid)) ||
+        (msg?.id && existing.id === msg.id)
+    );
+  };
+
   for (const m of current.messages || []) {
-    if (m?.id) byId.set(m.id, m);
+    if (m) mergedList.push(m);
   }
   for (const m of incomingMessages || []) {
-    if (m?.id) {
-      byId.set(m.id, { ...(byId.get(m.id) || {}), ...m });
+    if (!m) continue;
+    const idx = findExistingIdx(m);
+    if (idx !== -1) {
+      mergedList[idx] = { ...mergedList[idx], ...m };
+    } else {
+      mergedList.push(m);
     }
   }
-  const mergedMessages = Array.from(byId.values()).sort(
+  const mergedMessages = mergedList.sort(
     (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
   );
 
@@ -170,14 +103,7 @@ export const ChatProvider = ({ children }) => {
   const { listings, updateListingStatus } = useListings();
   const queryClient = useQueryClient();
 
-  const [chats, setChats] = useState(() => {
-    try {
-      const saved = localStorage.getItem("rentify_chats_v4");
-      return saved ? JSON.parse(saved) : SEED_CHATS;
-    } catch {
-      return SEED_CHATS;
-    }
-  });
+  const [chats, setChats] = useState([]);
 
   const chatsQuery = useQuery({
     queryKey: ["chats", currentUser?.id],
@@ -187,10 +113,15 @@ export const ChatProvider = ({ children }) => {
   });
 
   useEffect(() => {
+    if (!currentUser) {
+      setChats([]);
+      setActiveChatId(null);
+      return;
+    }
     if (chatsQuery.data?.chats) {
       setChats(chatsQuery.data.chats);
     }
-  }, [chatsQuery.data]);
+  }, [currentUser, chatsQuery.data]);
 
   const [pendingOutbox, setPendingOutbox] = useState(() => {
     try {
@@ -201,22 +132,32 @@ export const ChatProvider = ({ children }) => {
     }
   });
 
-  const [activeChatId, setActiveChatId] = useState("chat_201");
+  const [activeChatId, setActiveChatId] = useState(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [dealRatingPrompt, setDealRatingPrompt] = useState(null);
   const [isTyping, setIsTyping] = useState(false);
   const [remoteTypingUser, setRemoteTypingUser] = useState(null);
-  const [connectionStatus, setConnectionStatus] = useState(() => {
-    if (typeof navigator !== "undefined" && !navigator.onLine) return "disconnected";
-    return getSocket().connected ? "connected" : "reconnecting";
-  });
+  const [connectionStatus, setConnectionStatus] = useState(() =>
+    typeof navigator !== "undefined" && !navigator.onLine ? "disconnected" : "reconnecting"
+  );
   const [chatError, setChatError] = useState(null);
 
+  const socketRef = useRef(null);
   const activeChatIdRef = useRef(activeChatId);
   const isChatOpenRef = useRef(isChatOpen);
   const chatsRef = useRef(chats);
   const outboxRef = useRef(pendingOutbox);
   const flushingRef = useRef(false);
+  const registeredUsersRef = useRef(registeredUsers);
+  const updateListingStatusRef = useRef(updateListingStatus);
+
+  useEffect(() => {
+    registeredUsersRef.current = registeredUsers;
+  }, [registeredUsers]);
+
+  useEffect(() => {
+    updateListingStatusRef.current = updateListingStatus;
+  }, [updateListingStatus]);
 
   useEffect(() => {
     activeChatIdRef.current = activeChatId;
@@ -271,9 +212,10 @@ export const ChatProvider = ({ children }) => {
           const lastSyncedMsg = [...msgs]
             .reverse()
             .find((m) => m?.timestamp && m.status !== "sending");
-          const since = lastSyncedMsg?.timestamp;
-          if (!since) return;
-          const res = await chatApi.getMessages(chat.id, { since, limit: 100 });
+          const res = await chatApi.getMessages(
+            chat.id,
+            lastSyncedMsg?.timestamp ? { since: lastSyncedMsg.timestamp, limit: 100 } : { limit: 100 }
+          );
           if (res?.messages?.length > 0 || res?.chat) {
             setChats((prev) =>
               mergeMissedMessagesIntoChats(prev, chat.id, res.messages || [], res.chat || null)
@@ -281,6 +223,23 @@ export const ChatProvider = ({ children }) => {
           }
         })
       );
+    },
+    [currentUser]
+  );
+
+  const reloadChatHistory = useCallback(
+    async (chatId) => {
+      if (!currentUser || !chatId) return;
+      try {
+        const res = await chatApi.getMessages(chatId, { limit: 100 });
+        if (res?.messages || res?.chat) {
+          setChats((prev) =>
+            mergeMissedMessagesIntoChats(prev, chatId, res.messages || [], res.chat || null)
+          );
+        }
+      } catch (err) {
+        console.warn("Could not reload chat history:", err.message);
+      }
     },
     [currentUser]
   );
@@ -294,6 +253,7 @@ export const ChatProvider = ({ children }) => {
         try {
           const res = await chatApi.sendMessage(item.chatId, {
             id: item.id,
+            clientId: item.clientId || item.id,
             text: item.text,
             type: item.type || "text",
           });
@@ -309,7 +269,7 @@ export const ChatProvider = ({ children }) => {
             setChats((prev) =>
               prev.map((c) =>
                 c.id === item.chatId
-                  ? { ...c, messages: (c.messages || []).filter((m) => m.id !== item.id) }
+                  ? { ...c, messages: (c.messages || []).filter((m) => m.id !== item.id && m.clientId !== item.clientId) }
                   : c
               )
             );
@@ -324,26 +284,40 @@ export const ChatProvider = ({ children }) => {
     }
   }, [currentUser]);
 
+  // Create authenticated socket ONCE per logged-in user inside useEffect, clean up all listeners on unmount
   useEffect(() => {
-    fetchLiveChats();
-  }, [fetchLiveChats]);
-
-  // Socket connection lifecycle, reconnect catch-up, and browser online/offline listeners
-  useEffect(() => {
-    if (!currentUser) {
+    if (!currentUser?.id) {
+      socketRef.current = null;
       setConnectionStatus("disconnected");
       return undefined;
     }
 
-    const socket = connectSocket();
+    let cancelled = false;
+    let socket = null;
+
+    const joinAllRooms = (chatList = chatsRef.current) => {
+      if (!socket) return;
+      const ids = new Set(
+        (chatList || [])
+          .filter((c) => c?.id && (c.buyerId === currentUser.id || c.sellerId === currentUser.id))
+          .map((c) => c.id)
+      );
+      if (activeChatIdRef.current) {
+        ids.add(activeChatIdRef.current);
+      }
+      ids.forEach((cid) => joinChatRoom(cid, socket));
+    };
 
     const handleConnect = async () => {
+      if (!socket || cancelled) return;
       setConnectionStatus("connected");
+      socket.emit("register_user");
+      const latestChats = await fetchLiveChats();
+      joinAllRooms(latestChats);
       if (activeChatIdRef.current) {
-        joinChatRoom(activeChatIdRef.current);
+        await reloadChatHistory(activeChatIdRef.current);
       }
       await flushOutbox();
-      const latestChats = await fetchLiveChats();
       await syncMissedMessages(latestChats);
     };
 
@@ -358,6 +332,7 @@ export const ChatProvider = ({ children }) => {
     };
 
     const handleOnline = () => {
+      if (!socket) return;
       setConnectionStatus(socket.connected ? "connected" : "reconnecting");
       if (!socket.connected) {
         socket.connect();
@@ -370,46 +345,38 @@ export const ChatProvider = ({ children }) => {
       setConnectionStatus("disconnected");
     };
 
-    if (socket.connected) {
-      setConnectionStatus("connected");
-    }
-
-    socket.on("connect", handleConnect);
-    socket.on("disconnect", handleDisconnect);
-    socket.on("connect_error", handleDisconnect);
-    socket.io?.on("reconnect_attempt", handleReconnectAttempt);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      socket.off("connect", handleConnect);
-      socket.off("disconnect", handleDisconnect);
-      socket.off("connect_error", handleDisconnect);
-      socket.io?.off("reconnect_attempt", handleReconnectAttempt);
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, [currentUser?.id, fetchLiveChats, flushOutbox, syncMissedMessages]);
-
-  // Socket.io Real-time event listeners
-  useEffect(() => {
-    const socket = getSocket();
-
-    // 1. Live Message Listener with strict deduplication
-    const handleNewMessage = ({ chatId, message, chat: updatedChat }) => {
-      setChats((prev) => mergeIncomingChatMessage(prev, chatId, message, updatedChat));
+    // Real-time listeners with clientId deduplication
+    const handleNewMessage = ({ chatId, message, chat: updatedChat, updatedAt }) => {
+      setChats((prev) =>
+        mergeIncomingChatMessage(
+          prev,
+          chatId,
+          message,
+          updatedChat || (updatedAt ? { updatedAt } : null)
+        )
+      );
       if (
-        currentUser &&
         isChatOpenRef.current &&
         activeChatIdRef.current === chatId &&
-        message?.senderId !== currentUser.id
+        message?.senderId !== currentUser.id &&
+        message?.senderId !== "system"
       ) {
-        if (socket.connected) socket.emit("mark_read", { chatId });
+        if (socket?.connected) socket.emit("mark_read", { chatId });
         chatApi.markRead(chatId).catch(() => {});
       }
     };
 
-    // 2. Live Offer Listener
+    const handleChatCreated = ({ chat: createdChat }) => {
+      if (!createdChat?.id) return;
+      if (socket) joinChatRoom(createdChat.id, socket);
+      setChats((prev) => {
+        if (prev.some((c) => c.id === createdChat.id)) {
+          return prev.map((c) => (c.id === createdChat.id ? { ...c, ...createdChat } : c));
+        }
+        return [createdChat, ...prev];
+      });
+    };
+
     const handleOfferUpdated = ({ chatId, activeOffer, message, chat: updatedChat, finalAmount }) => {
       setChats((prev) => {
         const nextChats = [...prev];
@@ -420,15 +387,19 @@ export const ChatProvider = ({ children }) => {
 
         const currentChat = nextChats[index];
         const currentMessages = Array.isArray(currentChat.messages) ? currentChat.messages : [];
+        const msgExists =
+          message &&
+          currentMessages.some(
+            (m) =>
+              (message.id && m.id === message.id) ||
+              (message.clientId && m.clientId === message.clientId)
+          );
         const merged = {
           ...currentChat,
-          ...(updatedChat || {}),
+          ...(updatedChat ? { updatedAt: updatedChat.updatedAt, deal: updatedChat.deal ?? currentChat.deal } : {}),
           activeOffer: activeOffer !== undefined ? activeOffer : currentChat.activeOffer,
           finalAmount: finalAmount !== undefined ? finalAmount : currentChat.finalAmount,
-          messages:
-            message && !currentMessages.some((m) => m.id === message.id)
-              ? [...currentMessages, message]
-              : currentMessages,
+          messages: message && !msgExists ? [...currentMessages, message] : currentMessages,
           updatedAt: new Date().toISOString(),
         };
 
@@ -437,7 +408,32 @@ export const ChatProvider = ({ children }) => {
       });
     };
 
-    // 3. Live Deal Status Listener
+    const handleDealPassEvent = ({
+      chatId,
+      deal,
+      listingStatus,
+      listing,
+      dealConfirmation,
+    }) => {
+      if (!chatId) return;
+      setChats((prev) =>
+        prev.map((c) =>
+          c.id === chatId
+            ? {
+                ...c,
+                deal: deal ?? c.deal,
+                dealConfirmation: dealConfirmation ?? c.dealConfirmation,
+                listing: listing ? { ...(c.listing || {}), ...listing } : listingStatus && c.listing ? { ...c.listing, status: listingStatus } : c.listing,
+                updatedAt: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+      if (listing?.id && listingStatus) {
+        updateListingStatusRef.current?.(listing.id, listingStatus);
+      }
+    };
+
     const handleDealStatusUpdated = ({
       chatId,
       dealConfirmation,
@@ -453,6 +449,11 @@ export const ChatProvider = ({ children }) => {
                 ...c,
                 dealConfirmation,
                 finalAmount: finalAmount || c.finalAmount,
+                listing: listing
+                  ? { ...(c.listing || {}), ...listing }
+                  : listingStatus && c.listing
+                    ? { ...c.listing, status: listingStatus }
+                    : c.listing,
                 updatedAt: new Date().toISOString(),
               }
             : c
@@ -460,15 +461,16 @@ export const ChatProvider = ({ children }) => {
       );
 
       if (listing) {
-        updateListingStatus(listing.id, listingStatus);
+        updateListingStatusRef.current?.(listing.id, listingStatus);
       }
 
-      if (isBothConfirmed && currentUser) {
+      if (isBothConfirmed) {
         const chat = chatsRef.current.find((c) => c.id === chatId);
         if (chat) {
           const isBuyer = chat.buyerId === currentUser.id;
           const otherUserId = isBuyer ? chat.sellerId : chat.buyerId;
-          const otherUser = (registeredUsers || initialUsers).find((u) => u.id === otherUserId);
+          const known = registeredUsersRef.current || initialUsers;
+          const otherUser = known.find((u) => u.id === otherUserId);
 
           setDealRatingPrompt({
             listingId: chat.listingId,
@@ -480,7 +482,6 @@ export const ChatProvider = ({ children }) => {
       }
     };
 
-    // 4. Read Receipt Listener
     const handleMessagesRead = ({ chatId, readerId, readAt }) => {
       setChats((prev) =>
         prev.map((c) => {
@@ -494,21 +495,20 @@ export const ChatProvider = ({ children }) => {
           return {
             ...c,
             messages: updatedMessages,
-            unreadCount: readerId === currentUser?.id ? 0 : c.unreadCount,
+            unreadCount: readerId === currentUser.id ? 0 : c.unreadCount,
           };
         })
       );
     };
 
-    // 5. Live Typing & Error Listeners
     const handleUserTyping = ({ chatId, userName }) => {
-      if (chatId === activeChatId) {
+      if (chatId === activeChatIdRef.current) {
         setRemoteTypingUser(userName);
       }
     };
 
     const handleUserStopTyping = ({ chatId }) => {
-      if (chatId === activeChatId) {
+      if (chatId === activeChatIdRef.current) {
         setRemoteTypingUser(null);
       }
     };
@@ -519,36 +519,89 @@ export const ChatProvider = ({ children }) => {
       }
     };
 
-    socket.on("new_message", handleNewMessage);
-    socket.on("offer_updated", handleOfferUpdated);
-    socket.on("deal_status_updated", handleDealStatusUpdated);
-    socket.on("messages_read", handleMessagesRead);
-    socket.on("user_typing", handleUserTyping);
-    socket.on("user_stop_typing", handleUserStopTyping);
-    socket.on("error", handleSocketError);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    void createManagedSocket().then((created) => {
+      if (cancelled) {
+        disposeManagedSocket(created);
+        return;
+      }
+      socket = created;
+      socketRef.current = created;
+
+      socket.on("connect", handleConnect);
+      socket.on("disconnect", handleDisconnect);
+      socket.on("connect_error", handleDisconnect);
+      socket.io?.on("reconnect_attempt", handleReconnectAttempt);
+      socket.on("new_message", handleNewMessage);
+      socket.on("chat_created", handleChatCreated);
+      socket.on("offer_updated", handleOfferUpdated);
+      socket.on("deal_pass_issued", handleDealPassEvent);
+      socket.on("deal_pass_redeemed", handleDealPassEvent);
+      socket.on("deal_status_updated", handleDealStatusUpdated);
+      socket.on("messages_read", handleMessagesRead);
+      socket.on("user_typing", handleUserTyping);
+      socket.on("user_stop_typing", handleUserStopTyping);
+      socket.on("error", handleSocketError);
+
+      if (socket.connected) {
+        void handleConnect();
+      }
+    });
 
     return () => {
-      socket.off("new_message", handleNewMessage);
-      socket.off("offer_updated", handleOfferUpdated);
-      socket.off("deal_status_updated", handleDealStatusUpdated);
-      socket.off("messages_read", handleMessagesRead);
-      socket.off("user_typing", handleUserTyping);
-      socket.off("user_stop_typing", handleUserStopTyping);
-      socket.off("error", handleSocketError);
+      cancelled = true;
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      if (socket) {
+        socket.off("connect", handleConnect);
+        socket.off("disconnect", handleDisconnect);
+        socket.off("connect_error", handleDisconnect);
+        socket.io?.off("reconnect_attempt", handleReconnectAttempt);
+        socket.off("new_message", handleNewMessage);
+        socket.off("chat_created", handleChatCreated);
+        socket.off("offer_updated", handleOfferUpdated);
+        socket.off("deal_pass_issued", handleDealPassEvent);
+        socket.off("deal_pass_redeemed", handleDealPassEvent);
+        socket.off("deal_status_updated", handleDealStatusUpdated);
+        socket.off("messages_read", handleMessagesRead);
+        socket.off("user_typing", handleUserTyping);
+        socket.off("user_stop_typing", handleUserStopTyping);
+        socket.off("error", handleSocketError);
+        disposeManagedSocket(socket);
+        if (socketRef.current === socket) {
+          socketRef.current = null;
+        }
+      }
     };
-  }, [activeChatId, currentUser, registeredUsers, updateListingStatus]);
+  }, [currentUser?.id, fetchLiveChats, flushOutbox, reloadChatHistory, syncMissedMessages]);
 
-  // Join socket room when activeChatId changes, and mark active chat as read when drawer opens
+  // Ensure every loaded/new chat room is joined, and reload active chat history on selection
+  const chatIdsKey = chats.map((c) => c.id).join(",");
   useEffect(() => {
-    if (activeChatId) {
-      joinChatRoom(activeChatId);
+    const socket = socketRef.current;
+    if (!socket || !socket.connected || !currentUser?.id) return;
+    chatsRef.current.forEach((c) => {
+      if (c?.id && (c.buyerId === currentUser.id || c.sellerId === currentUser.id)) {
+        joinChatRoom(c.id, socket);
+      }
+    });
+  }, [chatIdsKey, connectionStatus, currentUser?.id]);
+
+  useEffect(() => {
+    if (!activeChatId || !currentUser?.id) return;
+    const socket = socketRef.current;
+    if (socket && socket.connected) {
+      joinChatRoom(activeChatId, socket);
     }
-  }, [activeChatId]);
+    void reloadChatHistory(activeChatId);
+  }, [activeChatId, currentUser?.id, reloadChatHistory]);
 
   useEffect(() => {
     if (!currentUser || !isChatOpen || !activeChatId) return;
-    const socket = getSocket();
-    if (socket.connected) {
+    const socket = socketRef.current;
+    if (socket && socket.connected) {
       socket.emit("mark_read", { chatId: activeChatId });
     }
     chatApi.markRead(activeChatId).catch(() => {});
@@ -628,11 +681,11 @@ export const ChatProvider = ({ children }) => {
 
   const activeChat = userChats.find((c) => c.id === activeChatId) || userChats[0] || null;
 
-  // Start chat with seller
+  // Start chat with seller (always server-authoritative listing+buyer room)
   const startChat = async (listingId, initialMessage = null) => {
     if (!currentUser) return null;
 
-    // Immediately open chat modal so UI reacts instantly
+    setChatError(null);
     setIsChatOpen(true);
 
     try {
@@ -649,7 +702,7 @@ export const ChatProvider = ({ children }) => {
 
       setActiveChatId(chat.id);
       setIsChatOpen(true);
-      joinChatRoom(chat.id);
+      joinChatRoom(chat.id, socketRef.current);
       trackOncePerUser(currentUser.id, "first_chat", { listingId });
 
       if (initialMessage) {
@@ -658,67 +711,26 @@ export const ChatProvider = ({ children }) => {
 
       return chat.id;
     } catch (err) {
-      console.warn("Start chat API warning, using local fallback:", err.message);
-      const listing = listings.find((l) => l.id === listingId);
-      const sellerId = listing?.userId || "user_2";
-      let existingChat = chats.find(
-        (c) =>
-          c.listingId === listingId &&
-          (c.buyerId === currentUser.id || c.sellerId === currentUser.id)
-      );
-
-      if (existingChat) {
-        setActiveChatId(existingChat.id);
-        setIsChatOpen(true);
-        joinChatRoom(existingChat.id);
-        return existingChat.id;
-      }
-
-      const newChatId = `chat_${Date.now()}`;
-      const targetSeller = sellerId === currentUser.id ? "user_3" : sellerId;
-      const newChat = {
-        id: newChatId,
-        listingId,
-        buyerId: currentUser.id,
-        sellerId: targetSeller,
-        activeOffer: null,
-        dealConfirmation: {
-          buyerConfirmed: false,
-          sellerConfirmed: false,
-          completedAt: null,
-        },
-        messages: [
-          {
-            id: `msg_${Date.now()}`,
-            senderId: currentUser.id,
-            text:
-              initialMessage ||
-              `Hi! I am interested in your "${listing?.title || "item"}". Is it still available?`,
-            timestamp: new Date().toISOString(),
-          },
-        ],
-        updatedAt: new Date().toISOString(),
-      };
-
-      setChats((prev) => [newChat, ...prev]);
-      setActiveChatId(newChatId);
-      setIsChatOpen(true);
-      joinChatRoom(newChatId);
-      return newChatId;
+      setChatError(err?.message || "Could not start chat conversation.");
+      return null;
     }
   };
 
-  // Send message (optimistic + persist ack or offline outbox queue)
+  // Send message (optimistic + clientId deduplication + server DB persist-before-emit)
   const sendMessage = async (chatId, text) => {
     if (!currentUser || !text.trim()) return { ok: false, error: "Empty message" };
 
     setChatError(null);
-    const socket = getSocket();
+    const socket = socketRef.current;
     const cleanText = text.trim();
-    const clientMsgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const clientId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `cid_${crypto.randomUUID()}`
+        : `cid_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     const timestamp = new Date().toISOString();
     const optimisticMessage = {
-      id: clientMsgId,
+      id: clientId,
+      clientId,
       senderId: currentUser.id,
       text: cleanText,
       type: "text",
@@ -730,9 +742,9 @@ export const ChatProvider = ({ children }) => {
 
     const queueLocally = () => {
       setPendingOutbox((prev) =>
-        prev.some((q) => q.id === clientMsgId)
+        prev.some((q) => q.id === clientId || q.clientId === clientId)
           ? prev
-          : [...prev, { id: clientMsgId, chatId, text: cleanText, type: "text", timestamp }]
+          : [...prev, { id: clientId, clientId, chatId, text: cleanText, type: "text", timestamp }]
       );
     };
 
@@ -740,7 +752,12 @@ export const ChatProvider = ({ children }) => {
       setChats((prev) =>
         prev.map((c) =>
           c.id === chatId
-            ? { ...c, messages: (c.messages || []).filter((m) => m.id !== clientMsgId) }
+            ? {
+                ...c,
+                messages: (c.messages || []).filter(
+                  (m) => m.id !== clientId && m.clientId !== clientId
+                ),
+              }
             : c
         )
       );
@@ -759,7 +776,8 @@ export const ChatProvider = ({ children }) => {
         socket.emit(
           "send_message",
           {
-            id: clientMsgId,
+            id: clientId,
+            clientId,
             chatId,
             text: cleanText,
           },
@@ -786,15 +804,23 @@ export const ChatProvider = ({ children }) => {
     queueLocally();
     if (typeof navigator === "undefined" || navigator.onLine) {
       try {
-        const res = await chatApi.sendMessage(chatId, { id: clientMsgId, text: cleanText });
-        setPendingOutbox((prev) => prev.filter((q) => q.id !== clientMsgId));
+        const res = await chatApi.sendMessage(chatId, {
+          id: clientId,
+          clientId,
+          text: cleanText,
+        });
+        setPendingOutbox((prev) =>
+          prev.filter((q) => q.id !== clientId && q.clientId !== clientId)
+        );
         if (res?.message) {
           setChats((prev) => mergeIncomingChatMessage(prev, chatId, res.message, res.chat || null));
         }
         return { ok: true, message: res?.message };
       } catch (err) {
         if (err?.status >= 400 && err?.status < 500) {
-          setPendingOutbox((prev) => prev.filter((q) => q.id !== clientMsgId));
+          setPendingOutbox((prev) =>
+            prev.filter((q) => q.id !== clientId && q.clientId !== clientId)
+          );
           removeFailedMessage();
           setChatError(err.message || "Message rejected.");
           return { ok: false, error: err.message };
@@ -804,7 +830,7 @@ export const ChatProvider = ({ children }) => {
     return { ok: true, queued: true };
   };
 
-  // Make Offer / Price Negotiation (REST persist-then-emit with server validation)
+  // Make Offer / Price Negotiation (either side can propose)
   const makeOffer = async (chatId, amount, note = "", isFinalPrice = false) => {
     if (!currentUser || !amount) return { ok: false, error: "Invalid offer amount" };
     setChatError(null);
@@ -816,9 +842,12 @@ export const ChatProvider = ({ children }) => {
         note,
         isFinalPrice,
       });
-      if (res?.chat) {
+      if (res?.message || res?.activeOffer) {
         setChats((prev) =>
-          mergeIncomingChatMessage(prev, chatId, res.message, res.chat)
+          mergeIncomingChatMessage(prev, chatId, res.message || null, {
+            ...(res.chat || {}),
+            ...(res.activeOffer ? { activeOffer: res.activeOffer } : {}),
+          })
         );
       }
       return { ok: true, data: res };
@@ -828,7 +857,7 @@ export const ChatProvider = ({ children }) => {
     }
   };
 
-  // Respond to Offer (accept / decline / counter — seller-only, 24h expiry enforced on server)
+  // Respond to Offer (accept / decline / counter — only the OTHER party can accept/respond)
   const respondToOffer = async (chatId, action, counterAmount = null, note = "") => {
     if (!currentUser) return { ok: false, error: "Not authenticated" };
     setChatError(null);
@@ -840,9 +869,13 @@ export const ChatProvider = ({ children }) => {
         counterAmount: numCounter,
         note,
       });
-      if (res?.chat) {
+      if (res?.message || res?.activeOffer) {
         setChats((prev) =>
-          mergeIncomingChatMessage(prev, chatId, res.message, res.chat)
+          mergeIncomingChatMessage(prev, chatId, res.message || null, {
+            ...(res.chat || {}),
+            ...(res.activeOffer !== undefined ? { activeOffer: res.activeOffer } : {}),
+            ...(res.finalAmount !== undefined ? { finalAmount: res.finalAmount } : {}),
+          })
         );
       }
       return { ok: true, data: res };
@@ -852,23 +885,74 @@ export const ChatProvider = ({ children }) => {
     }
   };
 
-  // Confirm Deal Completion with optional agreed final price
+  // Server-priced Razorpay order creation & verification + single-use pass redemption
+  const createDealPaymentOrder = async (chatId, options = {}) => {
+    setChatError(null);
+    return dealApi.createPaymentOrder(chatId, options);
+  };
+
+  const verifyDealPayment = async (chatId, payload) => {
+    setChatError(null);
+    const res = await dealApi.verifyPayment(chatId, payload);
+    if (res?.deal) {
+      setChats((prev) =>
+        prev.map((c) =>
+          c.id === chatId
+            ? {
+                ...c,
+                deal: res.deal,
+                finalAmount: res.deal.agreedPrice ?? c.finalAmount,
+                listing: res.listing ? { ...(c.listing || {}), ...res.listing } : c.listing,
+                updatedAt: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+      if (res.listing?.id && res.listingStatus) {
+        updateListingStatusRef.current?.(res.listing.id, res.listingStatus);
+      }
+    }
+    return res;
+  };
+
+  const redeemDealPass = async (chatId, passCode) => {
+    setChatError(null);
+    const res = await dealApi.redeemPass(chatId, { passCode });
+    if (res?.deal) {
+      setChats((prev) =>
+        prev.map((c) =>
+          c.id === chatId
+            ? {
+                ...c,
+                deal: res.deal,
+                dealConfirmation: res.dealConfirmation ?? c.dealConfirmation,
+                listing: res.listing ? { ...(c.listing || {}), ...res.listing } : c.listing,
+                updatedAt: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+      if (res.listing?.id && res.listingStatus) {
+        updateListingStatusRef.current?.(res.listing.id, res.listingStatus);
+      }
+    }
+    return res;
+  };
+
+  // Confirm Deal Completion (legacy/fallback lock)
   const confirmDeal = async (chatId, agreedPrice = null) => {
     if (!currentUser) return;
 
-    const socket = getSocket();
+    const socket = socketRef.current;
     const numPrice = agreedPrice ? Number(agreedPrice) : null;
 
-    // Emit via Socket.io
     if (socket && socket.connected) {
       socket.emit("confirm_deal", {
         chatId,
-        userId: currentUser.id,
         agreedPrice: numPrice,
       });
     }
 
-    // Call REST API
     const chat = chats.find((c) => c.id === chatId);
     trackOncePerUser(currentUser.id, "first_deal", { chatId });
     if (chat) {
@@ -892,6 +976,9 @@ export const ChatProvider = ({ children }) => {
         makeOffer,
         respondToOffer,
         confirmDeal,
+        createDealPaymentOrder,
+        verifyDealPayment,
+        redeemDealPass,
         dealRatingPrompt,
         setDealRatingPrompt,
         isTyping,

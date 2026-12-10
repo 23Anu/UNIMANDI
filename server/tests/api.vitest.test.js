@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import request from "supertest";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -15,6 +15,7 @@ let app;
 let userRepo;
 let listingRepo;
 let storeRepo;
+let razorpayService;
 
 const JWT_SECRET = "vitest_supertest_jwt_secret_at_least_32_chars";
 const RZP_KEY_SECRET = "vitest_razorpay_key_secret_123456";
@@ -51,6 +52,7 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
     userRepo = repoMod.userRepo;
     listingRepo = repoMod.listingRepo;
     storeRepo = repoMod.storeRepo;
+    razorpayService = (await import("../services/razorpayService.js")).razorpayService;
 
     const suffix = Date.now();
     alice = await userRepo.create({
@@ -263,12 +265,20 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
       });
     expect(badVerify.status).toBe(400);
 
-    // Valid signature succeeds & decrements stock once
+    // Valid signature + fetched captured payment succeeds & decrements stock once
     const rzpPaymentId = "pay_vt_valid_1";
     const validSig = crypto
       .createHmac("sha256", RZP_KEY_SECRET)
       .update(`${rzpOrderId}|${rzpPaymentId}`)
       .digest("hex");
+
+    const fetchSpy = vi.spyOn(razorpayService, "fetchPayment").mockResolvedValueOnce({
+      id: rzpPaymentId,
+      order_id: rzpOrderId,
+      amount: 40000,
+      currency: "INR",
+      status: "captured",
+    });
 
     const okVerify = await request(app)
       .post("/api/store/verify-payment")
@@ -279,6 +289,7 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
         razorpayPaymentId: rzpPaymentId,
         razorpaySignature: validSig,
       });
+    fetchSpy.mockRestore();
     expect(okVerify.status).toBe(200);
     expect(okVerify.body.order.status).toBe("ready");
     expect((await storeRepo.listProducts({})).find((p) => p.id === product.id).stockCount).toBe(8);
@@ -376,5 +387,257 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
       .post("/api/auth/store-login")
       .send({ passcode: updatedPass });
     expect(newLogin.status).toBe(200);
+  });
+
+  it("deduplicates messages by clientId and supports bidirectional negotiation + verified payment + single-use pass", async () => {
+    // Seller Alice posts a new available listing
+    const postRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({
+        title: "Engineering Lab Coat & Kit",
+        category: "Lab Gear",
+        type: "Sell",
+        price: 1000,
+        description: "Brand new lab coat and drawing tools",
+        condition: "Like New",
+      });
+    expect(postRes.status).toBe(201);
+    const dealListingId = postRes.body.listing.id;
+
+    // Buyer Bob opens conversation (keyed by listing + buyer)
+    const chatRes = await request(app)
+      .post("/api/chats")
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ listingId: dealListingId });
+    expect(chatRes.status).toBe(200);
+    const dealChatId = chatRes.body.chat.id;
+
+    // clientId deduplication on message send
+    const clientMsgId = `cid_vitest_${Date.now()}`;
+    const msg1 = await request(app)
+      .post(`/api/chats/${dealChatId}/messages`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ clientId: clientMsgId, text: "Hello, interested in this kit!" });
+    expect(msg1.status).toBe(201);
+    expect(msg1.body.message.clientId).toBe(clientMsgId);
+
+    const msgDup = await request(app)
+      .post(`/api/chats/${dealChatId}/messages`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ clientId: clientMsgId, text: "Hello, interested in this kit!" });
+    expect(msgDup.status).toBe(200);
+    expect(msgDup.body.message.id).toBe(msg1.body.message.id);
+
+    // Seller Alice proposes an offer first (bidirectional!)
+    const sellerOffer = await request(app)
+      .post(`/api/chats/${dealChatId}/offer`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ amount: 900, note: "Special campus discount" });
+    expect(sellerOffer.status).toBe(200);
+
+    // Seller cannot accept her own offer
+    const sellerSelfAccept = await request(app)
+      .post(`/api/chats/${dealChatId}/offer/respond`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ action: "accept" });
+    expect(sellerSelfAccept.status).toBe(403);
+
+    // Buyer Bob counters at 800, then Seller Alice accepts 800
+    const buyerCounter = await request(app)
+      .post(`/api/chats/${dealChatId}/offer/respond`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ action: "counter", counterAmount: 800, note: "Final budget 800" });
+    expect(buyerCounter.status).toBe(200);
+    expect(buyerCounter.body.activeOffer.status).toBe("pending");
+    expect(buyerCounter.body.activeOffer.amount).toBe(800);
+
+    const sellerAccept = await request(app)
+      .post(`/api/chats/${dealChatId}/offer/respond`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ action: "accept" });
+    expect(sellerAccept.status).toBe(200);
+    expect(sellerAccept.body.activeOffer.status).toBe("accepted");
+    expect(sellerAccept.body.finalAmount).toBe(800);
+
+    // Seller cannot initiate payment
+    const sellerPay = await request(app)
+      .post(`/api/deals/${dealChatId}/create-payment-order`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({});
+    expect(sellerPay.status).toBe(403);
+
+    // Server creates Razorpay order strictly from stored agreedPrice (800 -> 80000 paise)
+    const rzpOrderId = `order_deal_vt_${Date.now()}`;
+    const orderSpy = vi.spyOn(razorpayService, "createOrder").mockResolvedValueOnce({
+      keyId: "rzp_test_vitest",
+      order: { id: rzpOrderId, amount: 80000, currency: "INR" },
+    });
+    const payOrderRes = await request(app)
+      .post(`/api/deals/${dealChatId}/create-payment-order`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ amount: 1 }); // tampered field ignored
+    expect(orderSpy).toHaveBeenCalledWith(expect.objectContaining({ amountInPaise: 80000 }));
+    orderSpy.mockRestore();
+    expect(payOrderRes.status).toBe(200);
+    expect(payOrderRes.body.amount).toBe(80000);
+    expect(payOrderRes.body.agreedPrice).toBe(800);
+
+    // Reject verify if fetched payment amount doesn't match agreedPrice
+    const rzpPaymentId = `pay_deal_vt_${Date.now()}`;
+    const dealSig = crypto
+      .createHmac("sha256", RZP_KEY_SECRET)
+      .update(`${rzpOrderId}|${rzpPaymentId}`)
+      .digest("hex");
+
+    const mismatchFetch = vi.spyOn(razorpayService, "fetchPayment").mockResolvedValueOnce({
+      id: rzpPaymentId,
+      order_id: rzpOrderId,
+      amount: 100, // mismatched amount!
+      currency: "INR",
+      status: "captured",
+    });
+    const badVerify = await request(app)
+      .post(`/api/deals/${dealChatId}/verify-payment`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ razorpayOrderId: rzpOrderId, razorpayPaymentId: rzpPaymentId, razorpaySignature: dealSig });
+    mismatchFetch.mockRestore();
+    expect(badVerify.status).toBe(400);
+
+    // Valid signature + fetched captured payment settles & generates ONE unique pass
+    const validFetch = vi.spyOn(razorpayService, "fetchPayment").mockResolvedValueOnce({
+      id: rzpPaymentId,
+      order_id: rzpOrderId,
+      amount: 80000,
+      currency: "INR",
+      status: "captured",
+    });
+    const okVerify = await request(app)
+      .post(`/api/deals/${dealChatId}/verify-payment`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ razorpayOrderId: rzpOrderId, razorpayPaymentId: rzpPaymentId, razorpaySignature: dealSig });
+    validFetch.mockRestore();
+    expect(okVerify.status).toBe(200);
+    expect(okVerify.body.listingStatus).toBe("Sold");
+    const issuedCode = okVerify.body.deal.pass.passCode;
+    expect(issuedCode).toMatch(/^UM-[A-F0-9]+$/);
+    expect(okVerify.body.deal.pass.qrDataPayload).toContain(issuedCode);
+
+    // Webhook replay (payment.captured) runs same idempotent settle without generating a new pass
+    const whBody = JSON.stringify({
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: { id: rzpPaymentId, order_id: rzpOrderId, amount: 80000, status: "captured" },
+        },
+      },
+    });
+    const whSig = crypto.createHmac("sha256", RZP_WEBHOOK_SECRET).update(whBody).digest("hex");
+    const whRes = await request(app)
+      .post("/api/deals/webhook/razorpay")
+      .set("Content-Type", "application/json")
+      .set("x-razorpay-signature", whSig)
+      .set("x-razorpay-event-id", `evt_deal_${Date.now()}`)
+      .send(whBody);
+    expect(whRes.status).toBe(200);
+    expect(whRes.body.duplicate).toBe(true);
+
+    // Seller sees masked pass (no secret passCode leaked before handover)
+    const sellerMessages = await request(app)
+      .get(`/api/chats/${dealChatId}/messages`)
+      .set("Authorization", `Bearer ${aliceToken}`);
+    expect(sellerMessages.status).toBe(200);
+    expect(sellerMessages.body.chat.deal.pass.hasPass).toBe(true);
+    expect(sellerMessages.body.chat.deal.pass.passCode).toBeUndefined();
+
+    // Buyer cannot self-redeem; wrong code rejected; seller redeems ONCE -> marks listing Sold
+    const buyerRedeem = await request(app)
+      .post(`/api/deals/${dealChatId}/redeem`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ passCode: issuedCode });
+    expect(buyerRedeem.status).toBe(403);
+
+    const wrongCode = await request(app)
+      .post(`/api/deals/${dealChatId}/redeem`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ passCode: "UM-DEADBEEF" });
+    expect(wrongCode.status).toBe(400);
+
+    const okRedeem = await request(app)
+      .post(`/api/deals/${dealChatId}/redeem`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ passCode: issuedCode });
+    expect(okRedeem.status).toBe(200);
+    expect(okRedeem.body.listingStatus).toBe("Sold");
+    expect(okRedeem.body.deal.pass.status).toBe("redeemed");
+
+    // Second redemption attempt rejected
+    const reuseRedeem = await request(app)
+      .post(`/api/deals/${dealChatId}/redeem`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ passCode: issuedCode });
+    expect(reuseRedeem.status).toBe(400);
+  });
+
+  it("allows instant checkout at original listed price and marks listing Sold immediately on verification", async () => {
+    const postRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({
+        title: "Instant Buy Drafting Table",
+        category: "Furniture",
+        type: "Sell",
+        price: 1200,
+        description: "Sturdy study table",
+        condition: "Good",
+      });
+    expect(postRes.status).toBe(201);
+    const instantListingId = postRes.body.listing.id;
+
+    const chatRes = await request(app)
+      .post("/api/chats")
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ listingId: instantListingId });
+    expect(chatRes.status).toBe(200);
+    const instantChatId = chatRes.body.chat.id;
+
+    // Buyer pays directly at original listed price (1200 -> 120000 paise)
+    const rzpOrderId = `order_orig_${Date.now()}`;
+    const orderSpy = vi.spyOn(razorpayService, "createOrder").mockResolvedValueOnce({
+      keyId: "rzp_test_vitest",
+      order: { id: rzpOrderId, amount: 120000, currency: "INR" },
+    });
+    const orderRes = await request(app)
+      .post(`/api/deals/${instantChatId}/create-payment-order`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ buyAtOriginalPrice: true });
+    expect(orderSpy).toHaveBeenCalledWith(expect.objectContaining({ amountInPaise: 120000 }));
+    orderSpy.mockRestore();
+    expect(orderRes.status).toBe(200);
+    expect(orderRes.body.agreedPrice).toBe(1200);
+
+    const rzpPaymentId = `pay_orig_${Date.now()}`;
+    const sig = crypto
+      .createHmac("sha256", RZP_KEY_SECRET)
+      .update(`${rzpOrderId}|${rzpPaymentId}`)
+      .digest("hex");
+
+    const fetchSpy = vi.spyOn(razorpayService, "fetchPayment").mockResolvedValueOnce({
+      id: rzpPaymentId,
+      order_id: rzpOrderId,
+      amount: 120000,
+      currency: "INR",
+      status: "captured",
+    });
+    const verifyRes = await request(app)
+      .post(`/api/deals/${instantChatId}/verify-payment`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ razorpayOrderId: rzpOrderId, razorpayPaymentId: rzpPaymentId, razorpaySignature: sig });
+    fetchSpy.mockRestore();
+
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.listingStatus).toBe("Sold");
+    expect(verifyRes.body.listing.status).toBe("Sold");
+    expect(verifyRes.body.deal.pass.passCode).toMatch(/^UM-[A-F0-9]+$/);
   });
 });

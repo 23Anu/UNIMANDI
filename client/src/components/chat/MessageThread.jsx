@@ -24,18 +24,21 @@ import {
   Flag,
   AlertTriangle,
   WifiOff,
-  UserX
+  UserX,
+  CreditCard,
+  QrCode,
+  KeyRound,
+  Loader2
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { QuickReplies } from "./QuickReplies";
 import { DealReceiptModal } from "./DealReceiptModal";
-import { PickupPassModal } from "../store/PickupPassModal";
-import { UpiQrPayment } from "../common/UpiQrPayment";
 import { useAuth } from "../../context/AuthContext";
 import { useChat } from "../../context/ChatContext";
 import { useListings } from "../../context/ListingsContext";
 import { StatusBadge } from "../common/Badge";
-import { storeApi, safetyApi } from "../../services/api";
+import { safetyApi } from "../../services/api";
+import { loadRazorpayScript } from "../../utils/loadRazorpay";
 
 const CAMPUS_MEETUP_SPOTS = [
   "Central Library Entrance",
@@ -60,6 +63,9 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
     makeOffer,
     respondToOffer,
     confirmDeal,
+    createDealPaymentOrder,
+    verifyDealPayment,
+    redeemDealPass,
     isTyping,
     remoteTypingUser,
     connectionStatus,
@@ -73,8 +79,6 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
   const [inputMessage, setInputMessage] = useState("");
   const [showNegotiationModal, setShowNegotiationModal] = useState(false);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
-  const [showPickupPassModal, setShowPickupPassModal] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showMeetupPicker, setShowMeetupPicker] = useState(false);
   const [reportedMsgIds, setReportedMsgIds] = useState({});
 
@@ -85,15 +89,9 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
 
   const [negotiatePrice, setNegotiatePrice] = useState(currentProposed);
   const [offerNote, setOfferNote] = useState("");
-  const [isSettingFinal, setIsSettingFinal] = useState(false);
-  const [counterPriceInput, setCounterPriceInput] = useState("");
-  const [showCounterInput, setShowCounterInput] = useState(false);
-  const [counterNote, setCounterNote] = useState("");
 
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-  const [hasPaidLocally, setHasPaidLocally] = useState(false);
-  const [generatedPass, setGeneratedPass] = useState(null);
-  const [isGeneratingPass, setIsGeneratingPass] = useState(false);
+  const [paymentError, setPaymentError] = useState(null);
 
   const messagesEndRef = useRef(null);
 
@@ -115,6 +113,14 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
   const isSeller = chat.sellerId === currentUserId;
   const otherUserId = chat.otherUser?.id || (isBuyer ? chat.sellerId : chat.buyerId);
 
+  const deal = chat.deal || null;
+  const dealPaid = deal?.paymentStatus === "paid" || deal?.paymentStatus === "redeemed";
+  const isListingClosed =
+    chat.listing?.status === "Sold" || chat.listing?.status === "Rented Out";
+  const dealRedeemed =
+    deal?.paymentStatus === "redeemed" ||
+    deal?.pass?.status === "redeemed";
+
   const userConfirmed = isBuyer
     ? chat.dealConfirmation?.buyerConfirmed
     : chat.dealConfirmation?.sellerConfirmed;
@@ -123,10 +129,13 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
     ? chat.dealConfirmation?.sellerConfirmed
     : chat.dealConfirmation?.buyerConfirmed;
 
-  const isBothConfirmed =
-    Boolean(chat.dealConfirmation?.buyerConfirmed && chat.dealConfirmation?.sellerConfirmed);
+  const isBothConfirmed = Boolean(
+    dealRedeemed ||
+      (chat.dealConfirmation?.buyerConfirmed && chat.dealConfirmation?.sellerConfirmed)
+  );
 
   const finalAgreedAmount =
+    deal?.agreedPrice ||
     chat.finalAmount ||
     (chat.activeOffer?.status === "accepted" && chat.activeOffer?.amount != null
       ? chat.activeOffer.amount
@@ -138,42 +147,74 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
         new Date(chat.activeOffer.expiresAt).getTime() <= Date.now())
   );
 
-  const handleDummyPayment = () => {
-    const finalPrice = Number(finalAgreedAmount || chat.listing?.price || 0);
-    if (!window.Razorpay || finalPrice <= 0) {
-      // fallback if Razorpay not loaded
-      setHasPaidLocally(true);
-      setShowReceiptModal(true);
+  const canRespondToPendingOffer = Boolean(
+    chat.activeOffer?.status === "pending" &&
+      !isOfferExpired &&
+      chat.activeOffer?.offeredBy &&
+      chat.activeOffer.offeredBy !== currentUserId
+  );
+
+  const handleVerifiedRazorpayPay = async ({ buyAtOriginalPrice = false } = {}) => {
+    const canPayNegotiated = chat.activeOffer?.status === "accepted";
+    if (!isBuyer || (!canPayNegotiated && !buyAtOriginalPrice)) return;
+    setPaymentError(null);
+    setIsProcessingPayment(true);
+    const loaded = await loadRazorpayScript();
+    if (!loaded || !window.Razorpay) {
+      setIsProcessingPayment(false);
+      setPaymentError("Razorpay Checkout script failed to load. Check your connection and try again.");
       return;
     }
-    setIsProcessingPayment(true);
-    const options = {
-      key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_Tr27LhEzMnzdZm",
-      amount: Math.round(finalPrice * 100),
-      currency: "INR",
-      name: "UniMandi Marketplace",
-      description: chat.listing?.title || "Campus Deal Payment",
-      prefill: {
-        name: currentUser?.name || "Buyer",
-        email: currentUser?.email || "",
-        contact: currentUser?.phone || "",
-      },
-      theme: { color: "#FF8A2A" },
-      handler: (response) => {
+
+    try {
+      const order = await createDealPaymentOrder(chat.id, {
+        buyAtOriginalPrice: Boolean(buyAtOriginalPrice && !canPayNegotiated),
+      });
+      const options = {
+        key: order.keyId,
+        order_id: order.razorpayOrderId,
+        amount: order.amount,
+        currency: order.currency || "INR",
+        name: "UniMandi Marketplace",
+        description: chat.listing?.title || "Campus Deal Payment",
+        prefill: {
+          name: currentUser?.name || "Buyer",
+          email: currentUser?.email || "",
+          contact: currentUser?.phone || "",
+        },
+        theme: { color: "#FF8A2A" },
+        handler: async (response) => {
+          try {
+            await verifyDealPayment(chat.id, {
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            setShowReceiptModal(true);
+          } catch (verifyErr) {
+            setPaymentError(
+              verifyErr?.message ||
+                "Payment captured but verification is still pending webhook confirmation."
+            );
+            setShowReceiptModal(true);
+          } finally {
+            setIsProcessingPayment(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setIsProcessingPayment(false),
+        },
+      };
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", (resp) => {
+        setPaymentError(resp?.error?.description || "Payment failed.");
         setIsProcessingPayment(false);
-        setHasPaidLocally(true);
-        setShowReceiptModal(true);
-      },
-      modal: {
-        ondismiss: () => setIsProcessingPayment(false),
-      },
-    };
-    const rzp = new window.Razorpay(options);
-    rzp.on("payment.failed", (resp) => {
-      alert(`Payment failed: ${resp.error.description}`);
+      });
+      rzp.open();
+    } catch (err) {
+      setPaymentError(err?.message || "Could not initiate Razorpay order.");
       setIsProcessingPayment(false);
-    });
-    rzp.open();
+    }
   };
 
   const handleSend = async (e) => {
@@ -213,7 +254,9 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
 
   const handleSubmitNegotiation = async (asFinal = false) => {
     if (!negotiatePrice || Number(negotiatePrice) <= 0) return;
-    const res = await makeOffer(chat.id, Number(negotiatePrice), offerNote, asFinal);
+    const res = canRespondToPendingOffer
+      ? await respondToOffer(chat.id, "counter", Number(negotiatePrice), offerNote)
+      : await makeOffer(chat.id, Number(negotiatePrice), offerNote, asFinal);
     if (res?.ok !== false) {
       setShowNegotiationModal(false);
       setOfferNote("");
@@ -230,53 +273,6 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
       const nextStatus = chat.listing.status === "Reserved" ? "Available" : "Reserved";
       updateListingStatus(chat.listing.id, nextStatus);
     }
-  };
-
-  const handleGenerateSACPaymentPass = async () => {
-    if (!chat || !finalAgreedAmount) return;
-
-    const amount = Number(finalAgreedAmount || chat.listing?.price || 0);
-    const buyerName = currentUser?.name || "Campus Student";
-    const buyerRoll = currentUser?.rollNo || `STU-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    setIsGeneratingPass(true);
-
-    try {
-      const orderPayload = {
-        studentId: currentUser?.id || "guest",
-        studentName: buyerName,
-        studentRoll: buyerRoll,
-        studentBranch: currentUser?.branch || "Campus Deal",
-        items: [
-          {
-            productId: chat.listingId,
-            name: chat.listing?.title || "Campus Item",
-            price: amount,
-            quantity: 1,
-            category: chat.listing?.category || "Campus Deal",
-          },
-        ],
-        totalAmount: amount,
-        paymentMethod: "UPI QR",
-        paymentId: `deal_${Date.now()}`,
-      };
-
-      const res = await storeApi.createOrder(orderPayload);
-      const generated = res.order;
-      setGeneratedPass(generated);
-      setShowReceiptModal(true);
-      setShowPaymentModal(false);
-    } catch (err) {
-      setShowPaymentModal(false);
-      alert(err?.message || "Could not create SAC counter order. Please try again.");
-    } finally {
-      setIsGeneratingPass(false);
-    }
-  };
-
-  const handlePaymentConfirmed = async ({ paymentId, method, upiId }) => {
-    if (!finalAgreedAmount) return;
-    await handleGenerateSACPaymentPass();
   };
 
   // Calculate discount specs
@@ -340,8 +336,8 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             </span>
           </div>
 
-          {/* Negotiate / Change Price Trigger (Available for both Buyer and Seller) */}
-          {!isBothConfirmed && (
+          {/* Negotiate / Change Price Trigger (Available for both Buyer and Seller before payment/close) */}
+          {!isBothConfirmed && !dealPaid && !isListingClosed && (
             <button
               onClick={() => setShowNegotiationModal(true)}
               className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF8A2A] to-[#E57416] hover:brightness-105 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs shrink-0 active:scale-95"
@@ -420,51 +416,20 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             </button>
           )}
 
-          {/* Two-Sided Deal Locking Button */}
-          {!isBothConfirmed ? (
-            <button
-              onClick={handleDirectLockDeal}
-              disabled={userConfirmed}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs ${userConfirmed
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-500/40 cursor-default"
-                : "bg-[#1B2A47] hover:bg-black text-white hover:scale-102 active:scale-95"
-                }`}
-            >
-              {userConfirmed ? (
-                <>
-                  <Clock className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
-                  <span>Waiting for {chat.otherUser?.name?.split(" ")[0] || "peer"} to confirm</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="w-3.5 h-3.5 text-amber-400" />
-                  <span>
-                    Lock Deal {finalAgreedAmount ? `at ₹${finalAgreedAmount}` : "Complete"}
-                  </span>
-                </>
-              )}
-            </button>
-          ) : (
+          {/* Deal Flow Controls: Negotiate -> Pay -> Single Pass -> Seller Redeem */}
+          {isBothConfirmed ? (
             <div className="flex items-center gap-1.5">
-              {isBuyer ? (
-                <button
-                  onClick={() => setShowReceiptModal(true)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 transition-all shadow-2xs"
-                >
-                  <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Deal Receipt</span>
-                </button>
-              ) : (
-                <button
-                  onClick={() => setShowReceiptModal(true)}
-                  className="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 transition-all shadow-2xs"
-                >
-                  <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Deal Receipt</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowReceiptModal(true)}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 transition-all shadow-2xs"
+              >
+                <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Deal Receipt</span>
+              </button>
 
               <button
+                type="button"
                 onClick={() =>
                   onOpenRatingModal({
                     listingId: chat.listingId,
@@ -472,11 +437,81 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                     targetUserName: chat.otherUser?.name,
                   })
                 }
-                className="px-3 py-1 rounded-xl text-xs font-bold bg-[#1B2A47] hover:bg-black text-white flex items-center gap-1.5 shadow-xs transition-all"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1B2A47] hover:bg-black text-white flex items-center gap-1.5 shadow-xs transition-all"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span>Rate Deal</span>
               </button>
+            </div>
+          ) : dealPaid ? (
+            <button
+              type="button"
+              onClick={() => setShowReceiptModal(true)}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1B2A47] hover:bg-black text-white flex items-center gap-1.5 shadow-xs transition-all"
+            >
+              {isBuyer ? (
+                <>
+                  <QrCode className="w-3.5 h-3.5 text-[#FF8A2A]" />
+                  <span>View Handover Pass</span>
+                </>
+              ) : (
+                <>
+                  <KeyRound className="w-3.5 h-3.5 text-[#FF8A2A]" />
+                  <span>Redeem Handover Pass</span>
+                </>
+              )}
+            </button>
+          ) : chat.activeOffer?.status === "accepted" && finalAgreedAmount != null ? (
+            isBuyer ? (
+              <button
+                type="button"
+                onClick={() => handleVerifiedRazorpayPay({ buyAtOriginalPrice: false })}
+                disabled={isProcessingPayment}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#FF8A2A] hover:bg-[#E57416] text-white flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-60"
+              >
+                {isProcessingPayment ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CreditCard className="w-3.5 h-3.5" />
+                )}
+                <span>Pay ₹{formatINR(finalAgreedAmount)}</span>
+              </button>
+            ) : (
+              <span className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span>Awaiting Buyer Payment</span>
+              </span>
+            )
+          ) : isListingClosed ? (
+            <span className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+              {chat.listing?.status || "Sold"}
+            </span>
+          ) : (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShowNegotiationModal(true)}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1B2A47] hover:bg-black text-white transition-all flex items-center gap-1.5 shadow-xs"
+              >
+                <Handshake className="w-3.5 h-3.5 text-[#FF8A2A]" />
+                <span>Make Offer</span>
+              </button>
+
+              {isBuyer && listingPrice > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleVerifiedRazorpayPay({ buyAtOriginalPrice: true })}
+                  disabled={isProcessingPayment}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#FF8A2A] hover:bg-[#E57416] text-white flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-60"
+                >
+                  {isProcessingPayment ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <CreditCard className="w-3.5 h-3.5" />
+                  )}
+                  <span>Pay ₹{formatINR(listingPrice)} Now</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -489,15 +524,19 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
             className={`px-2 py-0.5 rounded-full font-bold ${
               isBothConfirmed
                 ? "bg-emerald-100 text-emerald-800"
-                : userConfirmed || otherConfirmed
+                : dealPaid
                 ? "bg-amber-100 text-amber-800"
+                : chat.activeOffer?.status === "accepted"
+                ? "bg-emerald-100 text-emerald-800"
                 : "bg-slate-100 text-[#1B2A47]"
             }`}
           >
             {isBothConfirmed
               ? "Deal Completed"
-              : userConfirmed || otherConfirmed
-              ? "Waiting Confirmation"
+              : dealPaid
+              ? "Pass Active"
+              : chat.activeOffer?.status === "accepted"
+              ? "Price Agreed"
               : "Negotiating"}
           </span>
           {chat.activeOffer?.amount != null && (
@@ -509,7 +548,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           )}
         </div>
 
-        {isSeller && chat.activeOffer?.offeredBy !== currentUserId && chat.activeOffer?.status === "pending" && !isOfferExpired && (
+        {canRespondToPendingOffer && (
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -528,6 +567,23 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           </div>
         )}
       </div>
+
+      {paymentError && (
+        <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-rose-800 text-[11px] font-semibold flex items-center justify-between gap-2 shrink-0">
+          <span className="flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <span>{paymentError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPaymentError(null)}
+            className="text-rose-600 hover:text-rose-900 p-0.5 rounded"
+            aria-label="Dismiss payment error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* 2B. RECONNECT + CAMPUS SAFETY + ERROR BANNERS */}
       {connectionStatus !== "connected" && (
@@ -578,16 +634,20 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           const isOffer = msg.type === "offer";
 
           if (isSystem) {
-            const isCompletedSystem = msg.text.includes("Deal Sealed") || msg.text.includes("Deal Complete") || msg.text.includes("Ratings unlocked");
+            const isCompletedSystem =
+              msg.text.includes("Deal Sealed") ||
+              msg.text.includes("Deal Complete") ||
+              msg.text.includes("Ratings unlocked");
+            const isPassSystem = msg.text.includes("Handover Pass");
             return (
               <div
-                key={msg.id || index}
-                className={`py-2.5 px-4 rounded-2xl text-center my-3 max-w-lg mx-auto shadow-2xs animate-reveal-up ${isCompletedSystem
+                key={msg.id || msg.clientId || index}
+                className={`py-2.5 px-4 rounded-2xl text-center my-3 max-w-lg mx-auto shadow-2xs animate-reveal-up ${isCompletedSystem || isPassSystem
                   ? "bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-500/40 text-emerald-900"
                   : "bg-slate-200/80 border border-slate-300/60 text-[#1B2A47]"
                   }`}
               >
-                {isCompletedSystem && (
+                {(isCompletedSystem || isPassSystem) && (
                   <div className="flex items-center justify-center gap-1.5 text-base mb-1">
                     <span>🎉</span>
                     <span>🤝</span>
@@ -595,13 +655,14 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   </div>
                 )}
                 <p className="text-xs font-semibold leading-relaxed">{msg.text}</p>
-                {isCompletedSystem && (
+                {(isCompletedSystem || isPassSystem) && (
                   <button
+                    type="button"
                     onClick={() => setShowReceiptModal(true)}
-                    className="mt-2 inline-flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold shadow-xs transition-all"
+                    className="mt-2 inline-flex items-center gap-1 px-3 py-1 bg-[#1B2A47] hover:bg-black text-white rounded-xl text-[11px] font-bold shadow-xs transition-all"
                   >
-                    <FileCheck className="w-3 h-3" />
-                    <span>View Handshake Receipt Pass</span>
+                    <QrCode className="w-3 h-3 text-[#FF8A2A]" />
+                    <span>{isBuyer ? "Open Handover Pass (QR)" : "View / Redeem Pass"}</span>
                   </button>
                 )}
                 <span className="text-[10px] text-slate-400 mt-1 block font-medium">
@@ -612,12 +673,16 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
           }
 
           if (isOffer) {
-            const isOfferAccepted = chat.activeOffer?.status === "accepted" && chat.activeOffer?.amount === msg.offerAmount;
-            const isOfferDeclined = chat.activeOffer?.status === "declined" && chat.activeOffer?.amount === msg.offerAmount;
+            const isLatestOfferAmount = chat.activeOffer?.amount === msg.offerAmount;
+            const isOfferAccepted = chat.activeOffer?.status === "accepted" && isLatestOfferAmount;
+            const isOfferPendingFromPeer =
+              canRespondToPendingOffer &&
+              msg.senderId !== currentUserId &&
+              isLatestOfferAmount;
 
             return (
               <div
-                key={msg.id || index}
+                key={msg.id || msg.clientId || index}
                 className={`my-3 p-4 sm:p-5 rounded-3xl border shadow-sm transition-all animate-bubble-in max-w-[90%] sm:max-w-[75%] ${isMe
                   ? "bg-gradient-to-br from-orange-50/90 to-amber-50/60 border-[#FF8A2A]/30 ml-auto"
                   : "bg-white border-slate-200 mr-auto hover:border-slate-300"
@@ -663,19 +728,21 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   </p>
                 )}
 
-                {/* Seller Action Buttons when offer is pending & unexpired */}
-                {isSeller && chat.activeOffer?.offeredBy !== currentUserId && chat.activeOffer?.status === "pending" && !isOfferExpired && (
+                {/* Counterparty Action Buttons (only the other side can accept/counter/decline) */}
+                {isOfferPendingFromPeer && (
                   <div className="pt-3 mt-3 border-t border-slate-200/80 space-y-2 animate-reveal-up">
                     <div className="flex flex-wrap gap-2">
                       <button
+                        type="button"
                         onClick={() => respondToOffer(chat.id, "accept")}
                         className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all hover:-translate-y-0.5"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>Accept ₹{formatINR(msg.offerAmount)} (Lock Agreed Price)</span>
+                        <span>Accept ₹{formatINR(msg.offerAmount)}</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => {
                           setNegotiatePrice(msg.offerAmount);
                           setShowNegotiationModal(true);
@@ -683,10 +750,11 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                         className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-[#1B2A47] font-semibold text-xs flex items-center gap-1 border border-slate-200 transition-all hover:-translate-y-0.5"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Counter / Adjust Price</span>
+                        <span>Counter Price</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => respondToOffer(chat.id, "decline")}
                         className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 font-semibold text-xs flex items-center gap-1 border border-rose-200 transition-all"
                       >
@@ -697,26 +765,46 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   </div>
                 )}
 
-                {chat.activeOffer?.amount === msg.offerAmount && isOfferExpired && !isOfferAccepted && (
+                {isLatestOfferAmount && isOfferExpired && !isOfferAccepted && (
                   <div className="mt-2 pt-2 border-t border-slate-200/70 flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
                     <Clock className="w-3.5 h-3.5" />
                     <span>Offer expired after 24h — send a fresh offer to continue.</span>
                   </div>
                 )}
 
-                {/* If already accepted */}
+                {/* Accepted offer -> Buyer Pay CTA or Active/Redeemed Pass CTA */}
                 {isOfferAccepted && (
-                  <div className="mt-2 pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs font-bold text-emerald-700">
+                  <div className="mt-2 pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2 text-xs font-bold text-emerald-700 flex-wrap">
                     <span className="flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Agreed at ₹{formatINR(msg.offerAmount)}</span>
                     </span>
-                    {!isBothConfirmed && !userConfirmed && (
+                    {!dealPaid && isBuyer && (
                       <button
-                        onClick={handleDirectLockDeal}
+                        type="button"
+                        onClick={() => handleVerifiedRazorpayPay({ buyAtOriginalPrice: false })}
+                        disabled={isProcessingPayment}
+                        className="px-3.5 py-1.5 rounded-xl bg-[#FF8A2A] hover:bg-[#E57416] text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-60"
+                      >
+                        {isProcessingPayment ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <CreditCard className="w-3.5 h-3.5" />
+                        )}
+                        <span>Pay ₹{formatINR(finalAgreedAmount || msg.offerAmount)}</span>
+                      </button>
+                    )}
+                    {dealPaid && (
+                      <button
+                        type="button"
+                        onClick={() => setShowReceiptModal(true)}
                         className="px-3 py-1 rounded-xl bg-[#1B2A47] hover:bg-black text-white text-[11px] font-bold shadow-xs transition-all"
                       >
-                        Lock Deal Now
+                        {dealRedeemed
+                          ? "Deal Completed • Receipt"
+                          : isBuyer
+                            ? "Show Pass QR"
+                            : "Redeem Buyer Pass"}
                       </button>
                     )}
                   </div>
@@ -1031,23 +1119,30 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
                   type="button"
                   onClick={() => handleSubmitNegotiation(false)}
                   disabled={!negotiatePrice || Number(negotiatePrice) <= 0}
-                  className="w-full py-3 rounded-2xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 disabled:opacity-50"
+                  className="w-full min-h-[44px] py-3 rounded-2xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 disabled:opacity-50"
                 >
                   <Handshake className="w-4 h-4" />
-                  <span>Propose Offer: ₹{formatINR(negotiatePrice)}</span>
+                  <span>
+                    {canRespondToPendingOffer
+                      ? `Send Counter Offer: ₹${formatINR(negotiatePrice)}`
+                      : `Propose Offer: ₹${formatINR(negotiatePrice)}`}
+                  </span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSubmitNegotiation(true);
-                  }}
-                  disabled={!negotiatePrice || Number(negotiatePrice) <= 0}
-                  className="w-full py-2.5 rounded-2xl bg-[#1B2A47] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 transition-all border border-slate-300 shadow-2xs active:scale-95 disabled:opacity-50"
-                >
-                  <Lock className="w-4 h-4 text-amber-400" />
-                  <span>Set as Final Agreed Price & Request Deal Lock</span>
-                </button>
+                {isBuyer && listingPrice > 0 && !dealPaid && !isListingClosed && (
+                  <button
+                    type="button"
+                    disabled={isProcessingPayment}
+                    onClick={() => {
+                      setShowNegotiationModal(false);
+                      void handleVerifiedRazorpayPay({ buyAtOriginalPrice: true });
+                    }}
+                    className="w-full min-h-[44px] py-2.5 rounded-2xl bg-[#1B2A47] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-2xs transition-all active:scale-95 disabled:opacity-50"
+                  >
+                    <CreditCard className="w-4 h-4 text-[#FF8A2A]" />
+                    <span>Or Pay Original Price Now: ₹{formatINR(listingPrice)}</span>
+                  </button>
+                )}
               </div>
 
             </div>
@@ -1061,6 +1156,14 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
         chat={chat}
         onOpenRating={onOpenRatingModal}
         currentUser={currentUser}
+        onPayNow={() =>
+          handleVerifiedRazorpayPay({
+            buyAtOriginalPrice: chat.activeOffer?.status !== "accepted",
+          })
+        }
+        onRedeemPass={(code) => redeemDealPass(chat.id, code)}
+        isProcessingPayment={isProcessingPayment}
+        paymentError={paymentError}
       />
     </div>
   );

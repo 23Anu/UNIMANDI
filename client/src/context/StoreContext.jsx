@@ -25,6 +25,7 @@ export const StoreProvider = ({ children }) => {
   const productsQuery = useQuery({
     queryKey: ["store", "products"],
     queryFn: () => storeApi.getProducts(),
+    enabled: Boolean(currentUser),
     staleTime: 30_000,
   });
 

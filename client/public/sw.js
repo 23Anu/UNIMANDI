@@ -1,6 +1,6 @@
 /* global self, caches, fetch, URL */
-const CACHE_NAME = "unimandi-static-v2";
-const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/logo.png"];
+const CACHE_NAME = "unimandi-static-v3";
+const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/logo-96.webp"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -16,7 +16,6 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
-      .then(() => self.clients.claim())
   );
 });
 
@@ -26,7 +25,15 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/socket.io/")) return;
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/socket.io/") ||
+    url.pathname.startsWith("/@") ||
+    url.pathname.startsWith("/src/") ||
+    url.pathname.startsWith("/node_modules/")
+  ) {
+    return;
+  }
 
   // Navigation requests: network-first with offline fallback
   if (request.mode === "navigate") {

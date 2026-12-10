@@ -1,53 +1,16 @@
-import Razorpay from "razorpay";
-import crypto from "crypto";
 import { storeRepo, userRepo } from "../repositories/index.js";
 import { sendError } from "../utils/errors.js";
+import {
+  razorpayService,
+  verifyRazorpaySignature,
+  verifyRazorpayWebhookSignature,
+} from "../services/razorpayService.js";
+import { handleDealWebhookEvent } from "./dealController.js";
 
-const getRazorpayConfig = () => ({
-  keyId: process.env.RAZORPAY_KEY_ID || "",
-  keySecret: process.env.RAZORPAY_KEY_SECRET || "",
-  webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || "",
-});
+const getRazorpayConfig = () => razorpayService.getConfig();
+const getRazorpay = () => razorpayService.getClient();
 
-let razorpayInstance = null;
-const getRazorpay = () => {
-  const { keyId, keySecret } = getRazorpayConfig();
-  if (!keyId || !keySecret) return null;
-  if (!razorpayInstance) {
-    razorpayInstance = new Razorpay({ key_id: keyId, key_secret: keySecret });
-  }
-  return razorpayInstance;
-};
-
-if (getRazorpay()) {
-  console.log("💳 Razorpay Payment Gateway Initialized!");
-}
-
-const timingSafeHexEqual = (aHex, bHex) => {
-  if (!aHex || !bHex || typeof aHex !== "string" || typeof bHex !== "string") return false;
-  const bufA = Buffer.from(aHex, "utf8");
-  const bufB = Buffer.from(bHex, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-};
-
-export const verifyRazorpaySignature = (razorpayOrderId, razorpayPaymentId, signature, secret) => {
-  if (!secret || !razorpayOrderId || !razorpayPaymentId || !signature) return false;
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-    .digest("hex");
-  return timingSafeHexEqual(expected, signature);
-};
-
-export const verifyRazorpayWebhookSignature = (rawBodyBuffer, signature, webhookSecret) => {
-  if (!webhookSecret || !rawBodyBuffer || !signature) return false;
-  const expected = crypto
-    .createHmac("sha256", webhookSecret)
-    .update(rawBodyBuffer)
-    .digest("hex");
-  return timingSafeHexEqual(expected, signature);
-};
+export { verifyRazorpaySignature, verifyRazorpayWebhookSignature };
 
 export const getProducts = async (req, res) => {
   const queryParams = req.validated?.query || req.query;
@@ -179,11 +142,35 @@ export const verifyPayment = async (req, res) => {
       );
     }
 
+    const payment = await razorpayService.fetchPayment(razorpayPaymentId);
+    const expectedPaise = Math.round(Number(existingOrder.totalAmount || 0) * 100);
+    if (
+      !payment ||
+      payment.order_id !== razorpayOrderId ||
+      Number(payment.amount) !== expectedPaise ||
+      (payment.currency && payment.currency !== "INR")
+    ) {
+      return sendError(
+        res,
+        400,
+        "PAYMENT_DETAILS_MISMATCH",
+        "Fetched Razorpay payment order or amount does not match this order."
+      );
+    }
+    if (payment.status !== "captured") {
+      return sendError(
+        res,
+        409,
+        "PAYMENT_NOT_CAPTURED",
+        `Payment status is "${payment.status}". Confirmation requires captured status.`
+      );
+    }
+
     const result = await storeRepo.finalizePaidOrder({
       orderId: existingOrder.id,
       razorpayOrderId,
       paymentId: razorpayPaymentId,
-      note: "Razorpay HMAC signature verified",
+      note: "Razorpay HMAC + payments.fetch verified",
     });
 
     return res.json({
@@ -236,12 +223,46 @@ export const razorpayWebhook = async (req, res) => {
         return res.json({ received: true, ignored: true });
       }
 
-      const result = await storeRepo.finalizePaidOrder({
-        razorpayOrderId,
-        paymentId,
-        eventId: String(eventId),
-        note: `Confirmed via Razorpay webhook (${eventType})`,
-      });
+      if (paymentEntity?.notes?.kind === "p2p_deal" || orderEntity?.notes?.kind === "p2p_deal") {
+        const dealOutcome = await handleDealWebhookEvent({
+          eventType,
+          paymentEntity,
+          orderEntity,
+          eventId: String(eventId),
+        });
+        return res.json({
+          received: true,
+          duplicate: Boolean(dealOutcome.duplicate),
+          ignored: Boolean(dealOutcome.ignored),
+        });
+      }
+
+      let result;
+      try {
+        result = await storeRepo.finalizePaidOrder({
+          razorpayOrderId,
+          paymentId,
+          eventId: String(eventId),
+          note: `Confirmed via Razorpay webhook (${eventType})`,
+        });
+      } catch (storeErr) {
+        if (storeErr?.code === "ORDER_NOT_FOUND") {
+          const dealOutcome = await handleDealWebhookEvent({
+            eventType,
+            paymentEntity,
+            orderEntity,
+            eventId: String(eventId),
+          });
+          if (dealOutcome.handled) {
+            return res.json({
+              received: true,
+              duplicate: Boolean(dealOutcome.duplicate),
+              ignored: Boolean(dealOutcome.ignored),
+            });
+          }
+        }
+        throw storeErr;
+      }
 
       return res.json({
         received: true,

@@ -118,7 +118,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
           {/* Official Brand Badge & Department Pill */}
           <div className="flex flex-wrap items-center gap-2 mb-4 sm:mb-5 animate-reveal-up">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-[#1B2A47] text-xs font-bold border border-slate-200/90 shadow-2xs">
-              <img src="/logo.png" alt="UNIMANDI" className="w-4 h-4 object-contain rounded" />
+              <img src="/logo-96.webp" alt="UNIMANDI" width="16" height="16" decoding="async" className="w-4 h-4 object-contain rounded" />
               <span className="font-display font-black text-[#0F1E36]">UNI<span className="text-[#FF8A2A]">MANDI</span></span>
               <span className="text-slate-300">|</span>
               <span className="text-slate-600 font-semibold text-[11px]">Buy • Sell • Rent • Connect</span>

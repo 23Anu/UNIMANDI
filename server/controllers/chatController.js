@@ -3,6 +3,7 @@ import { getIO } from "../socket.js";
 import { sendError } from "../utils/errors.js";
 import { validateChatMessageText } from "../utils/textFilter.js";
 import { sendPushToUser } from "../services/pushService.js";
+import { sanitizeDealForUser } from "../utils/dealPass.js";
 
 const toPublicChatPeer = (user) =>
   user
@@ -70,6 +71,7 @@ export const startOrGetChat = async (req, res) => {
 
   const sellerId = listing.userId;
   let chat = await chatRepo.findByListingAndParticipants(listing.id, buyerId, sellerId);
+  let isNewChat = false;
 
   if (!chat) {
     chat = await chatRepo.createChat({
@@ -78,23 +80,52 @@ export const startOrGetChat = async (req, res) => {
       sellerId,
       initialMessage: `Hi! I am interested in your "${listing.title}". Is it still available?`,
     });
+    isNewChat = true;
   }
 
-  const otherUser = await userRepo.findById(sellerId);
+  const [otherUser, buyerUser] = await Promise.all([
+    userRepo.findById(sellerId),
+    userRepo.findById(buyerId),
+  ]);
+
+  const buyerChat = {
+    ...chat,
+    deal: sanitizeDealForUser(chat.deal, buyerId, chat),
+    listing,
+    otherUser: toPublicChatPeer(otherUser) || {
+      id: sellerId,
+      name: "Campus Student",
+      branch: "Engineering",
+      isVerified: true,
+      trustScore: 4.8,
+    },
+  };
+
+  if (isNewChat) {
+    const io = getIO();
+    if (io) {
+      io.to(`user_${sellerId}`).emit("chat_created", {
+        chat: {
+          ...chat,
+          deal: sanitizeDealForUser(chat.deal, sellerId, chat),
+          listing,
+          otherUser: toPublicChatPeer(buyerUser) || {
+            id: buyerId,
+            name: "Campus Student",
+            branch: "Engineering",
+            isVerified: true,
+            trustScore: 4.8,
+          },
+          unreadCount: 1,
+          lastMessage: chat.messages?.[chat.messages.length - 1] || null,
+        },
+      });
+    }
+  }
 
   return res.json({
     success: true,
-    chat: {
-      ...chat,
-      listing,
-      otherUser: toPublicChatPeer(otherUser) || {
-        id: sellerId,
-        name: "Campus Student",
-        branch: "Engineering",
-        isVerified: true,
-        trustScore: 4.8,
-      },
-    },
+    chat: buyerChat,
   });
 };
 
@@ -111,14 +142,17 @@ export const getMessages = async (req, res) => {
   }
 
   const queryParams = req.validated?.query || req.query;
-  const page = await chatRepo.getMessagesPaginated(chat.id, queryParams);
+  const page = await chatRepo.getMessagesPaginated(chat.id, {
+    ...queryParams,
+    forUserId: req.user.id,
+  });
   return res.json(page);
 };
 
 export const sendMessage = async (req, res) => {
   const { id } = req.params;
   const senderId = req.user.id;
-  const { text, type = "text", offerAmount = null } = req.body;
+  const { id: msgId, clientId = null, text, type = "text", offerAmount = null } = req.body;
 
   const filterCheck = validateChatMessageText(text);
   if (!filterCheck.allowed) {
@@ -148,7 +182,8 @@ export const sendMessage = async (req, res) => {
 
   // 1. Persist to DB FIRST
   const result = await chatRepo.appendMessage(chat.id, {
-    id: req.body.id,
+    id: msgId,
+    clientId: clientId || msgId || null,
     senderId,
     text,
     type,
@@ -156,8 +191,13 @@ export const sendMessage = async (req, res) => {
     status: isRecipientOnline ? "delivered" : "sent",
   });
 
+  const senderChat = {
+    ...result.chat,
+    deal: sanitizeDealForUser(result.chat?.deal, senderId, result.chat),
+  };
+
   if (result.deduplicated) {
-    return res.json({ success: true, message: result.message, chat: result.chat });
+    return res.json({ success: true, message: result.message, chat: senderChat });
   }
 
   // 2. Emit AFTER DB persistence
@@ -170,7 +210,7 @@ export const sendMessage = async (req, res) => {
     io.to(`chat_${chat.id}`).emit("new_message", {
       chatId: chat.id,
       message: result.message,
-      chat: result.chat,
+      updatedAt: result.chat?.updatedAt || result.message.timestamp,
     });
     io.to(`user_${recipientId}`).emit("chat_notification", {
       chatId: chat.id,
@@ -189,7 +229,7 @@ export const sendMessage = async (req, res) => {
     chatId: chat.id,
   });
 
-  return res.status(201).json({ success: true, message: result.message, chat: result.chat });
+  return res.status(201).json({ success: true, message: result.message, chat: senderChat });
 };
 
 export const markChatRead = async (req, res) => {

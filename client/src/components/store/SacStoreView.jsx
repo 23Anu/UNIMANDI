@@ -19,6 +19,7 @@ import {
 import { useStore } from "../../context/StoreContext";
 import { useAuth } from "../../context/AuthContext";
 import { storeApi } from "../../services/api";
+import { loadRazorpayScript } from "../../utils/loadRazorpay";
 import { PickupPassModal } from "./PickupPassModal";
 import { Badge, Button, Card, Chip, EmptyState, ListingGridSkeleton } from "../ui";
 
@@ -145,13 +146,16 @@ export const SacStoreView = () => {
         return;
       }
 
-      const payRes = await storeApi.createPaymentOrder({
-        items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })),
-        pickupSlot,
-      });
+      const [payRes, rzpLoaded] = await Promise.all([
+        storeApi.createPaymentOrder({
+          items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })),
+          pickupSlot,
+        }),
+        loadRazorpayScript(),
+      ]);
 
       const razorpayKeyId = payRes.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
-      if (!payRes.razorpayOrderId || !window.Razorpay || !razorpayKeyId) {
+      if (!payRes.razorpayOrderId || !rzpLoaded || !window.Razorpay || !razorpayKeyId) {
         throw new Error(
           "Online Razorpay checkout is unavailable right now. Retry or switch to Pay at Counter (UPI)."
         );

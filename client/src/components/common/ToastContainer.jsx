@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { getSocket } from "../../services/socket";
+import { subscribeActiveSocket } from "../../services/socket";
 import { useAuth } from "../../context/AuthContext";
 import { useChat } from "../../context/ChatContext";
 import { MessageSquare, Handshake, Sparkles, X } from "lucide-react";
@@ -17,9 +17,7 @@ export function ToastContainer({ onOpenChat }) {
   }, [isChatOpen, activeChatId]);
 
   useEffect(() => {
-    if (!currentUser) return;
-
-    const socket = getSocket();
+    if (!currentUser) return undefined;
 
     const addToast = (toast) => {
       const id = `toast_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
@@ -82,14 +80,42 @@ export function ToastContainer({ onOpenChat }) {
       }
     };
 
-    socket.on("chat_notification", handleChatNotification);
-    socket.on("offer_notification", handleOfferNotification);
-    socket.on("new_listing_posted", handleNewListing);
+    // 4. Live Seller Payment Received / Sold Notification
+    const handleDealPaymentReceived = (data) => {
+      const amountStr = data.amount != null ? Number(data.amount).toLocaleString("en-IN") : "0";
+      addToast({
+        type: "offer",
+        title: `💳 Payment Received • Item ${data.listingStatus || "Sold"}!`,
+        message: `${data.buyerName || "Buyer"} paid ₹${amountStr} for "${data.listingTitle || "your listing"}". Removed from feed.`,
+        chatId: data.chatId,
+      });
+    };
+
+    let boundSocket = null;
+    const detach = (sock) => {
+      if (!sock) return;
+      sock.off("chat_notification", handleChatNotification);
+      sock.off("offer_notification", handleOfferNotification);
+      sock.off("new_listing_posted", handleNewListing);
+      sock.off("deal_payment_received", handleDealPaymentReceived);
+    };
+
+    const unsubscribe = subscribeActiveSocket((socket) => {
+      if (boundSocket && boundSocket !== socket) {
+        detach(boundSocket);
+      }
+      boundSocket = socket;
+      if (socket) {
+        socket.on("chat_notification", handleChatNotification);
+        socket.on("offer_notification", handleOfferNotification);
+        socket.on("new_listing_posted", handleNewListing);
+        socket.on("deal_payment_received", handleDealPaymentReceived);
+      }
+    });
 
     return () => {
-      socket.off("chat_notification", handleChatNotification);
-      socket.off("offer_notification", handleOfferNotification);
-      socket.off("new_listing_posted", handleNewListing);
+      unsubscribe();
+      detach(boundSocket);
     };
   }, [currentUser]);
 

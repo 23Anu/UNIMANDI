@@ -62,8 +62,11 @@ export const PwaInstallPrompt = () => {
     >
       <div className="flex items-center gap-3 min-w-0">
         <img
-          src="/logo.png"
+          src="/logo-96.webp"
           alt="UniMandi icon"
+          width="40"
+          height="40"
+          decoding="async"
           className="w-10 h-10 rounded-xl bg-white p-0.5 shrink-0 object-contain"
         />
         <div className="min-w-0 text-left">

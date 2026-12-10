@@ -1,5 +1,4 @@
 import React from "react";
-import * as Sentry from "@sentry/react";
 import { AlertTriangle, RotateCcw, Home } from "lucide-react";
 
 export class ErrorBoundary extends React.Component {
@@ -17,7 +16,11 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     if (import.meta.env.VITE_SENTRY_DSN) {
-      Sentry.captureException(error, { extra: errorInfo });
+      import("@sentry/react")
+        .then((Sentry) => {
+          Sentry.captureException(error, { extra: errorInfo });
+        })
+        .catch(() => {});
     }
     console.error("UniMandi ErrorBoundary caught:", error, errorInfo);
   }
