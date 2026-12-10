@@ -1,8 +1,49 @@
 import express from "express";
-import { confirmDeal } from "../controllers/dealController.js";
+import {
+  confirmDeal,
+  createDealPaymentOrder,
+  verifyDealPayment,
+  redeemDealPass,
+} from "../controllers/dealController.js";
+import { authenticateJWT } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import {
+  dealListingParamSchema,
+  dealChatParamSchema,
+  confirmDealSchema,
+  createDealPaymentOrderSchema,
+  verifyDealPaymentSchema,
+  redeemDealPassSchema,
+} from "../validators/schemas.js";
 
 const router = express.Router();
 
-router.post("/:listingId/confirm", confirmDeal);
+router.post(
+  "/:chatId/create-payment-order",
+  authenticateJWT,
+  validate({ params: dealChatParamSchema, body: createDealPaymentOrderSchema }),
+  createDealPaymentOrder
+);
+
+router.post(
+  "/:chatId/verify-payment",
+  authenticateJWT,
+  validate({ params: dealChatParamSchema, body: verifyDealPaymentSchema }),
+  verifyDealPayment
+);
+
+router.post(
+  "/:chatId/redeem",
+  authenticateJWT,
+  validate({ params: dealChatParamSchema, body: redeemDealPassSchema }),
+  redeemDealPass
+);
+
+router.post(
+  "/:listingId/confirm",
+  authenticateJWT,
+  validate({ params: dealListingParamSchema, body: confirmDealSchema }),
+  confirmDeal
+);
 
 export default router;

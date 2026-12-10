@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   ShieldCheck,
   Star,
@@ -18,11 +20,14 @@ import {
   Navigation,
   CreditCard,
   QrCode,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useStore } from "../../context/StoreContext";
 import { VerifiedBadge } from "../common/Badge";
 import { PickupPassModal } from "../store/PickupPassModal";
+import { MyListingsTabs } from "./MyListingsTabs";
+import { userApi, safetyApi } from "../../services/api";
 import { BRANCHES, YEARS, RESIDENCE_TYPES, INDIAN_STATES } from "../../data/seedListings";
 
 const SEMESTERS = [
@@ -39,8 +44,27 @@ const PREFERRED_MEETUPS = [
 ];
 
 export const ProfileView = ({ onNavigateMyListings }) => {
-  const { currentUser, updateProfile, verifyCollegeEmail, logout } = useAuth();
+  const navigate = useNavigate();
+  const { currentUser, updateProfile, verifyCollegeEmail, logout, deleteAccountAndData } = useAuth();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const { studentOrders, activePickupPass, setActivePickupPass } = useStore();
+
+  const blockedQuery = useQuery({
+    queryKey: ["safety", "blocks", currentUser?.id],
+    queryFn: () => safetyApi.getBlockedUsers(),
+    enabled: Boolean(currentUser?.id),
+  });
+  const blockedUsersList = blockedQuery.data?.blockedUsers || [];
+
+  const ratingsQuery = useQuery({
+    queryKey: ["user", "ratings", currentUser?.id],
+    queryFn: () => userApi.getRatings(currentUser.id),
+    enabled: Boolean(currentUser?.id),
+    staleTime: 60_000,
+  });
+  const reviewsReceived = ratingsQuery.data?.ratings || [];
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(currentUser?.name || "");
@@ -129,14 +153,14 @@ export const ProfileView = ({ onNavigateMyListings }) => {
             />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-display font-extrabold text-2xl text-[#121417]">
+                <h1 className="font-display font-extrabold text-2xl text-[#1B2A47]">
                   {currentUser.name}
                 </h1>
                 <VerifiedBadge isVerified={currentUser.isVerified} />
               </div>
 
               <p className="text-sm text-slate-600 flex items-center gap-1.5 mt-1">
-                <GraduationCap className="w-4 h-4 text-[#FF5A1F]" />
+                <GraduationCap className="w-4 h-4 text-[#FF8A2A]" />
                 <span>{currentUser.branch} • {currentUser.year} ({currentUser.semester || "4th Sem"})</span>
               </p>
 
@@ -146,7 +170,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   <span>{currentUser.college || "National Institute of Technology"}</span>
                 </span>
                 {currentUser.rollNo && (
-                  <span className="font-mono font-bold text-[#121417] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                  <span className="font-mono font-bold text-[#1B2A47] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
                     ID: {currentUser.rollNo}
                   </span>
                 )}
@@ -159,7 +183,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
               onClick={() => setIsEditing(!isEditing)}
               className="btn-secondary text-xs py-2 px-3.5 shadow-2xs font-bold"
             >
-              <Edit2 className="w-3.5 h-3.5 text-[#FF5A1F]" />
+              <Edit2 className="w-3.5 h-3.5 text-[#FF8A2A]" />
               <span>{isEditing ? "Cancel" : "Edit Profile"}</span>
             </button>
 
@@ -185,7 +209,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium"
                 />
               </div>
 
@@ -196,7 +220,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   required
                   value={rollNo}
                   onChange={(e) => setRollNo(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-mono font-bold"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-mono font-bold"
                 />
               </div>
 
@@ -205,7 +229,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={branch}
                   onChange={(e) => setBranch(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                 >
                   {BRANCHES.filter((b) => b !== "All Branches").map((b) => (
                     <option key={b} value={b}>{b}</option>
@@ -218,7 +242,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                 >
                   {YEARS.filter((y) => y !== "All Years").map((y) => (
                     <option key={y} value={y}>{y}</option>
@@ -229,8 +253,8 @@ export const ProfileView = ({ onNavigateMyListings }) => {
 
             {/* Address Edit Block */}
             <div className="pt-3 border-t border-slate-200/80 space-y-3">
-              <div className="flex items-center gap-1.5 font-bold text-[#121417]">
-                <MapPin className="w-4 h-4 text-[#FF5A1F]" />
+              <div className="flex items-center gap-1.5 font-bold text-[#1B2A47]">
+                <MapPin className="w-4 h-4 text-[#FF8A2A]" />
                 <span>Residence & Delivery Address</span>
               </div>
 
@@ -239,7 +263,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={addressType}
                   onChange={(e) => setAddressType(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-medium"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-medium"
                 >
                   {RESIDENCE_TYPES.map((t) => (
                     <option key={t} value={t}>{t}</option>
@@ -256,7 +280,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={roomNo}
                     onChange={(e) => setRoomNo(e.target.value)}
                     placeholder="e.g. Room 204"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
 
@@ -268,7 +292,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={buildingName}
                     onChange={(e) => setBuildingName(e.target.value)}
                     placeholder="e.g. Hostel Block 4 / Stanza PG"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
               </div>
@@ -282,7 +306,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={streetArea}
                     onChange={(e) => setStreetArea(e.target.value)}
                     placeholder="e.g. South Campus Lane"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
 
@@ -293,7 +317,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     value={landmark}
                     onChange={(e) => setLandmark(e.target.value)}
                     placeholder="e.g. Opposite Central Mess"
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
               </div>
@@ -306,7 +330,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   />
                 </div>
 
@@ -315,7 +339,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   <select
                     value={state}
                     onChange={(e) => setState(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                   >
                     {INDIAN_STATES.map((st) => (
                       <option key={st} value={st}>{st}</option>
@@ -331,7 +355,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                     maxLength={6}
                     value={pincode}
                     onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417] font-mono font-bold"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47] font-mono font-bold"
                   />
                 </div>
               </div>
@@ -341,7 +365,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                 <select
                   value={pickupLocation}
                   onChange={(e) => setPickupLocation(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#121417]"
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[#1B2A47]"
                 >
                   {PREFERRED_MEETUPS.map((loc) => (
                     <option key={loc} value={loc}>{loc}</option>
@@ -363,8 +387,8 @@ export const ProfileView = ({ onNavigateMyListings }) => {
       {/* Real-World Residence & Delivery Address Summary Card */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-display font-bold text-base text-[#121417] flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-[#FF5A1F]" />
+          <h3 className="font-display font-bold text-base text-[#1B2A47] flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-[#FF8A2A]" />
             <span>Verified Residence & Delivery Address</span>
           </h3>
           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-500/20">
@@ -376,7 +400,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs mb-3">
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
             <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Residence Type</span>
-            <span className="font-bold text-[#121417] text-xs flex items-center gap-1.5">
+            <span className="font-bold text-[#1B2A47] text-xs flex items-center gap-1.5">
               <span>{currentUser.addressType?.includes("Hostel") ? "🏢" : currentUser.addressType?.includes("PG") ? "🏠" : "🏡"}</span>
               <span>{currentUser.addressType || "Campus Hostel / Dorm"}</span>
             </span>
@@ -384,18 +408,18 @@ export const ProfileView = ({ onNavigateMyListings }) => {
 
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 sm:col-span-2">
             <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Preferred Meetup / Handover Spot</span>
-            <span className="font-bold text-[#121417] text-xs flex items-center gap-1.5">
-              <Navigation className="w-3.5 h-3.5 text-[#FF5A1F]" />
+            <span className="font-bold text-[#1B2A47] text-xs flex items-center gap-1.5">
+              <Navigation className="w-3.5 h-3.5 text-[#FF8A2A]" />
               <span>{currentUser.pickupLocation || "Central Library / SAC Hub"}</span>
             </span>
           </div>
         </div>
 
         <div className="p-4 bg-orange-50/40 rounded-2xl border border-orange-200/60 text-xs">
-          <span className="text-[10px] font-bold uppercase text-[#FF5A1F] block mb-1 tracking-wider">
+          <span className="text-[10px] font-bold uppercase text-[#FF8A2A] block mb-1 tracking-wider">
             Full Registered Delivery Address
           </span>
-          <p className="font-semibold text-[#121417] text-sm leading-relaxed">
+          <p className="font-semibold text-[#1B2A47] text-sm leading-relaxed">
             {currentUser.fullAddress || `${currentUser.roomNo || "Room 204"}, ${currentUser.buildingName || currentUser.hostel || "Hostel Block 4"}, ${currentUser.city || "Pune"}, ${currentUser.state || "Maharashtra"} - ${currentUser.pincode || "411038"}`}
           </p>
         </div>
@@ -505,8 +529,8 @@ export const ProfileView = ({ onNavigateMyListings }) => {
       {/* Profile Purchases & QR Passes Section */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-display font-bold text-base text-[#121417] flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-[#FF5A1F]" />
+          <h3 className="font-display font-bold text-base text-[#1B2A47] flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-[#FF8A2A]" />
             <span>My Purchases & QR Passes</span>
           </h3>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-500/20">
@@ -527,7 +551,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                         {order.status || "Ready for Pickup"}
                       </span>
                     </div>
-                    <p className="font-bold text-[#121417] mt-1">
+                    <p className="font-bold text-[#1B2A47] mt-1">
                       {order.items?.map((item) => item.name).join(", ") || "Campus item"}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-1">
@@ -538,7 +562,7 @@ export const ProfileView = ({ onNavigateMyListings }) => {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setSelectedOrder(order)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#121417] text-white text-[11px] font-bold hover:bg-black transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1B2A47] text-white text-[11px] font-bold hover:bg-black transition-colors"
                     >
                       <QrCode className="w-3.5 h-3.5" />
                       View QR Pass
@@ -554,6 +578,53 @@ export const ProfileView = ({ onNavigateMyListings }) => {
           </div>
         )}
       </div>
+
+      {/* Reviews Received Section */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card text-left">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-display font-bold text-base text-[#1B2A47] flex items-center gap-2">
+            <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+            <span>Peer Reviews Received ({reviewsReceived.length})</span>
+          </h3>
+        </div>
+        {reviewsReceived.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {reviewsReceived.map((rev) => (
+              <div key={rev.id} className="p-4 rounded-2xl border border-slate-200 bg-[#FDFDFB] space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-[#1B2A47]">
+                    {rev.fromUser?.name || "Verified Peer"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    {rev.rating}
+                  </span>
+                </div>
+                {rev.comment && <p className="text-xs text-slate-600 leading-relaxed">{rev.comment}</p>}
+                {Array.isArray(rev.tags) && rev.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {rev.tags.map((t) => (
+                      <span key={t} className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-semibold text-[#1B2A47]">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">
+            No reviews yet — complete a campus deal handshake to build verified peer reviews!
+          </p>
+        )}
+      </div>
+
+      {/* Active / Sold / Saved Tabs directly in Profile */}
+      <MyListingsTabs
+        onOpenPostModal={() => navigate("/post")}
+        onSelectListing={(item) => navigate(`/item/${item.id}`)}
+      />
 
       {/* Shortcut to My Listings */}
       <div className="p-6 rounded-3xl bg-cream-200/60 border border-cream-300 flex items-center justify-between">
@@ -572,6 +643,87 @@ export const ProfileView = ({ onNavigateMyListings }) => {
         >
           Manage Listings
         </button>
+      </div>
+
+      {/* Blocked Users & Account Data Deletion (DPDP Act) */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-card space-y-5 text-left">
+        {blockedUsersList.length > 0 && (
+          <div className="space-y-2 pb-4 border-b border-slate-100">
+            <h4 className="font-heading font-bold text-sm text-[#1B2A47]">
+              Blocked Users ({blockedUsersList.length})
+            </h4>
+            <div className="space-y-2">
+              {blockedUsersList.map((bu) => (
+                <div
+                  key={bu.id}
+                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <span className="font-semibold text-[#1B2A47]">{bu.name}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await safetyApi.unblockUser(bu.id);
+                      void blockedQuery.refetch();
+                    }}
+                    className="min-h-[36px] px-3 py-1 rounded-lg bg-white border border-slate-200 text-[#1B2A47] font-semibold hover:bg-slate-100"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h4 className="font-heading font-bold text-base text-rose-800 flex items-center gap-2">
+              <Trash2 className="w-4 h-4" />
+              <span>Delete my account and data</span>
+            </h4>
+            <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+              Permanently remove your profile, posted listings, wishlist, and notification settings in accordance with our Privacy Policy &amp; India DPDP Act rights.
+            </p>
+          </div>
+          {!confirmDeleteOpen ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold shrink-0"
+            >
+              Delete Account
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={async () => {
+                  setDeleteError("");
+                  setDeletingAccount(true);
+                  try {
+                    await deleteAccountAndData();
+                  } catch (err) {
+                    setDeleteError(err.message || "Failed to delete account.");
+                    setDeletingAccount(false);
+                  }
+                }}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-60"
+              >
+                {deletingAccount ? "Deleting..." : "Confirm Permanent Delete"}
+              </button>
+            </div>
+          )}
+        </div>
+        {deleteError && <p className="text-xs text-rose-700 font-semibold">{deleteError}</p>}
       </div>
 
       {(selectedOrder || activePickupPass) && (

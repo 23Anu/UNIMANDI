@@ -113,7 +113,7 @@ export const CategoryBar = () => {
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Browse Categories
           </h3>
-          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-gradient-to-r from-orange-500/15 to-emerald-500/15 text-[#FF5A1F] font-extrabold border border-[#FF5A1F]/20 hidden sm:inline-flex items-center gap-1">
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-gradient-to-r from-orange-500/15 to-emerald-500/15 text-[#FF8A2A] font-extrabold border border-[#FF8A2A]/20 hidden sm:inline-flex items-center gap-1">
             <Sparkles className="w-3 h-3" />
             7 Active Campus Hubs
           </span>
@@ -137,16 +137,16 @@ export const CategoryBar = () => {
               className={`group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-300 border active:scale-95 ${isComingSoon
                 ? "bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed opacity-70"
                 : isSelected
-                  ? "bg-[#121417] text-white border-[#121417] shadow-md -translate-y-0.5"
-                  : `bg-white hover:bg-slate-50 text-slate-700 hover:text-[#121417] border-slate-200/90 shadow-sm hover:-translate-y-0.5 hover:border-[#FF5A1F]/30 ${config.glow}`
+                  ? "bg-[#1B2A47] text-white border-[#1B2A47] shadow-md -translate-y-0.5"
+                  : `bg-white hover:bg-slate-50 text-slate-700 hover:text-[#1B2A47] border-slate-200/90 shadow-sm hover:-translate-y-0.5 hover:border-[#FF8A2A]/30 ${config.glow}`
                 }`}
             >
               <div
                 className={`w-6 h-6 rounded-lg flex items-center justify-center transition-transform duration-300 group-hover:scale-110 ${isComingSoon
                   ? "bg-slate-200 text-slate-400"
                   : isSelected
-                    ? "bg-[#FF5A1F] text-white shadow-xs"
-                    : "bg-slate-100 text-slate-600 group-hover:bg-[#FF5A1F]/10 group-hover:text-[#FF5A1F]"
+                    ? "bg-[#FF8A2A] text-white shadow-xs"
+                    : "bg-slate-100 text-slate-600 group-hover:bg-[#FF8A2A]/10 group-hover:text-[#FF8A2A]"
                   }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isSelected ? "animate-bounce-subtle" : ""}`} />
@@ -176,7 +176,7 @@ export const CategoryBar = () => {
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <span>Selected Hub Picks:</span>
-              <span className="text-[#FF5A1F] font-extrabold">{selectedCategory}</span>
+              <span className="text-[#FF8A2A] font-extrabold">{selectedCategory}</span>
             </div>
             <span className="text-[10px] font-semibold text-slate-400">
               Click any box to filter
@@ -202,19 +202,19 @@ export const CategoryBar = () => {
                     }
                   }}
                   className={`group px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 flex items-center gap-2 border active:scale-95 shadow-2xs ${isSubSelected
-                    ? "bg-[#121417] text-white border-[#121417] shadow-sm -translate-y-0.5"
+                    ? "bg-[#1B2A47] text-white border-[#1B2A47] shadow-sm -translate-y-0.5"
                     : isUrgentTag
                       ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 hover:border-rose-300 hover:-translate-y-0.5"
                       : isSeniorTag
-                        ? "bg-orange-50 text-[#FF5A1F] border-orange-200 hover:bg-orange-100 hover:border-orange-300 hover:-translate-y-0.5"
-                        : "bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:text-[#121417] hover:border-slate-300 hover:-translate-y-0.5"
+                        ? "bg-orange-50 text-[#FF8A2A] border-orange-200 hover:bg-orange-100 hover:border-orange-300 hover:-translate-y-0.5"
+                        : "bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:text-[#1B2A47] hover:border-slate-300 hover:-translate-y-0.5"
                     }`}
                 >
                   <span className="text-sm">{icon}</span>
                   <span className="font-bold">{subcat}</span>
 
                   {isSubSelected ? (
-                    <span className="w-4 h-4 rounded-full bg-[#FF5A1F] text-white flex items-center justify-center shrink-0 shadow-xs ml-0.5 animate-reveal-up">
+                    <span className="w-4 h-4 rounded-full bg-[#FF8A2A] text-white flex items-center justify-center shrink-0 shadow-xs ml-0.5 animate-reveal-up">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </span>
                   ) : null}

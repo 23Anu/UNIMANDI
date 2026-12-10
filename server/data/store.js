@@ -398,7 +398,10 @@ let dbState = {
   chats: DEFAULT_CHATS,
   ratings: DEFAULT_RATINGS,
   reports: [],
-  blockedUsers: []
+  blockedUsers: [],
+  webhookEvents: [],
+  pushSubscriptions: [],
+  wishlistItems: []
 };
 
 function loadDatabase() {
@@ -409,12 +412,15 @@ function loadDatabase() {
       dbState = {
         users: parsed.users || DEFAULT_USERS,
         listings: parsed.listings || DEFAULT_LISTINGS,
-        products: parsed.products || DEFAULT_PRODUCTS,
+        products: Array.isArray(parsed.products) && parsed.products.length > 0 ? parsed.products : DEFAULT_PRODUCTS,
         orders: parsed.orders || DEFAULT_ORDERS,
         chats: parsed.chats || DEFAULT_CHATS,
         ratings: parsed.ratings || DEFAULT_RATINGS,
         reports: parsed.reports || [],
-        blockedUsers: parsed.blockedUsers || []
+        blockedUsers: parsed.blockedUsers || [],
+        webhookEvents: parsed.webhookEvents || [],
+        pushSubscriptions: parsed.pushSubscriptions || [],
+        wishlistItems: parsed.wishlistItems || []
       };
       console.log("💾 Loaded Persistent Campus Database from disk:", DB_FILE);
     } else {
@@ -445,5 +451,8 @@ export const chats = dbState.chats;
 export const ratings = dbState.ratings;
 export const reports = dbState.reports;
 export const blockedUsers = dbState.blockedUsers;
+export const webhookEvents = dbState.webhookEvents;
+export const pushSubscriptions = dbState.pushSubscriptions;
+export const wishlistItems = dbState.wishlistItems;
 export const db = dbState;
 export const saveDB = saveDatabase;

@@ -183,14 +183,14 @@ export const ItemDetailModal = ({
           <div className="flex items-center gap-1.5">
             <button
               onClick={handleShare}
-              className="p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-[#121417] transition-colors"
+              className="p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-[#1B2A47] transition-colors"
               title="Share listing"
             >
               <Share2 className="w-4 h-4" />
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-[#121417] transition-colors"
+              className="p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-[#1B2A47] transition-colors"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
@@ -251,7 +251,7 @@ export const ItemDetailModal = ({
                     onClick={() => setActiveImageIndex(idx)}
                     className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${
                       activeImageIndex === idx
-                        ? "border-[#FF5A1F] scale-105"
+                        ? "border-[#FF8A2A] scale-105"
                         : "border-slate-200 opacity-60 hover:opacity-100"
                     }`}
                   >
@@ -264,7 +264,7 @@ export const ItemDetailModal = ({
 
           <div>
             <div className="flex items-baseline gap-2 mb-2">
-              <span className="font-display font-black text-3xl text-[#121417]">
+              <span className="font-display font-black text-3xl text-[#1B2A47]">
                 ₹{listing.price != null ? Number(listing.price).toLocaleString("en-IN") : "0"}
               </span>
               {listing.type === "Rent" && listing.rentDuration && (
@@ -279,21 +279,21 @@ export const ItemDetailModal = ({
               )}
             </div>
 
-            <h1 className="font-display font-bold text-xl sm:text-2xl text-[#121417] leading-snug">
+            <h1 className="font-display font-bold text-xl sm:text-2xl text-[#1B2A47] leading-snug">
               {listing.title}
             </h1>
           </div>
 
           {!isOwner && isAvailable && (
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-[#FF5A1F]/25 space-y-3">
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-[#FF8A2A]/25 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[#FF5A1F]" />
-                  <span className="font-display font-bold text-sm text-[#121417]">
+                  <Tag className="w-4 h-4 text-[#FF8A2A]" />
+                  <span className="font-display font-bold text-sm text-[#1B2A47]">
                     Negotiate / Make an Offer (OLX Model)
                   </span>
                 </div>
-                <span className="text-[10px] uppercase font-bold text-[#FF5A1F] bg-[#FF5A1F]/10 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] uppercase font-bold text-[#FF8A2A] bg-[#FF8A2A]/10 px-2 py-0.5 rounded-full">
                   Fast Handshake
                 </span>
               </div>
@@ -303,12 +303,12 @@ export const ItemDetailModal = ({
                   <button
                     key={idx}
                     onClick={() => handleSendOffer(p.amount)}
-                    className="p-2.5 rounded-xl bg-white border border-[#FF5A1F]/30 hover:bg-[#FF5A1F] hover:text-white hover:border-[#FF5A1F] text-center transition-all group shadow-xs active:scale-95"
+                    className="p-2.5 rounded-xl bg-white border border-[#FF8A2A]/30 hover:bg-[#FF8A2A] hover:text-white hover:border-[#FF8A2A] text-center transition-all group shadow-xs active:scale-95"
                   >
-                    <span className="text-[10px] font-bold text-[#FF5A1F] group-hover:text-white block">
+                    <span className="text-[10px] font-bold text-[#FF8A2A] group-hover:text-white block">
                       {p.label}
                     </span>
-                    <span className="font-display font-extrabold text-sm text-[#121417] group-hover:text-white">
+                    <span className="font-display font-extrabold text-sm text-[#1B2A47] group-hover:text-white">
                       ₹{p.amount}
                     </span>
                   </button>
@@ -325,7 +325,7 @@ export const ItemDetailModal = ({
                     placeholder="Enter custom offer price..."
                     value={customOfferPrice}
                     onChange={(e) => setCustomOfferPrice(e.target.value)}
-                    className="w-full pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#121417] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40"
+                    className="w-full pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/40"
                   />
                 </div>
                 <button
@@ -345,14 +345,14 @@ export const ItemDetailModal = ({
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
                 Condition
               </span>
-              <span className="font-semibold text-[#121417]">{listing.condition}</span>
+              <span className="font-semibold text-[#1B2A47]">{listing.condition}</span>
             </div>
 
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
                 Campus Meetup
               </span>
-              <span className="font-semibold text-[#121417] truncate block">
+              <span className="font-semibold text-[#1B2A47] truncate block">
                 {listing.location}
               </span>
             </div>
@@ -361,7 +361,7 @@ export const ItemDetailModal = ({
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
                 Academic Relevance
               </span>
-              <span className="font-semibold text-[#121417]">
+              <span className="font-semibold text-[#1B2A47]">
                 {listing.targetBranch || "All Branches"}
               </span>
             </div>
@@ -384,7 +384,7 @@ export const ItemDetailModal = ({
           </div>
 
           <div>
-            <h3 className="font-display font-bold text-sm text-[#121417] uppercase tracking-wider mb-2">
+            <h3 className="font-display font-bold text-sm text-[#1B2A47] uppercase tracking-wider mb-2">
               Description & Details
             </h3>
             <p className="text-sm text-slate-600 whitespace-pre-line leading-relaxed">
@@ -409,7 +409,7 @@ export const ItemDetailModal = ({
           {isOwner && (
             <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-[#121417] uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-[#1B2A47] uppercase tracking-wider">
                   Manage Your Post Status
                 </h4>
                 <button
@@ -430,8 +430,8 @@ export const ItemDetailModal = ({
                     key={st}
                     onClick={() => updateListingStatus(listing.id, st)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${listing.status === st
-                      ? "bg-[#121417] text-white border-[#121417]"
-                      : "bg-white hover:bg-slate-200 text-[#121417] border-slate-300"
+                      ? "bg-[#1B2A47] text-white border-[#1B2A47]"
+                      : "bg-white hover:bg-slate-200 text-[#1B2A47] border-slate-300"
                     }`}
                   >
                     Mark {st}
@@ -463,7 +463,7 @@ export const ItemDetailModal = ({
               <button
                 onClick={() => handleSendOffer(Math.round(originalPrice * 0.9))}
                 disabled={!isAvailable && listing.status !== "Reserved"}
-                className="btn-secondary py-3 text-xs sm:text-sm font-bold shadow-xs border-[#FF5A1F]/30 text-[#FF5A1F] hover:bg-orange-50"
+                className="btn-secondary py-3 text-xs sm:text-sm font-bold shadow-xs border-[#FF8A2A]/30 text-[#FF8A2A] hover:bg-orange-50"
               >
                 <Tag className="w-4 h-4" />
                 <span>Offer</span>
@@ -497,7 +497,7 @@ export const ItemDetailModal = ({
             <div className="flex items-center justify-between mb-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">UniMandi Checkout</p>
-                <h3 className="text-base font-display font-extrabold text-[#121417]">Pay & Generate QR Pickup Pass</h3>
+                <h3 className="text-base font-display font-extrabold text-[#1B2A47]">Pay & Generate QR Pickup Pass</h3>
               </div>
               <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
                 <X className="w-4 h-4" />
@@ -507,7 +507,7 @@ export const ItemDetailModal = ({
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 mb-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500">Amount due</span>
-                <span className="font-black text-[#121417]">₹{Number(listing.price || 0).toLocaleString("en-IN")}</span>
+                <span className="font-black text-[#1B2A47]">₹{Number(listing.price || 0).toLocaleString("en-IN")}</span>
               </div>
               <div className="mt-2 text-[11px] text-slate-500">Securely pay through the official UniMandi checkout flow and receive a QR pickup pass for collection.</div>
             </div>
@@ -515,7 +515,7 @@ export const ItemDetailModal = ({
             <UpiQrPayment
               amount={Number(listing.price || 0)}
               description={`UniMandi Campus Purchase - ${listing.title || "Item"}`}
-              accentColor="#FF5A1F"
+              accentColor="#FF8A2A"
               onPaymentConfirmed={async () => {
                 await handleGenerateListingPaymentPass();
               }}

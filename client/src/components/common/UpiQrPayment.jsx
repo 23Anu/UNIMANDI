@@ -9,8 +9,8 @@ import {
     ShieldCheck,
 } from "lucide-react";
 
-const UPI_ID = "8830653841@ybl";
-const UPI_NAME = "UniMandi Campus";
+const UPI_ID = import.meta.env.VITE_SAC_UPI_ID || "sacstore@campus.upi";
+const UPI_NAME = import.meta.env.VITE_SAC_UPI_NAME || "UniMandi Campus";
 
 /**
  * UPI QR Code Payment Component
@@ -21,16 +21,18 @@ const UPI_NAME = "UniMandi Campus";
  *  - description  (string)  — transaction note
  *  - onPaymentConfirmed  (fn) — called when user clicks "I've Paid"
  *  - onCancel     (fn)      — close / go back
- *  - accentColor  (string)  — theme color (default: #FF5A1F)
+ *  - accentColor  (string)  — theme color (default: #FF8A2A)
  */
 export const UpiQrPayment = ({
     amount,
     description = "UniMandi Payment",
     onPaymentConfirmed,
     onCancel,
-    accentColor = "#FF5A1F",
+    accentColor = "#FF8A2A",
 }) => {
     const [copied, setCopied] = useState(false);
+    const [utrRef, setUtrRef] = useState("");
+    const [utrError, setUtrError] = useState("");
     const [confirming, setConfirming] = useState(false);
     const [confirmed, setConfirmed] = useState(false);
 
@@ -44,27 +46,32 @@ export const UpiQrPayment = ({
     };
 
     const handleConfirmPayment = () => {
+        const cleaned = utrRef.trim().toUpperCase();
+        if (!/^[A-Z0-9]{12,22}$/.test(cleaned)) {
+            setUtrError("Enter your valid 12-22 character UPI UTR / Transaction Reference ID from your UPI app.");
+            return;
+        }
+        setUtrError("");
         setConfirming(true);
         setTimeout(() => {
             setConfirming(false);
             setConfirmed(true);
             if (onPaymentConfirmed) {
-                onPaymentConfirmed({ paymentId: `upi_${txnRef}`, method: "UPI QR", upiId: UPI_ID });
+                onPaymentConfirmed({ paymentId: cleaned, method: "UPI QR", upiId: UPI_ID });
             }
-        }, 1200);
+        }, 400);
     };
 
     if (confirmed) {
         return (
             <div className="flex flex-col items-center justify-center py-6 text-center animate-reveal-up">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mb-4">
-                    <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+                <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
+                    <CheckCircle2 className="w-8 h-8 text-amber-600" />
                 </div>
-                <h3 className="font-bold text-lg text-slate-800 mb-1">Payment Confirmed!</h3>
-                <p className="text-[11px] text-slate-500 max-w-[220px]">
-                    Your UPI payment of ₹{amount.toLocaleString("en-IN")} has been marked as received.
+                <h3 className="font-bold text-lg text-slate-800 mb-1">UTR Submitted for Verification</h3>
+                <p className="text-[11px] text-slate-600 max-w-[240px]">
+                    Reference <strong>{utrRef.trim().toUpperCase()}</strong> for ₹{amount.toLocaleString("en-IN")} was recorded. Payment is pending staff verification.
                 </p>
-                <p className="text-[10px] text-slate-400 mt-2 font-mono">Ref: {txnRef}</p>
             </div>
         );
     }
@@ -90,7 +97,7 @@ export const UpiQrPayment = ({
                     level="H"
                     includeMargin={false}
                     bgColor="#FFFFFF"
-                    fgColor="#121417"
+                    fgColor="#1B2A47"
                 />
                 {/* Amount overlay badge */}
                 <div
@@ -126,28 +133,40 @@ export const UpiQrPayment = ({
                 <span>Secured UPI Payment · PhonePe Preferred</span>
             </div>
 
-            {/* Transaction Note */}
-            <div className="w-full max-w-[260px] px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 font-medium">
-                📝 <strong>Note:</strong> After scanning & paying in your UPI app, tap the button below to confirm.
+            {/* Transaction Note & UTR Verification */}
+            <div className="w-full max-w-[280px] space-y-2 text-left">
+                <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 font-medium">
+                    After scanning &amp; paying ₹{amount.toLocaleString("en-IN")} in your UPI app, enter the 12-digit UTR / Reference ID below for counter verification.
+                </div>
+                <input
+                    type="text"
+                    value={utrRef}
+                    onChange={(e) => setUtrRef(e.target.value)}
+                    placeholder="Enter 12-digit UPI UTR / Ref ID"
+                    maxLength={22}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-[#1B2A47]"
+                />
+                {utrError && <p className="text-[11px] font-semibold text-rose-600">{utrError}</p>}
             </div>
 
             {/* Action Buttons */}
-            <div className="w-full max-w-[260px] space-y-2 pt-1">
+            <div className="w-full max-w-[280px] space-y-2 pt-1">
                 <button
+                    type="button"
                     onClick={handleConfirmPayment}
-                    disabled={confirming}
-                    className="w-full py-3 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-70 active:scale-95"
+                    disabled={confirming || utrRef.trim().length < 12}
+                    className="w-full min-h-[44px] py-3 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-60 active:scale-95"
                     style={{ backgroundColor: confirming ? "#94a3b8" : accentColor }}
                 >
                     {confirming ? (
                         <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Verifying...</span>
+                            <span>Recording UTR...</span>
                         </>
                     ) : (
                         <>
                             <CheckCircle2 className="w-4 h-4" />
-                            <span>I've Paid ₹{amount.toLocaleString("en-IN")}</span>
+                            <span>Submit UTR for ₹{amount.toLocaleString("en-IN")}</span>
                         </>
                     )}
                 </button>

@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { ShieldAlert, CheckCircle2, UserX } from "lucide-react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { safetyApi } from "../../services/api";
 import { Modal } from "../common/Modal";
 
 const REPORT_REASONS = [
@@ -16,20 +18,46 @@ export const ReportBlockModal = ({
   onClose,
   targetListing,
 }) => {
+  const queryClient = useQueryClient();
   const [reason, setReason] = useState(REPORT_REASONS[0]);
   const [details, setDetails] = useState("");
   const [shouldBlock, setShouldBlock] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   if (!isOpen || !targetListing) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsSubmitted(true);
-    setTimeout(() => {
-      setIsSubmitted(false);
-      onClose();
-    }, 1500);
+    setError("");
+    setSubmitting(true);
+    try {
+      await safetyApi.report({
+        targetType: "listing",
+        targetId: targetListing.id,
+        reason,
+        description: details.trim() || undefined,
+      });
+
+      if (shouldBlock && targetListing.userId) {
+        await safetyApi.blockUser(targetListing.userId);
+        void queryClient.invalidateQueries({ queryKey: ["listings"] });
+        void queryClient.invalidateQueries({ queryKey: ["chats"] });
+      }
+
+      setIsSubmitted(true);
+      setTimeout(() => {
+        setIsSubmitted(false);
+        setDetails("");
+        setShouldBlock(false);
+        onClose();
+      }, 1400);
+    } catch (err) {
+      setError(err.message || "Could not submit report. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -48,9 +76,16 @@ export const ReportBlockModal = ({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4 text-left text-xs">
-          <div className="p-3 bg-rust-50 border border-rust-500/20 rounded-xl text-rust-700">
-            Reporting listing: <strong>"{targetListing.title}"</strong>
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800">
+            Reporting listing: <strong>&quot;{targetListing.title}&quot;</strong>
           </div>
+
+          {error && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
 
           <div>
             <label className="block font-bold uppercase text-slate-500 text-[10px] mb-1">
@@ -99,15 +134,17 @@ export const ReportBlockModal = ({
             <button
               type="button"
               onClick={onClose}
-              className="btn-secondary text-xs py-2 px-3"
+              disabled={submitting}
+              className="btn-secondary min-h-[44px] text-xs py-2 px-4 rounded-xl"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-rust-600 hover:bg-rust-700 text-cream-50 font-bold shadow-sm"
+              disabled={submitting}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-sm disabled:opacity-60"
             >
-              Submit Report
+              {submitting ? "Submitting..." : "Submit Report"}
             </button>
           </div>
         </form>

@@ -1,104 +1,429 @@
-import { chats, listings, users, saveDB } from "../data/store.js";
+import { dealRepo, chatRepo, safetyRepo } from "../repositories/index.js";
 import { getIO } from "../socket.js";
+import { sendError } from "../utils/errors.js";
+import { razorpayService } from "../services/razorpayService.js";
+import { sendPushToUser } from "../services/pushService.js";
 
-// Two-Sided Deal Confirmation Logic
-export const confirmDeal = (req, res) => {
-  const { listingId } = req.params;
-  const { userId, agreedPrice = null } = req.body;
-
-  const chat = chats.find((c) => c.listingId === listingId && (c.buyerId === userId || c.sellerId === userId));
-  if (!chat) {
-    return res.status(404).json({ error: "No active deal conversation found for this listing" });
-  }
-
-  const listing = listings.find((l) => l.id === listingId);
-  if (!listing) {
-    return res.status(404).json({ error: "Listing not found" });
-  }
-
-  if (agreedPrice) {
-    chat.finalAmount = Number(agreedPrice);
-  } else if (!chat.finalAmount && chat.activeOffer?.amount) {
-    chat.finalAmount = chat.activeOffer.amount;
-  } else if (!chat.finalAmount) {
-    chat.finalAmount = listing.price;
-  }
-
-  if (!chat.dealConfirmation) {
-    chat.dealConfirmation = {
-      buyerConfirmed: false,
-      sellerConfirmed: false,
-      completedAt: null,
-    };
-  }
-
-  // Mark the specific party as confirmed
-  if (chat.buyerId === userId) {
-    chat.dealConfirmation.buyerConfirmed = true;
-  } else if (chat.sellerId === userId) {
-    chat.dealConfirmation.sellerConfirmed = true;
-  }
-
-  const isBothConfirmed = chat.dealConfirmation.buyerConfirmed && chat.dealConfirmation.sellerConfirmed;
-
-  if (isBothConfirmed) {
-    chat.dealConfirmation.completedAt = new Date().toISOString();
-    listing.status = listing.type === "Rent" ? "Rented Out" : "Sold";
-
-    // Increment deal counters
-    const buyer = users.find((u) => u.id === chat.buyerId);
-    const seller = users.find((u) => u.id === chat.sellerId);
-    if (buyer) buyer.dealsCount = (buyer.dealsCount || 0) + 1;
-    if (seller) seller.dealsCount = (seller.dealsCount || 0) + 1;
-
-    const dealPriceFormatted = chat.finalAmount ? `₹${chat.finalAmount.toLocaleString("en-IN")}` : `₹${listing.price.toLocaleString("en-IN")}`;
-    // Add a system announcement in the chat
-    chat.messages.push({
-      id: `msg_sys_${Date.now()}`,
-      senderId: "system",
-      type: "system",
-      text: `🎉 Deal Sealed at ${dealPriceFormatted}! Both parties confirmed the exchange. You can now view your digital deal receipt and leave ratings & reviews.`,
-      timestamp: new Date().toISOString()
-    });
-  } else {
-    // Add pending notification message
-    const partyName = chat.buyerId === userId ? "Buyer" : "Seller";
-    const dealPriceFormatted = chat.finalAmount ? ` at ₹${chat.finalAmount.toLocaleString("en-IN")}` : "";
-    chat.messages.push({
-      id: `msg_sys_${Date.now()}`,
-      senderId: "system",
-      type: "system",
-      text: `⏳ ${partyName} confirmed & locked the deal${dealPriceFormatted}. Waiting for the other party to confirm.`,
-      timestamp: new Date().toISOString()
-    });
-  }
-
-  chat.updatedAt = new Date().toISOString();
-  saveDB();
-
+const emitDealPassIssued = (settled) => {
   const io = getIO();
-  if (io) {
-    io.to(`chat_${chat.id}`).emit("deal_status_updated", {
-      chatId: chat.id,
-      dealConfirmation: chat.dealConfirmation,
-      isBothConfirmed,
-      listingStatus: listing.status,
-      listing,
-      finalAmount: chat.finalAmount
+  if (!io || !settled || settled.alreadyPaid) return;
+
+  if (settled.message && settled.chatId) {
+    io.to(`chat_${settled.chatId}`).emit("new_message", {
+      chatId: settled.chatId,
+      message: settled.message,
+      updatedAt: settled.message.timestamp,
     });
-    if (isBothConfirmed) {
-      io.emit("listing_updated", listing);
+  }
+
+  if (settled.listing && settled.listingStatus) {
+    io.emit("listing_updated", settled.listing);
+  }
+
+  if (settled.buyerId && settled.buyerDeal) {
+    io.to(`user_${settled.buyerId}`).emit("deal_pass_issued", {
+      chatId: settled.chatId,
+      deal: settled.buyerDeal,
+      listing: settled.listing || null,
+      listingStatus: settled.listingStatus || null,
+    });
+  }
+  if (settled.sellerId && settled.sellerDeal) {
+    io.to(`user_${settled.sellerId}`).emit("deal_pass_issued", {
+      chatId: settled.chatId,
+      deal: settled.sellerDeal,
+      listing: settled.listing || null,
+      listingStatus: settled.listingStatus || null,
+    });
+    io.to(`user_${settled.sellerId}`).emit("deal_payment_received", {
+      chatId: settled.chatId,
+      listingId: settled.listing?.id || null,
+      listingTitle: settled.listing?.title || "Campus Listing",
+      listingStatus: settled.listingStatus || "Sold",
+      amount: Number(settled.agreedPrice || 0),
+      buyerName: settled.buyerName || "Buyer",
+      timestamp: settled.buyerDeal?.paidAt || new Date().toISOString(),
+    });
+  }
+
+  if (settled.sellerId) {
+    void sendPushToUser(settled.sellerId, {
+      title: `💳 Payment Received • Item ${settled.listingStatus || "Sold"}!`,
+      body: `${settled.buyerName || "Buyer"} paid ₹${Number(settled.agreedPrice || 0).toLocaleString("en-IN")} for "${settled.listing?.title || "your listing"}".`,
+      chatId: settled.chatId,
+    });
+  }
+};
+
+export const settleVerifiedDealAndBroadcast = async (settleArgs) => {
+  const settled = await dealRepo.settleDealPayment(settleArgs);
+  emitDealPassIssued(settled);
+  return settled;
+};
+
+// Server-side payment creation using stored agreedPrice or original listing.price
+export const createDealPaymentOrder = async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const buyerId = req.user.id;
+    const { buyAtOriginalPrice = false } = req.body || {};
+
+    const { chat, listing, agreedPrice } = await dealRepo.preparePaymentOrder({
+      chatId,
+      buyerId,
+      buyAtOriginalPrice: Boolean(buyAtOriginalPrice),
+    });
+
+    const amountInPaise = Math.round(agreedPrice * 100);
+    const created = await razorpayService.createOrder({
+      amountInPaise,
+      currency: "INR",
+      receipt: `deal_${chat.id}`.slice(0, 40),
+      notes: {
+        kind: "p2p_deal",
+        chatId: chat.id,
+        listingId: listing.id,
+        buyerId: chat.buyerId,
+        sellerId: chat.sellerId,
+      },
+    });
+
+    if (!created) {
+      return sendError(
+        res,
+        503,
+        "PAYMENT_GATEWAY_UNAVAILABLE",
+        "Online Razorpay payments are not configured on the server."
+      );
+    }
+
+    await dealRepo.attachPaymentOrder({
+      chatId: chat.id,
+      razorpayOrderId: created.order.id,
+      agreedPrice,
+    });
+
+    return res.json({
+      success: true,
+      keyId: created.keyId,
+      chatId: chat.id,
+      razorpayOrderId: created.order.id,
+      amount: created.order.amount,
+      currency: created.order.currency || "INR",
+      agreedPrice,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Create deal payment order error:", err?.message || "unknown error");
+    return sendError(res, 502, "PAYMENT_INIT_FAILED", "Could not initiate deal payment order.");
+  }
+};
+
+// Verify Razorpay signature + fetch payment from Razorpay to confirm status, order_id, amount
+export const verifyDealPayment = async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const buyerId = req.user.id;
+    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
+
+    const existing = await dealRepo.getDealForVerify({
+      chatId,
+      razorpayOrderId,
+      buyerId,
+    });
+    if (!existing) {
+      return sendError(res, 404, "DEAL_NOT_FOUND", "Deal order not found.");
+    }
+
+    if (existing.alreadyPaid) {
+      return res.json({
+        success: true,
+        alreadyPaid: true,
+        deal: existing.buyerDeal,
+      });
+    }
+
+    const { keySecret } = razorpayService.getConfig();
+    const isValidSig = razorpayService.verifyPaymentSignature(
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+      keySecret
+    );
+    if (!isValidSig) {
+      return sendError(
+        res,
+        400,
+        "INVALID_PAYMENT_SIGNATURE",
+        "Payment signature verification failed."
+      );
+    }
+
+    const payment = await razorpayService.fetchPayment(razorpayPaymentId);
+    const expectedPaise = Math.round(existing.agreedPrice * 100);
+    if (
+      !payment ||
+      payment.order_id !== razorpayOrderId ||
+      Number(payment.amount) !== expectedPaise ||
+      (payment.currency && payment.currency !== "INR")
+    ) {
+      return sendError(
+        res,
+        400,
+        "PAYMENT_DETAILS_MISMATCH",
+        "Fetched Razorpay payment order or amount does not match this deal."
+      );
+    }
+
+    if (payment.status !== "captured") {
+      return sendError(
+        res,
+        409,
+        "PAYMENT_NOT_CAPTURED",
+        `Payment status is "${payment.status}". Handover pass unlocks only after capture.`
+      );
+    }
+
+    const settled = await settleVerifiedDealAndBroadcast({
+      chatId: existing.chat.id,
+      razorpayOrderId,
+      paymentId: razorpayPaymentId,
+      note: "Razorpay signature + payments.fetch verified",
+    });
+
+    return res.json({
+      success: true,
+      alreadyPaid: Boolean(settled.alreadyPaid),
+      deal: settled.buyerDeal,
+      listing: settled.listing || null,
+      listingStatus: settled.listingStatus || null,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Verify deal payment error:", err?.message || "unknown error");
+    return sendError(res, 500, "PAYMENT_VERIFY_ERROR", "Failed to verify deal payment.");
+  }
+};
+
+// Idempotent Razorpay Webhook handler (raw body HMAC verified) for P2P deals
+export const handleDealWebhookEvent = async ({ eventType, paymentEntity, orderEntity, eventId }) => {
+  if (eventType !== "payment.captured" && eventType !== "order.paid") {
+    return { handled: false, ignored: true };
+  }
+
+  const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || null;
+  const paymentId = paymentEntity?.id || "";
+  if (!razorpayOrderId) return { handled: false, ignored: true };
+
+  const target = await dealRepo.getDealForVerify({ razorpayOrderId });
+  if (!target) return { handled: false, notFound: true };
+
+  if (eventType === "payment.captured" && paymentEntity) {
+    if (
+      paymentEntity.status &&
+      paymentEntity.status !== "captured"
+    ) {
+      return { handled: true, ignored: true };
+    }
+    const expectedPaise = Math.round(target.agreedPrice * 100);
+    if (paymentEntity.amount !== undefined && Number(paymentEntity.amount) !== expectedPaise) {
+      throw Object.assign(new Error("Webhook payment amount mismatch."), {
+        status: 400,
+        code: "WEBHOOK_AMOUNT_MISMATCH",
+      });
     }
   }
 
-  res.json({
-    success: true,
-    isBothConfirmed,
-    dealConfirmation: chat.dealConfirmation,
-    listingStatus: listing.status,
-    finalAmount: chat.finalAmount,
-    message: isBothConfirmed
-      ? "Deal fully completed by both sides! Rating unlocked."
-      : "Your confirmation received! Waiting for the other party to confirm."
+  const settled = await settleVerifiedDealAndBroadcast({
+    chatId: target.chat.id,
+    razorpayOrderId,
+    paymentId,
+    eventId,
+    note: `Confirmed via Razorpay webhook (${eventType})`,
   });
+
+  return {
+    handled: true,
+    duplicate: Boolean(settled.duplicate || settled.alreadyPaid),
+    deal: settled.sellerDeal,
+  };
+};
+
+export const dealRazorpayWebhook = async (req, res) => {
+  try {
+    const { webhookSecret } = razorpayService.getConfig();
+    if (!webhookSecret) {
+      return sendError(
+        res,
+        503,
+        "WEBHOOK_NOT_CONFIGURED",
+        "Razorpay webhook secret is not configured."
+      );
+    }
+
+    const signature = req.headers["x-razorpay-signature"];
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body || {}));
+
+    if (!razorpayService.verifyWebhookSignature(rawBody, signature, webhookSecret)) {
+      return sendError(res, 400, "INVALID_WEBHOOK_SIGNATURE", "Invalid webhook signature.");
+    }
+
+    const payload = JSON.parse(rawBody.toString("utf8"));
+    const eventType = payload?.event || "";
+    const paymentEntity = payload?.payload?.payment?.entity;
+    const orderEntity = payload?.payload?.order?.entity;
+    const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || null;
+    const paymentId = paymentEntity?.id || "";
+    const eventId = String(
+      req.headers["x-razorpay-event-id"] || `${eventType}:${paymentId || razorpayOrderId || "unknown"}`
+    );
+
+    const outcome = await handleDealWebhookEvent({
+      eventType,
+      paymentEntity,
+      orderEntity,
+      eventId,
+    });
+
+    return res.json({
+      received: true,
+      duplicate: Boolean(outcome.duplicate),
+      ignored: Boolean(outcome.ignored),
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Deal Razorpay webhook error:", err?.message || "unknown error");
+    return sendError(res, 500, "WEBHOOK_ERROR", "Failed to process deal webhook.");
+  }
+};
+
+// Seller single-use handover pass redemption -> marks listing Sold
+export const redeemDealPass = async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { passCode } = req.body;
+
+    const result = await dealRepo.redeemDealPass({
+      chatId,
+      sellerId: req.user.id,
+      passCode,
+    });
+
+    const io = getIO();
+    if (io) {
+      if (result.message) {
+        io.to(`chat_${result.chatId}`).emit("new_message", {
+          chatId: result.chatId,
+          message: result.message,
+          updatedAt: result.message.timestamp,
+        });
+      }
+      io.to(`user_${result.buyerId}`).emit("deal_pass_redeemed", {
+        chatId: result.chatId,
+        deal: result.buyerDeal,
+        listingStatus: result.listingStatus,
+        listing: result.listing,
+        dealConfirmation: result.dealConfirmation,
+      });
+      io.to(`user_${result.sellerId}`).emit("deal_pass_redeemed", {
+        chatId: result.chatId,
+        deal: result.sellerDeal,
+        listingStatus: result.listingStatus,
+        listing: result.listing,
+        dealConfirmation: result.dealConfirmation,
+      });
+      io.to(`chat_${result.chatId}`).emit("deal_status_updated", {
+        chatId: result.chatId,
+        dealConfirmation: result.dealConfirmation,
+        isBothConfirmed: true,
+        listingStatus: result.listingStatus,
+        listing: result.listing,
+        finalAmount: result.finalAmount,
+      });
+      io.emit("listing_updated", result.listing);
+    }
+
+    return res.json({
+      success: true,
+      deal: result.sellerDeal,
+      listingStatus: result.listingStatus,
+      listing: result.listing,
+      dealConfirmation: result.dealConfirmation,
+      message: result.message,
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Redeem deal pass error:", err?.message || "unknown error");
+    return sendError(res, 500, "REDEEM_ERROR", "Failed to redeem deal pass.");
+  }
+};
+
+// Transactional Two-Sided Deal Confirmation (kept for compatibility)
+export const confirmDeal = async (req, res) => {
+  try {
+    const { listingId } = req.params;
+    const { chatId, agreedPrice = null } = req.body;
+
+    if (chatId) {
+      const chat = await chatRepo.findById(chatId);
+      if (chat && (chat.buyerId === req.user.id || chat.sellerId === req.user.id)) {
+        const peerId = chat.buyerId === req.user.id ? chat.sellerId : chat.buyerId;
+        if (await safetyRepo.isBlockedBetween(req.user.id, peerId)) {
+          return sendError(
+            res,
+            403,
+            "USER_BLOCKED",
+            "Deal confirmation is disabled because one of you has blocked the other."
+          );
+        }
+      }
+    }
+
+    const result = await dealRepo.confirmDeal({
+      listingId,
+      chatId,
+      userId: req.user.id,
+      agreedPrice,
+    });
+
+    const io = getIO();
+    if (io) {
+      io.to(`chat_${result.chatId}`).emit("deal_status_updated", {
+        chatId: result.chatId,
+        dealConfirmation: result.dealConfirmation,
+        isBothConfirmed: result.isBothConfirmed,
+        listingStatus: result.listingStatus,
+        listing: result.listing,
+        finalAmount: result.finalAmount,
+      });
+      if (result.isBothConfirmed) {
+        io.emit("listing_updated", result.listing);
+      }
+    }
+
+    return res.json({
+      success: true,
+      isBothConfirmed: result.isBothConfirmed,
+      dealConfirmation: result.dealConfirmation,
+      listingStatus: result.listingStatus,
+      finalAmount: result.finalAmount,
+      message: result.isBothConfirmed
+        ? "Deal fully completed by both sides! Rating unlocked."
+        : "Your confirmation received! Waiting for the other party to confirm.",
+    });
+  } catch (err) {
+    if (err?.status && err?.code) {
+      return sendError(res, err.status, err.code, err.message);
+    }
+    console.error("Deal confirm error:", err);
+    return sendError(res, 500, "DEAL_ERROR", "Failed to confirm deal.");
+  }
 };

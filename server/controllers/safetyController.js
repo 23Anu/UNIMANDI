@@ -1,43 +1,58 @@
-import { reports, blockedUsers, saveDB } from "../data/store.js";
+import { safetyRepo, userRepo } from "../repositories/index.js";
+import { sendError } from "../utils/errors.js";
 
-export const reportListingOrUser = (req, res) => {
-  const { reporterId, targetType, targetId, reason, description } = req.body;
+export const reportListingOrUser = async (req, res) => {
+  const reporterId = req.user.id;
+  const { targetType, targetId, reason, description } = req.body;
 
-  if (!reporterId || !targetType || !targetId || !reason) {
-    return res.status(400).json({ error: "Required reporting information missing" });
-  }
-
-  const report = {
-    id: `rep_${Date.now()}`,
+  const report = await safetyRepo.createReport({
     reporterId,
-    targetType, // "listing" or "user"
+    targetType,
     targetId,
     reason,
-    description: description || "",
-    status: "Pending Review",
-    createdAt: new Date().toISOString()
-  };
+    description,
+  });
 
-  reports.push(report);
-  saveDB();
-
-  res.status(201).json({ success: true, message: "Report submitted. Campus safety moderators will review it.", report });
+  return res.status(201).json({
+    success: true,
+    message: "Report submitted. Campus safety moderators will review it.",
+    report,
+  });
 };
 
-export const blockUser = (req, res) => {
-  const { id } = req.params; // target user to block
-  const { currentUserId } = req.body;
+export const blockUser = async (req, res) => {
+  const { id } = req.params;
+  const blockerId = req.user.id;
 
-  if (!currentUserId || !id) {
-    return res.status(400).json({ error: "User IDs missing" });
+  if (blockerId === id) {
+    return sendError(res, 400, "SELF_BLOCK_NOT_ALLOWED", "You cannot block yourself.");
   }
 
-  blockedUsers.push({
-    blockerId: currentUserId,
-    blockedId: id,
-    createdAt: new Date().toISOString()
-  });
-  saveDB();
+  await safetyRepo.blockUser({ blockerId, blockedId: id });
 
-  res.json({ success: true, message: "User blocked. You will no longer see their listings or messages." });
+  return res.json({
+    success: true,
+    message: "User blocked. You will no longer see their listings or messages.",
+  });
+};
+
+export const unblockUser = async (req, res) => {
+  const { id } = req.params;
+  const blockerId = req.user.id;
+  await safetyRepo.unblockUser({ blockerId, blockedId: id });
+  return res.json({
+    success: true,
+    message: "User unblocked.",
+  });
+};
+
+export const listBlockedUsers = async (req, res) => {
+  const blockedIds = await safetyRepo.listBlockedIds(req.user.id);
+  const users = await Promise.all(
+    blockedIds.map(async (uid) => {
+      const u = await userRepo.findById(uid);
+      return u ? { id: u.id, name: u.name, avatar: u.avatar, branch: u.branch } : { id: uid, name: "Campus User" };
+    })
+  );
+  return res.json({ blockedUsers: users });
 };

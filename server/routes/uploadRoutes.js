@@ -1,71 +1,67 @@
 import express from "express";
 import multer from "multer";
-import path from "path";
-import fs from "fs";
-import { fileURLToPath } from "url";
+import { authenticateJWT } from "../middleware/auth.js";
+import { uploadImageBuffer } from "../services/storageService.js";
+import { sendError } from "../utils/errors.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const uploadDir = path.join(__dirname, "../uploads");
-
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname) || ".jpg";
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
-    cb(null, uniqueSuffix);
-  },
-});
-
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith("image/")) {
-    cb(null, true);
-  } else {
-    cb(new Error("Only image files are allowed"), false);
-  }
-};
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
 
 const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
-  fileFilter,
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only JPEG, PNG, WEBP, and GIF images are allowed"), false);
+    }
+  },
 });
 
 const router = express.Router();
 
-// Single image upload
-router.post("/single", upload.single("image"), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: "No image file provided" });
-  }
+router.use(authenticateJWT);
 
-  const fileUrl = `/uploads/${req.file.filename}`;
-  res.json({
-    success: true,
-    url: fileUrl,
-    filename: req.file.filename,
-    size: req.file.size
-  });
+// Single image upload -> Supabase Storage (or local fallback in dev)
+router.post("/single", upload.single("image"), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return sendError(res, 400, "NO_FILE", "No image file provided.");
+    }
+    const result = await uploadImageBuffer(req.file, req.user.id);
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // Multiple image upload (up to 5 images per listing)
-router.post("/multiple", upload.array("images", 5), (req, res) => {
-  if (!req.files || req.files.length === 0) {
-    return res.status(400).json({ error: "No image files provided" });
+router.post("/multiple", upload.array("images", 5), async (req, res, next) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return sendError(res, 400, "NO_FILES", "No image files provided.");
+    }
+    const results = await Promise.all(
+      req.files.map((file) => uploadImageBuffer(file, req.user.id))
+    );
+    return res.json({
+      success: true,
+      urls: results.map((r) => r.url),
+      count: results.length,
+      storage: results[0]?.storage || "supabase",
+    });
+  } catch (err) {
+    return next(err);
   }
+});
 
-  const urls = req.files.map((file) => `/uploads/${file.filename}`);
-  res.json({
-    success: true,
-    urls,
-    count: urls.length
-  });
+router.use((err, _req, res, _next) => {
+  return sendError(res, 400, "UPLOAD_ERROR", err.message || "File upload failed.");
 });
 
 export default router;

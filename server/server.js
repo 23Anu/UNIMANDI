@@ -1,14 +1,23 @@
 import express from "express";
 import http from "http";
+import crypto from "crypto";
 import cors from "cors";
+import helmet from "helmet";
+import compression from "compression";
 import path from "path";
 import dotenv from "dotenv";
-import rateLimit from "express-rate-limit";
+import * as Sentry from "@sentry/node";
 import { fileURLToPath } from "url";
 
+import { validateEnv, getCorsOrigins } from "./config/env.js";
 import { connectDB } from "./config/db.js";
+import { pingPostgres, isPostgresConfigured } from "./config/pg.js";
 import { isSupabaseConfigured } from "./config/supabase.js";
+import { getActiveDriver } from "./repositories/index.js";
 import { initSocket } from "./socket.js";
+import { globalIpLimiter, authIpLimiter } from "./middleware/rateLimiters.js";
+import { sendError } from "./utils/errors.js";
+import { logger } from "./utils/logger.js";
 
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
@@ -19,8 +28,22 @@ import ratingRoutes from "./routes/ratingRoutes.js";
 import safetyRoutes from "./routes/safetyRoutes.js";
 import storeRoutes from "./routes/storeRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
+import pushRoutes from "./routes/pushRoutes.js";
+import wishlistRoutes from "./routes/wishlistRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
+import { razorpayWebhook } from "./controllers/storeController.js";
+import { dealRazorpayWebhook } from "./controllers/dealController.js";
 
 dotenv.config();
+validateEnv();
+
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV || "development",
+    tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE || 0.1),
+  });
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,49 +53,142 @@ app.set("trust proxy", 1);
 const httpServer = http.createServer(app);
 const PORT = process.env.PORT || 5000;
 
-// Initialize Live WebSockets
-const io = initSocket(httpServer);
+// Initialize Live WebSockets (authenticated)
+initSocket(httpServer);
 
-// Global Middleware
-app.use(cors({ origin: "*" }));
-app.use(express.json({ limit: "25mb" }));
-app.use(express.urlencoded({ extended: true, limit: "25mb" }));
+// Security Headers & Gzip/Brotli Compression
+app.use(
+  helmet({
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "https://accounts.google.com",
+          "https://apis.google.com",
+          "https://checkout.razorpay.com",
+          "https://challenges.cloudflare.com",
+          "https://www.googletagmanager.com",
+        ],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://accounts.google.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        connectSrc: [
+          "'self'",
+          "ws:",
+          "wss:",
+          "https://accounts.google.com",
+          "https://oauth2.googleapis.com",
+          "https://api.razorpay.com",
+          "https://lumberjack.razorpay.com",
+          "https://*.supabase.co",
+          "https://*.ingest.sentry.io",
+          "https://www.google-analytics.com",
+        ],
+        frameSrc: [
+          "'self'",
+          "https://accounts.google.com",
+          "https://api.razorpay.com",
+          "https://checkout.razorpay.com",
+          "https://challenges.cloudflare.com",
+        ],
+      },
+    },
+  })
+);
+app.use(compression());
 
-// Rate Limiting & Anti-Spam (Phase 3 of Kampus Implementation Plan)
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300, // 300 requests per window
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many requests from this IP, please try again after 15 minutes." },
-});
+// Strict CORS Allowlist
+const allowedOrigins = getCorsOrigins();
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 40, // 40 auth attempts per 15 min
-  message: { error: "Too many authentication attempts, please try again later." },
-});
+// Razorpay Webhooks MUST receive exact raw body BEFORE express.json() for HMAC verification
+app.post(
+  "/api/store/webhook/razorpay",
+  express.raw({ type: "application/json", limit: "256kb" }),
+  razorpayWebhook
+);
+app.post(
+  "/api/deals/webhook/razorpay",
+  express.raw({ type: "application/json", limit: "256kb" }),
+  dealRazorpayWebhook
+);
 
-app.use("/api", globalLimiter);
-app.use("/api/auth", authLimiter);
+// Request Body Size Limits (images upload via multipart /api/upload to object storage)
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
-// Serve Uploaded Files statically
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// Rate Limiting & Anti-Spam
+app.use("/api", globalIpLimiter);
+app.use("/api/auth", authIpLimiter);
 
-// Request logging middleware
+// Serve Uploaded Files statically in local dev fallback with HTTP cache headers
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"), {
+    maxAge: "7d",
+    etag: true,
+  })
+);
+
+// Request ID + Structured Pino Request Logging
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+  const reqId = req.headers["x-request-id"] || crypto.randomUUID();
+  req.id = String(reqId);
+  req.log = logger.child({ reqId: req.id });
+  res.setHeader("X-Request-Id", req.id);
+
+  const startedAt = Date.now();
+  res.on("finish", () => {
+    if (process.env.NODE_ENV === "test") return;
+    req.log.info(
+      {
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        durationMs: Date.now() - startedAt,
+      },
+      "http_request"
+    );
+  });
   next();
 });
 
-// Health check endpoint
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "ok",
+// Uptime-monitor-ready Health Check with DB status
+app.get("/api/health", async (_req, res) => {
+  const driver = getActiveDriver();
+  const pgConnected = await pingPostgres();
+  const dbHealthy = driver === "pg" ? pgConnected : true;
+  res.setHeader("Cache-Control", "no-store");
+  res.status(dbHealthy ? 200 : 503).json({
+    status: dbHealthy ? "ok" : "degraded",
     app: "UNIMANDI Live Campus Platform",
     version: "2.1.0-PROD",
+    environment: process.env.NODE_ENV || "development",
     realtime: "Socket.io Active",
+    dbDriver: driver,
+    pgConnected,
+    db: {
+      driver,
+      status: dbHealthy ? "up" : "down",
+      pgConnected,
+    },
     supabaseConfigured: isSupabaseConfigured(),
+    sentryConfigured: Boolean(process.env.SENTRY_DSN),
+    memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });
@@ -88,31 +204,68 @@ app.use("/api/ratings", ratingRoutes);
 app.use("/api/safety", safetyRoutes);
 app.use("/api/store", storeRoutes);
 app.use("/api/upload", uploadRoutes);
+app.use("/api/push", pushRoutes);
+app.use("/api/wishlist", wishlistRoutes);
+app.use("/api/admin", adminRoutes);
 
-// Serve Frontend client (Production unified setup)
+// Serve Frontend client (Production unified setup) with long-lived asset caching
 const clientBuildPath = path.join(__dirname, "../client/dist");
-app.use(express.static(clientBuildPath));
+app.use(
+  "/assets",
+  express.static(path.join(clientBuildPath, "assets"), {
+    maxAge: "365d",
+    immutable: true,
+  })
+);
+app.use(express.static(clientBuildPath, { maxAge: "1h", etag: true }));
 
 // Catch-all route to serve React app for unresolved routes (Client-side routing)
-app.get("*", (req, res) => {
+app.get("*", (_req, res) => {
   res.sendFile(path.join(clientBuildPath, "index.html"));
 });
 
 // Error handling middleware
-app.use((err, req, res, next) => {
-  console.error("Server Error:", err);
-  res.status(500).json({ error: "Internal Server Error", details: err.message });
+app.use((err, req, res, _next) => {
+  if (err?.message === "Not allowed by CORS") {
+    return sendError(res, 403, "CORS_FORBIDDEN", "Origin is not allowed by CORS policy.");
+  }
+  if (process.env.SENTRY_DSN) {
+    Sentry.captureException(err);
+  }
+  logger.error({ reqId: req?.id, err: err?.message, stack: err?.stack }, "Unhandled Server Error");
+  const message =
+    process.env.NODE_ENV === "production"
+      ? "Internal Server Error"
+      : err?.message || "Internal Server Error";
+  return sendError(res, err?.status || 500, "INTERNAL_ERROR", message);
 });
 
 // Connect to Database & Start Server
 const startServer = async () => {
   await connectDB();
+  if (isPostgresConfigured()) {
+    const ok = await pingPostgres();
+    if (ok) {
+      logger.info("Supabase PostgreSQL Connected Successfully");
+    } else {
+      logger.error("DATABASE_URL is configured but Postgres ping failed");
+      if (process.env.NODE_ENV === "production") {
+        process.exit(1);
+      }
+    }
+  }
 
   httpServer.listen(PORT, () => {
-    console.log(`🚀 UNIMANDI Production Server running on http://localhost:${PORT}`);
-    console.log(`⚡ Real-time Socket.io Gateway active on port ${PORT}`);
-    console.log(`🛡️ Rate Limiting & Anti-Spam active on all /api routes`);
+    logger.info(
+      { port: PORT, driver: getActiveDriver() },
+      `UNIMANDI Server running on http://localhost:${PORT}`
+    );
   });
 };
 
-startServer();
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMainModule) {
+  startServer();
+}
+
+export { app, httpServer, startServer };

@@ -1,16 +1,23 @@
-import React, { useState, useEffect } from "react";
-import { getSocket } from "../../services/socket";
+import React, { useState, useEffect, useRef } from "react";
+import { subscribeActiveSocket } from "../../services/socket";
 import { useAuth } from "../../context/AuthContext";
-import { Bell, MessageSquare, Handshake, CheckCircle2, Sparkles, X } from "lucide-react";
+import { useChat } from "../../context/ChatContext";
+import { MessageSquare, Handshake, Sparkles, X } from "lucide-react";
 
 export function ToastContainer({ onOpenChat }) {
   const { currentUser } = useAuth();
+  const { isChatOpen, activeChatId } = useChat();
   const [toasts, setToasts] = useState([]);
+  const isChatOpenRef = useRef(isChatOpen);
+  const activeChatIdRef = useRef(activeChatId);
 
   useEffect(() => {
-    if (!currentUser) return;
+    isChatOpenRef.current = isChatOpen;
+    activeChatIdRef.current = activeChatId;
+  }, [isChatOpen, activeChatId]);
 
-    const socket = getSocket();
+  useEffect(() => {
+    if (!currentUser) return undefined;
 
     const addToast = (toast) => {
       const id = `toast_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
@@ -24,8 +31,10 @@ export function ToastContainer({ onOpenChat }) {
       }, 6000);
     };
 
-    // 1. Live Chat Notification
+    // 1. Live Chat Notification (suppress if message is from self or already viewing that active chat)
     const handleChatNotification = (data) => {
+      if (data.senderId && data.senderId === currentUser.id) return;
+      if (isChatOpenRef.current && activeChatIdRef.current === data.chatId) return;
       addToast({
         type: "chat",
         title: `💬 New Message from ${data.senderName}`,
@@ -71,14 +80,42 @@ export function ToastContainer({ onOpenChat }) {
       }
     };
 
-    socket.on("chat_notification", handleChatNotification);
-    socket.on("offer_notification", handleOfferNotification);
-    socket.on("new_listing_posted", handleNewListing);
+    // 4. Live Seller Payment Received / Sold Notification
+    const handleDealPaymentReceived = (data) => {
+      const amountStr = data.amount != null ? Number(data.amount).toLocaleString("en-IN") : "0";
+      addToast({
+        type: "offer",
+        title: `💳 Payment Received • Item ${data.listingStatus || "Sold"}!`,
+        message: `${data.buyerName || "Buyer"} paid ₹${amountStr} for "${data.listingTitle || "your listing"}". Removed from feed.`,
+        chatId: data.chatId,
+      });
+    };
+
+    let boundSocket = null;
+    const detach = (sock) => {
+      if (!sock) return;
+      sock.off("chat_notification", handleChatNotification);
+      sock.off("offer_notification", handleOfferNotification);
+      sock.off("new_listing_posted", handleNewListing);
+      sock.off("deal_payment_received", handleDealPaymentReceived);
+    };
+
+    const unsubscribe = subscribeActiveSocket((socket) => {
+      if (boundSocket && boundSocket !== socket) {
+        detach(boundSocket);
+      }
+      boundSocket = socket;
+      if (socket) {
+        socket.on("chat_notification", handleChatNotification);
+        socket.on("offer_notification", handleOfferNotification);
+        socket.on("new_listing_posted", handleNewListing);
+        socket.on("deal_payment_received", handleDealPaymentReceived);
+      }
+    });
 
     return () => {
-      socket.off("chat_notification", handleChatNotification);
-      socket.off("offer_notification", handleOfferNotification);
-      socket.off("new_listing_posted", handleNewListing);
+      unsubscribe();
+      detach(boundSocket);
     };
   }, [currentUser]);
 
@@ -93,11 +130,11 @@ export function ToastContainer({ onOpenChat }) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="pointer-events-auto bg-[#121417] text-white p-3.5 rounded-xl shadow-2xl border border-slate-700/80 flex items-start gap-3 animate-slide-in backdrop-blur-md transition-all hover:border-[#FF5A1F]"
+          className="pointer-events-auto bg-[#1B2A47] text-white p-3.5 rounded-xl shadow-2xl border border-slate-700/80 flex items-start gap-3 animate-slide-in backdrop-blur-md transition-all hover:border-[#FF8A2A]"
           role="alert"
         >
-          <div className="w-9 h-9 rounded-lg bg-[#FF5A1F]/20 text-[#FF5A1F] flex items-center justify-center shrink-0 border border-[#FF5A1F]/30">
-            {toast.type === "chat" && <MessageSquare className="w-5 h-5 text-[#FF5A1F]" />}
+          <div className="w-9 h-9 rounded-lg bg-[#FF8A2A]/20 text-[#FF8A2A] flex items-center justify-center shrink-0 border border-[#FF8A2A]/30">
+            {toast.type === "chat" && <MessageSquare className="w-5 h-5 text-[#FF8A2A]" />}
             {toast.type === "offer" && <Handshake className="w-5 h-5 text-[#10B981]" />}
             {toast.type === "listing" && <Sparkles className="w-5 h-5 text-amber-400" />}
           </div>

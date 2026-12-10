@@ -1,261 +1,197 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { storeApi } from "../services/api";
+import { trackOncePerUser } from "../utils/analytics";
 
 const StoreContext = createContext();
+const OFFLINE_PASSES_KEY = "unimandi_offline_passes_v1";
 
-export const INITIAL_STORE_PRODUCTS = [
-  {
-    id: "tn_prod_1",
-    name: "Complete Engineering Drawing Kit (Mini Drafter + Compass + Clips + Sheet Holder)",
-    category: "Drawing & Drafting",
-    price: 650,
-    originalPrice: 850,
-    inStock: true,
-    stockCount: 45,
-    unit: "kit",
-    image: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80",
-    description: "Official NIT approved mini drafter with steel rod, clamp, drafting scales, protractor, and water-resistant storage bag.",
-    isBestseller: true,
-  },
-  {
-    id: "tn_prod_2",
-    name: "Engineering Physics & Chemistry Official Lab Manuals + Hardcover Record (Set of 2)",
-    category: "Lab Records & Manuals",
-    price: 180,
-    originalPrice: 240,
-    inStock: true,
-    stockCount: 120,
-    unit: "set",
-    image: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80",
-    description: "Official college syllabus verified experiments manual with graph sheets and certified pre-printed index format.",
-    isBestseller: true,
-  },
-  {
-    id: "tn_prod_3",
-    name: "Casio FX-991EX Classwiz Scientific Calculator (Non-Programmable)",
-    category: "Electronics & Tech",
-    price: 1390,
-    originalPrice: 1595,
-    inStock: true,
-    stockCount: 22,
-    unit: "piece",
-    image: "https://images.unsplash.com/photo-1587145820266-a5951ee6f620?w=600&auto=format&fit=crop&q=80",
-    description: "552 functions, high-resolution LCD screen, permitted in all university mid-term and semester examinations.",
-    isBestseller: false,
-  },
-  {
-    id: "tn_prod_4",
-    name: "A2 Engineering Drawing Sheets Pack (20 Sheets, 180 GSM Ivory Paper)",
-    category: "Drawing & Drafting",
-    price: 120,
-    originalPrice: 160,
-    inStock: true,
-    stockCount: 85,
-    unit: "pack",
-    image: "https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=600&auto=format&fit=crop&q=80",
-    description: "Smooth finish heavy cartridge sheets, pre-bordered with college title block format.",
-    isBestseller: false,
+const readCachedOrders = (userId) => {
+  if (!userId) return [];
+  try {
+    const raw = localStorage.getItem(`${OFFLINE_PASSES_KEY}_${userId}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
   }
-];
+};
 
 export const StoreProvider = ({ children }) => {
   const { currentUser } = useAuth();
-
-  const [products, setProducts] = useState(() => {
-    try {
-      const saved = localStorage.getItem("unimandi_store_products");
-      return saved ? JSON.parse(saved) : INITIAL_STORE_PRODUCTS;
-    } catch (e) {
-      return INITIAL_STORE_PRODUCTS;
-    }
-  });
-
-  const [orders, setOrders] = useState(() => {
-    try {
-      const saved = localStorage.getItem("unimandi_store_orders");
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
-      return [];
-    }
-  });
-
+  const queryClient = useQueryClient();
   const [activePickupPass, setActivePickupPass] = useState(null);
 
-  // Fetch products and orders from backend API
-  const fetchStoreData = async () => {
-    try {
-      const [prodRes, orderRes] = await Promise.all([
-        storeApi.getProducts().catch(() => ({ products: [] })),
-        storeApi.getOrders().catch(() => ({ orders: [] })),
-      ]);
+  const productsQuery = useQuery({
+    queryKey: ["store", "products"],
+    queryFn: () => storeApi.getProducts(),
+    enabled: Boolean(currentUser),
+    staleTime: 30_000,
+  });
 
-      if (prodRes.products && prodRes.products.length > 0) {
-        setProducts(prodRes.products);
-      }
-      if (orderRes.orders && orderRes.orders.length > 0) {
-        setOrders(orderRes.orders);
-      }
-    } catch (err) {
-      console.warn("Store data fetch error:", err.message);
+  const ordersQuery = useQuery({
+    queryKey: ["store", "orders", currentUser?.id],
+    queryFn: () => storeApi.getOrders(),
+    enabled: Boolean(currentUser),
+    staleTime: 15_000,
+  });
+
+  const products = productsQuery.data?.products || [];
+  const orders = useMemo(() => {
+    if (Array.isArray(ordersQuery.data?.orders)) {
+      return ordersQuery.data.orders;
     }
-  };
+    return readCachedOrders(currentUser?.id);
+  }, [ordersQuery.data?.orders, currentUser?.id]);
 
+  // Cache orders offline so pickup passes stay readable in SAC basements
   useEffect(() => {
-    fetchStoreData();
-  }, [currentUser?.id]);
-
-  useEffect(() => {
+    if (!currentUser?.id || !Array.isArray(ordersQuery.data?.orders)) return;
     try {
-      localStorage.setItem("unimandi_store_products", JSON.stringify(products));
-    } catch (e) { }
-  }, [products]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("unimandi_store_orders", JSON.stringify(orders));
-    } catch (e) { }
-  }, [orders]);
-
-  // Student Places Order with Payment Verification
-  const placeStoreOrder = async (cartItems, paymentMethod = "Razorpay UPI", paymentDetails = {}) => {
-    const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-    try {
-      // 2. Complete Order & Issue Verified Pickup Pass
-      // paymentDetails.paymentId is set when Razorpay popup already handled payment
-      const paymentId = paymentDetails.paymentId || `pay_sim_${Date.now()}`;
-      const orderPayload = {
-        studentId: currentUser?.id || "student_guest",
-        studentName: currentUser?.name || "Campus Student",
-        studentRoll: currentUser?.rollNo || "2024CS" + Math.floor(100 + Math.random() * 900),
-        studentBranch: currentUser?.branch || "Computer Engineering",
-        items: cartItems,
-        totalAmount: total,
-        paymentMethod,
-        paymentId,
-        razorpaySignature: paymentDetails.razorpaySignature || null,
-      };
-
-      const res = await storeApi.createOrder(orderPayload);
-      const newOrder = res.order;
-      setOrders((prev) => [newOrder, ...prev]);
-      setActivePickupPass(newOrder);
-
-      // Decrement stock in local state
-      setProducts((prev) =>
-        prev.map((prod) => {
-          const ordered = cartItems.find((ci) => ci.productId === prod.id);
-          if (ordered) {
-            return {
-              ...prod,
-              stockCount: Math.max(0, prod.stockCount - ordered.quantity),
-            };
-          }
-          return prod;
-        })
+      localStorage.setItem(
+        `${OFFLINE_PASSES_KEY}_${currentUser.id}`,
+        JSON.stringify(ordersQuery.data.orders)
       );
+    } catch {
+      /* ignore storage quota errors */
+    }
+  }, [ordersQuery.data?.orders, currentUser?.id]);
 
-      return newOrder;
+  const setOrdersCache = (updater) => {
+    queryClient.setQueryData(["store", "orders", currentUser?.id], (old) => {
+      const prevOrders = old?.orders || [];
+      const nextOrders = typeof updater === "function" ? updater(prevOrders) : updater;
+      return { ...(old || {}), orders: nextOrders };
+    });
+  };
+
+  const setProductsCache = (updater) => {
+    queryClient.setQueryData(["store", "products"], (old) => {
+      const prevProducts = old?.products || [];
+      const nextProducts = typeof updater === "function" ? updater(prevProducts) : updater;
+      return { ...(old || {}), products: nextProducts };
+    });
+  };
+
+  const refreshStore = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["store", "products"] }),
+      currentUser ? queryClient.invalidateQueries({ queryKey: ["store", "orders"] }) : Promise.resolve(),
+    ]);
+  };
+
+  const createCounterUpiOrder = async (cartItems, pickupSlot) => {
+    const items = cartItems.map((ci) => ({ productId: ci.productId, quantity: ci.quantity }));
+    const res = await storeApi.createOrder({
+      items,
+      paymentMethod: "counter_upi",
+      ...(pickupSlot ? { pickupSlot } : {}),
+    });
+    const newOrder = res.order;
+    setOrdersCache((prev) => [newOrder, ...prev]);
+    trackOncePerUser(currentUser?.id, "first_store_order", { method: "counter_upi" });
+    return newOrder;
+  };
+
+  const verifyRazorpayOrder = async ({
+    orderId,
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+  }) => {
+    const res = await storeApi.verifyPayment({
+      orderId,
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+    });
+    const finalized = res.order;
+    setOrdersCache((prev) => {
+      const exists = prev.some((o) => o.id === finalized.id);
+      return exists ? prev.map((o) => (o.id === finalized.id ? finalized : o)) : [finalized, ...prev];
+    });
+    setActivePickupPass(finalized);
+    trackOncePerUser(currentUser?.id, "first_store_order", { method: "razorpay" });
+    await refreshStore();
+    return finalized;
+  };
+
+  const confirmCounterPayment = async (orderId) => {
+    try {
+      const res = await storeApi.confirmCounterPayment(orderId);
+      const updated = res.order;
+      setOrdersCache((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      await refreshStore();
+      return { success: true, message: res.message, order: updated };
     } catch (err) {
-      console.error("placeStoreOrder API error:", err);
-      // Fallback
-      const randomSuffix = Math.floor(100000 + Math.random() * 900000);
-      const fallbackOrder = {
-        id: `ord_${Date.now()}`,
-        pickupCode: `KM-${randomSuffix}`,
-        studentId: currentUser?.id || "student_guest",
-        studentName: currentUser?.name || "Campus Student",
-        studentRoll: currentUser?.rollNo || "2024CS" + Math.floor(100 + Math.random() * 900),
-        studentBranch: currentUser?.branch || "Computer Engineering",
-        items: cartItems,
-        totalAmount: total,
-        paymentMethod,
-        status: "Ready for Pickup",
-        placedAt: new Date().toISOString(),
-        pickupSlot: "Today, Counter Pickup (SAC Counter #2)",
-        pickupLocation: "UniMandi SAC Store Counter #2",
-        qrDataPayload: `UNIMANDI-SAC-${randomSuffix}-${currentUser?.id || "guest"}`,
-      };
-      setOrders((prev) => [fallbackOrder, ...prev]);
-      setActivePickupPass(fallbackOrder);
-      return fallbackOrder;
+      return { success: false, message: err.message || "Failed to confirm payment." };
     }
   };
 
-  // Tanish Store Manager Verifies Order
-  const verifyAndDispenseOrder = async (pickupCode) => {
-    const code = pickupCode.trim().toUpperCase();
-
+  const markOrderReady = async (orderId) => {
     try {
-      const res = await storeApi.verifyPickup(null, code, code);
+      const res = await storeApi.markReady(orderId);
+      const updated = res.order;
+      setOrdersCache((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      return { success: true, message: res.message, order: updated };
+    } catch (err) {
+      return { success: false, message: err.message || "Failed to mark order ready." };
+    }
+  };
+
+  const verifyAndDispenseOrder = async (pickupCode, qrPayload = null) => {
+    const code = pickupCode ? pickupCode.trim().toUpperCase() : undefined;
+    try {
+      const res = await storeApi.verifyPickup("verify", code, qrPayload || code);
       const verifiedOrder = res.order;
-
-      setOrders((prev) =>
-        prev.map((o) => (o.id === verifiedOrder.id ? verifiedOrder : o))
-      );
-
+      setOrdersCache((prev) => prev.map((o) => (o.id === verifiedOrder.id ? verifiedOrder : o)));
       return {
         success: true,
         message: res.message || `Verified! Handed over to ${verifiedOrder.studentName}`,
         order: verifiedOrder,
       };
     } catch (err) {
-      console.warn("verifyAndDispenseOrder API error:", err.message);
-      // Local fallback
-      const orderIndex = orders.findIndex(
-        (o) => o.pickupCode === code || o.pickupCode === `TN-${code}`
-      );
-
-      if (orderIndex === -1) {
-        return { success: false, message: "Invalid Pickup Code. Please check the code on student's screen." };
-      }
-
-      const order = orders[orderIndex];
-      const updatedOrder = {
-        ...order,
-        status: "Picked Up / Completed",
-        completedAt: new Date().toISOString(),
-      };
-
-      setOrders((prev) =>
-        prev.map((o) => (o.id === order.id ? updatedOrder : o))
-      );
-
       return {
-        success: true,
-        message: `Verified! Handed over to ${order.studentName} (${order.studentRoll}). Total: ₹${order.totalAmount}`,
-        order: updatedOrder,
+        success: false,
+        message: err.message || "Invalid or already used pickup code.",
       };
+    }
+  };
+
+  const cancelStoreOrder = async (orderId, { reason, refund = false } = {}) => {
+    try {
+      const res = await storeApi.cancelOrder(orderId, { reason, refund });
+      const updated = res.order;
+      setOrdersCache((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      await refreshStore();
+      return { success: true, message: res.message, order: updated };
+    } catch (err) {
+      return { success: false, message: err.message || "Failed to cancel order." };
     }
   };
 
   const addStoreProduct = async (newProductData) => {
+    const res = await storeApi.createProduct(newProductData);
+    const newProduct = res.product;
+    setProductsCache((prev) => [newProduct, ...prev]);
+    return newProduct;
+  };
+
+  const updateStoreProduct = async (id, updates) => {
+    setProductsCache((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
     try {
-      const res = await storeApi.createProduct(newProductData);
-      const newProduct = res.product;
-      setProducts((prev) => [newProduct, ...prev]);
-      return newProduct;
+      const res = await storeApi.updateProduct(id, updates);
+      if (res?.product) {
+        setProductsCache((prev) => prev.map((p) => (p.id === id ? res.product : p)));
+      }
     } catch (err) {
-      const fallback = {
-        id: `tn_prod_${Date.now()}`,
-        inStock: true,
-        isBestseller: false,
-        ...newProductData,
-      };
-      setProducts((prev) => [fallback, ...prev]);
-      return fallback;
+      console.warn("Store product update warning:", err.message);
+      await refreshStore();
     }
   };
 
-  const updateStoreProduct = (id, updates) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
-    );
-  };
-
   const deleteStoreProduct = (id) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+    setProductsCache((prev) => prev.filter((p) => p.id !== id));
   };
 
   const studentOrders = currentUser
@@ -268,14 +204,21 @@ export const StoreProvider = ({ children }) => {
         products,
         orders,
         studentOrders,
+        isLoading: productsQuery.isLoading || (Boolean(currentUser) && ordersQuery.isLoading),
+        isError: productsQuery.isError || (Boolean(currentUser) && ordersQuery.isError),
+        error: productsQuery.error || ordersQuery.error,
         activePickupPass,
         setActivePickupPass,
-        placeStoreOrder,
+        createCounterUpiOrder,
+        verifyRazorpayOrder,
+        confirmCounterPayment,
+        markOrderReady,
         verifyAndDispenseOrder,
+        cancelStoreOrder,
         addStoreProduct,
         updateStoreProduct,
         deleteStoreProduct,
-        refreshStore: fetchStoreData,
+        refreshStore,
       }}
     >
       {children}

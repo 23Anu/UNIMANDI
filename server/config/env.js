@@ -1,0 +1,99 @@
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const KNOWN_DEFAULT_SECRETS = new Set([
+  "unimandi_super_secret_jwt_key_2026",
+  "SACSTORE2026",
+  "your_jwt_secret_key_here",
+  "your_jwt_secret_key",
+  "secret",
+  "changeme",
+  "password",
+  "default",
+  "123456",
+]);
+
+const isWeakOrDefault = (val) => {
+  if (!val || typeof val !== "string") return true;
+  const trimmed = val.trim();
+  if (trimmed.length < 16) return true;
+  return KNOWN_DEFAULT_SECRETS.has(trimmed);
+};
+
+export const validateEnv = () => {
+  const isProd = process.env.NODE_ENV === "production";
+  const errors = [];
+
+  if (!process.env.JWT_SECRET) {
+    errors.push("JWT_SECRET is required in environment variables.");
+  } else if (isProd && isWeakOrDefault(process.env.JWT_SECRET)) {
+    errors.push(
+      "JWT_SECRET must be at least 16 characters and must not match a known default in production."
+    );
+  }
+
+  if (!process.env.STORE_PASS) {
+    errors.push("STORE_PASS is required in environment variables.");
+  } else if (isProd && isWeakOrDefault(process.env.STORE_PASS)) {
+    errors.push(
+      "STORE_PASS must be at least 16 characters and must not match a known default in production."
+    );
+  }
+
+  if (isProd && !process.env.ALLOWED_EMAIL_DOMAINS?.trim()) {
+    errors.push("ALLOWED_EMAIL_DOMAINS must be configured in production.");
+  }
+
+  if (isProd && !process.env.CORS_ORIGINS?.trim()) {
+    errors.push("CORS_ORIGINS must be configured in production.");
+  }
+
+  if ((process.env.DB_DRIVER || "").toLowerCase() === "pg" && !process.env.DATABASE_URL?.trim()) {
+    errors.push("DATABASE_URL is required when DB_DRIVER=pg.");
+  }
+
+  if (errors.length > 0) {
+    const message = `Startup environment check failed:\n- ${errors.join("\n- ")}`;
+    if (isProd || !process.env.JWT_SECRET || !process.env.STORE_PASS) {
+      throw new Error(message);
+    }
+    console.warn(`⚠️  ${message}`);
+  }
+};
+
+export const getJwtSecret = () => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET environment variable is not set.");
+  }
+  return process.env.JWT_SECRET;
+};
+
+export const getStorePass = () => {
+  if (!process.env.STORE_PASS) {
+    throw new Error("STORE_PASS environment variable is not set.");
+  }
+  return process.env.STORE_PASS;
+};
+
+export const getAllowedEmailDomains = () =>
+  (process.env.ALLOWED_EMAIL_DOMAINS || "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+    .filter(Boolean);
+
+export const isAllEmailDomainsAllowed = () => {
+  const domains = getAllowedEmailDomains();
+  return domains.includes("*") || domains.includes("all");
+};
+
+export const getCorsOrigins = () => {
+  const configured = (process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (configured.length > 0) return configured;
+  if (process.env.NODE_ENV === "production") return [];
+  return ["http://localhost:3000", "http://127.0.0.1:3000"];
+};

@@ -105,10 +105,10 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
   const current = SHOWCASE_SLIDES[slideIndex];
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-[#FFF9F5] to-[#F8F9FA] text-[#121417] p-6 sm:p-10 lg:p-12 mb-8 shadow-card border border-slate-200/90 text-left">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-[#FFF9F5] to-[#FDFDFB] text-[#1B2A47] p-6 sm:p-10 lg:p-12 mb-8 shadow-card border border-slate-200/90 text-left">
 
       {/* Subtle Warm Ambient Accent */}
-      <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#FF5A1F]/10 blur-3xl pointer-events-none" />
+      <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#FF8A2A]/10 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-[#10B981]/10 blur-3xl pointer-events-none" />
 
       <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
@@ -117,27 +117,27 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
         <div className="flex-1 max-w-2xl">
           {/* Official Brand Badge & Department Pill */}
           <div className="flex flex-wrap items-center gap-2 mb-4 sm:mb-5 animate-reveal-up">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-[#121417] text-xs font-bold border border-slate-200/90 shadow-2xs">
-              <img src="/logo.png" alt="UNIMANDI" className="w-4 h-4 object-contain rounded" />
-              <span className="font-display font-black text-[#0F1E36]">UNI<span className="text-[#FF5A1F]">MANDI</span></span>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-[#1B2A47] text-xs font-bold border border-slate-200/90 shadow-2xs">
+              <img src="/logo-96.webp" alt="UNIMANDI" width="16" height="16" decoding="async" className="w-4 h-4 object-contain rounded" />
+              <span className="font-display font-black text-[#0F1E36]">UNI<span className="text-[#FF8A2A]">MANDI</span></span>
               <span className="text-slate-300">|</span>
               <span className="text-slate-600 font-semibold text-[11px]">Buy • Sell • Rent • Connect</span>
             </div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-50 text-[#FF5A1F] text-xs font-bold border border-orange-200/80 shadow-2xs">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-50 text-[#FF8A2A] text-xs font-bold border border-orange-200/80 shadow-2xs">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF5A1F] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF5A1F]"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF8A2A] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF8A2A]"></span>
               </span>
-              <span className="font-bold text-[#FF5A1F]">{currentUser?.branch || "Engineering"} ({currentUser?.year || "Campus"})</span>
+              <span className="font-bold text-[#FF8A2A]">{currentUser?.branch || "Engineering"} ({currentUser?.year || "Campus"})</span>
             </div>
           </div>
 
           {/* Hero Title with Dynamic Rotating Keyword */}
-          <h1 className="text-2xl sm:text-3.5xl md:text-4xl lg:text-[2.6rem] xl:text-[2.85rem] font-display font-black tracking-tight text-[#121417] mb-4 sm:mb-5 leading-[1.2]">
+          <h1 className="text-2xl sm:text-3.5xl md:text-4xl lg:text-[2.6rem] xl:text-[2.85rem] font-display font-black tracking-tight text-[#1B2A47] mb-4 sm:mb-5 leading-[1.2]">
             <span className="inline">Rent or Buy </span>{" "}
             <span
               key={current.keyword}
-              className="relative inline-block text-transparent bg-clip-text bg-gradient-to-r from-[#FF5A1F] to-[#E04812] border-b-2 border-[#FF5A1F]/50 pb-0.5 whitespace-nowrap animate-reveal-up"
+              className="relative inline-block text-transparent bg-clip-text bg-gradient-to-r from-[#FF8A2A] to-[#E57416] border-b-2 border-[#FF8A2A]/50 pb-0.5 whitespace-nowrap animate-reveal-up"
             >
               {current.keyword}
             </span>
@@ -162,9 +162,9 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
 
             <button
               onClick={onPostClick}
-              className="btn-secondary text-sm px-6 py-3.5 shadow-xs hover:border-[#FF5A1F]/50 hover:scale-105 active:scale-95 transition-all duration-200"
+              className="btn-secondary text-sm px-6 py-3.5 shadow-xs hover:border-[#FF8A2A]/50 hover:scale-105 active:scale-95 transition-all duration-200"
             >
-              <PlusCircle className="w-4 h-4 text-[#FF5A1F]" />
+              <PlusCircle className="w-4 h-4 text-[#FF8A2A]" />
               <span>Post an Item (Free)</span>
             </button>
           </div>
@@ -176,7 +176,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
               <span className="truncate">Verified ID</span>
             </div>
             <div className="flex items-center gap-1.5 p-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs font-semibold text-slate-700">
-              <Zap className="w-3.5 h-3.5 text-[#FF5A1F] shrink-0" />
+              <Zap className="w-3.5 h-3.5 text-[#FF8A2A] shrink-0" />
               <span className="truncate">Handover</span>
             </div>
             <div className="flex items-center gap-1.5 p-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs font-semibold text-slate-700">
@@ -184,7 +184,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
               <span className="truncate">Zero Fee</span>
             </div>
             <div className="flex items-center gap-1.5 p-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs font-semibold text-slate-700">
-              <ShoppingBag className="w-3.5 h-3.5 text-[#FF5A1F] shrink-0" />
+              <ShoppingBag className="w-3.5 h-3.5 text-[#FF8A2A] shrink-0" />
               <span className="truncate">SAC Pass</span>
             </div>
           </div>
@@ -213,7 +213,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
 
               {/* Floating Top Left Pill */}
               <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10">
-                <span className="px-2.5 py-1 rounded-full bg-[#121417]/85 text-white text-[11px] font-bold backdrop-blur-md shadow-sm flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-full bg-[#1B2A47]/85 text-white text-[11px] font-bold backdrop-blur-md shadow-sm flex items-center gap-1">
                   <span>{current.icon}</span>
                   <span>{current.category}</span>
                 </span>
@@ -224,7 +224,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
 
               {/* Floating Price Pill (Top Right) */}
               <div className="absolute top-3 right-3 z-10">
-                <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF5A1F] to-[#E04812] text-white font-display font-black text-xs shadow-md">
+                <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF8A2A] to-[#E57416] text-white font-display font-black text-xs shadow-md">
                   {current.price}
                   <span className="font-normal text-[10px] opacity-90">{current.unit}</span>
                 </span>
@@ -237,7 +237,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
                     e.stopPropagation();
                     prevSlide();
                   }}
-                  className="w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center pointer-events-auto hover:bg-[#FF5A1F] transition-colors shadow-md backdrop-blur-xs"
+                  className="w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center pointer-events-auto hover:bg-[#FF8A2A] transition-colors shadow-md backdrop-blur-xs"
                   aria-label="Previous Slide"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -247,7 +247,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
                     e.stopPropagation();
                     nextSlide();
                   }}
-                  className="w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center pointer-events-auto hover:bg-[#FF5A1F] transition-colors shadow-md backdrop-blur-xs"
+                  className="w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center pointer-events-auto hover:bg-[#FF8A2A] transition-colors shadow-md backdrop-blur-xs"
                   aria-label="Next Slide"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -269,7 +269,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
                 </span>
               </div>
 
-              <h3 className="font-display font-bold text-base text-[#121417] line-clamp-1 leading-tight group-hover:text-[#FF5A1F] transition-colors">
+              <h3 className="font-display font-bold text-base text-[#1B2A47] line-clamp-1 leading-tight group-hover:text-[#FF8A2A] transition-colors">
                 {current.title}
               </h3>
 
@@ -282,7 +282,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
                     className="w-6 h-6 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
                   />
                   <div className="truncate">
-                    <p className="font-bold text-[#121417] text-[11px] truncate leading-none">
+                    <p className="font-bold text-[#1B2A47] text-[11px] truncate leading-none">
                       {current.seller}
                     </p>
                     <span className="text-[10px] text-slate-400">{current.location}</span>
@@ -305,7 +305,7 @@ export const HeroBanner = ({ onBrowseClick, onPostClick }) => {
                     key={idx}
                     onClick={() => setSlideIndex(idx)}
                     className={`h-1.5 rounded-full transition-all duration-300 ${slideIndex === idx
-                        ? "w-6 bg-[#FF5A1F]"
+                        ? "w-6 bg-[#FF8A2A]"
                         : "w-1.5 bg-slate-200 hover:bg-slate-300"
                       }`}
                     aria-label={`Slide ${idx + 1}`}

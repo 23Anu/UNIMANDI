@@ -1,0 +1,26 @@
+{
+  "name": "UniMandi — Campus Marketplace",
+  "short_name": "UniMandi",
+  "description": "Trust-verified campus peer-to-peer marketplace & SAC Store for students.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FDFDFB",
+  "theme_color": "#1B2A47",
+  "categories": ["shopping", "education", "social"],
+  "icons": [
+    {
+      "src": "/logo-96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

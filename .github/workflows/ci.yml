@@ -1,0 +1,76 @@
+name: UniMandi CI & Deploy
+
+on:
+  push:
+    branches: [main, launch-hardening]
+  pull_request:
+    branches: [main, launch-hardening]
+
+jobs:
+  lint-and-test-server:
+    name: Server Lint, Vitest & Phase Suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - name: Install root lint dependencies
+        run: npm ci
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Lint server source
+        run: npx eslint "server/**/*.js"
+      - name: Run Vitest Supertest suite
+        working-directory: server
+        run: npm test
+      - name: Run Phase integration checks
+        working-directory: server
+        run: npm run test:phases
+
+  build-and-e2e-client:
+    name: Client Build & Playwright Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+      - name: Build production Vite bundle
+        working-directory: client
+        run: npm run build
+      - name: Install Playwright Chromium & run E2E smoke test
+        working-directory: client
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+  deploy-production:
+    name: Deploy to Vercel & Render/Railway
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint-and-test-server, build-and-e2e-client]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trigger Vercel Client Deployment
+        if: env.VERCEL_DEPLOY_HOOK_URL != ''
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL"
+      - name: Trigger Backend Deploy Hook (Render / Railway)
+        if: env.BACKEND_DEPLOY_HOOK_URL != ''
+        env:
+          BACKEND_DEPLOY_HOOK_URL: ${{ secrets.BACKEND_DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$BACKEND_DEPLOY_HOOK_URL"
