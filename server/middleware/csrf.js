@@ -57,8 +57,12 @@ export const createCsrfOriginMiddleware = (allowedOrigins = []) => {
     const hasBearerHeader = Boolean(req.headers?.authorization?.startsWith("Bearer "));
 
     if (hasAuthCookie && !hasBearerHeader) {
+      const isUploadRoute = fullPath.startsWith("/api/upload");
       const contentType = String(req.headers["content-type"] || "").toLowerCase();
       if (
+        (!isUploadRoute &&
+          contentType &&
+          !contentType.startsWith("application/json")) ||
         contentType.startsWith("application/x-www-form-urlencoded") ||
         contentType.startsWith("text/plain")
       ) {

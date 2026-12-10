@@ -1,19 +1,43 @@
 import { z } from "zod";
 
+const ALLOWED_AVATAR_EXACT_HOSTS = new Set(["ui-avatars.com", "images.unsplash.com"]);
+
+const isAllowedAvatarUrl = (val) => {
+  if (val === "") return true;
+  if (val.startsWith("/uploads/")) {
+    return process.env.NODE_ENV !== "production" && !val.includes("..");
+  }
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (ALLOWED_AVATAR_EXACT_HOSTS.has(host)) return true;
+    if (host.endsWith(".googleusercontent.com") || host.endsWith(".supabase.co") || host.endsWith(".supabase.in")) {
+      return true;
+    }
+    if (process.env.SUPABASE_URL) {
+      try {
+        const supaHost = new URL(process.env.SUPABASE_URL).hostname.toLowerCase();
+        if (host === supaHost) return true;
+      } catch {
+        /* ignore invalid SUPABASE_URL */
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
 const nonEmptyStr = (max = 500) => z.string().trim().min(1).max(max);
 const optionalStr = (max = 500) => z.string().trim().max(max).optional();
 const safeAvatarUrlSchema = z
   .string()
   .trim()
   .max(2000)
-  .refine(
-    (val) =>
-      val === "" ||
-      val.startsWith("https://") ||
-      val.startsWith("http://") ||
-      val.startsWith("/uploads/"),
-    { message: "Avatar URL must use https://, http://, or /uploads/." }
-  )
+  .refine(isAllowedAvatarUrl, {
+    message: "Avatar URL must use HTTPS on an approved image host (Google, UI Avatars, Supabase, or /uploads/ in dev).",
+  })
   .optional();
 const idParamSchema = z.object({ id: nonEmptyStr(120) });
 
@@ -211,7 +235,6 @@ export const dealChatParamSchema = z.object({
 
 export const confirmDealSchema = z.object({
   chatId: optionalStr(120),
-  agreedPrice: z.coerce.number().positive().max(500000).nullable().optional(),
 });
 
 export const verifyDealPaymentSchema = z.object({

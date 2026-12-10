@@ -53,12 +53,19 @@ export const validateEnv = () => {
     errors.push("GOOGLE_CLIENT_ID must be configured in production.");
   }
 
+  if (isProd && process.env.REQUIRE_CAPTCHA === "true" && !process.env.TURNSTILE_SECRET_KEY?.trim()) {
+    errors.push("TURNSTILE_SECRET_KEY must be configured when REQUIRE_CAPTCHA=true in production.");
+  }
+
   if ((process.env.DB_DRIVER || "").toLowerCase() === "pg" && !process.env.DATABASE_URL?.trim()) {
     errors.push("DATABASE_URL is required when DB_DRIVER=pg.");
   }
 
   if (isProd) {
     const warnings = [];
+    if (!process.env.TURNSTILE_SECRET_KEY?.trim()) {
+      warnings.push("TURNSTILE_SECRET_KEY not set — first-time signup CAPTCHA verification is disabled.");
+    }
     if (!process.env.RAZORPAY_KEY_ID?.trim() || !process.env.RAZORPAY_KEY_SECRET?.trim()) {
       warnings.push("RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not set — online payments disabled.");
     }

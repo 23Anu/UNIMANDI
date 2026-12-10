@@ -56,6 +56,25 @@ export const initSocket = (httpServer) => {
   const allowedOrigins = getCorsOrigins();
 
   io = new Server(httpServer, {
+    allowRequest: (req, callback) => {
+      const origin = req.headers?.origin;
+      const host = req.headers?.host;
+      if (origin) {
+        const sameHost = host && (origin === `https://${host}` || origin === `http://${host}`);
+        if (!allowedOrigins.includes(origin) && !sameHost) {
+          return callback("Origin not allowed", false);
+        }
+        return callback(null, true);
+      }
+
+      const cookies = parseCookies(req.headers?.cookie);
+      const hasCookieAuth = Boolean(cookies[AUTH_COOKIE_NAME]);
+      const hasHeaderAuth = Boolean(req.headers?.authorization);
+      if (process.env.NODE_ENV === "production" && hasCookieAuth && !hasHeaderAuth) {
+        return callback("Origin required for authenticated WebSocket connection", false);
+      }
+      return callback(null, true);
+    },
     cors: {
       origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {

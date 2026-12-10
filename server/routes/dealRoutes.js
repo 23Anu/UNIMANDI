@@ -7,6 +7,7 @@ import {
 } from "../controllers/dealController.js";
 import { authenticateJWT } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
+import { pickupVerifyUserLimiter } from "../middleware/rateLimiters.js";
 import { asyncHandler } from "../utils/errors.js";
 import {
   dealListingParamSchema,
@@ -36,6 +37,7 @@ router.post(
 router.post(
   "/:chatId/redeem",
   authenticateJWT,
+  pickupVerifyUserLimiter,
   validate({ params: dealChatParamSchema, body: redeemDealPassSchema }),
   asyncHandler(redeemDealPass)
 );

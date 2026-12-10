@@ -942,23 +942,21 @@ export const ChatProvider = ({ children }) => {
   };
 
   // Confirm Deal Completion (legacy/fallback lock)
-  const confirmDeal = async (chatId, agreedPrice = null) => {
+  const confirmDeal = async (chatId) => {
     if (!currentUser) return;
 
     const socket = socketRef.current;
-    const numPrice = agreedPrice ? Number(agreedPrice) : null;
 
     if (socket && socket.connected) {
       socket.emit("confirm_deal", {
         chatId,
-        agreedPrice: numPrice,
       });
     }
 
     const chat = chats.find((c) => c.id === chatId);
     trackOncePerUser(currentUser.id, "first_deal", { chatId });
     if (chat) {
-      dealApi.confirmDeal(chat.listingId, { chatId: chat.id, agreedPrice: numPrice }).catch((err) =>
+      dealApi.confirmDeal(chat.listingId, { chatId: chat.id }).catch((err) =>
         console.warn("Deal confirm API error:", err.message)
       );
     }

@@ -229,6 +229,18 @@ export const razorpayWebhook = async (req, res) => {
       req.headers["x-razorpay-event-id"] ||
       `${eventType}:${paymentId || razorpayOrderId || "unknown"}`;
 
+    if (eventType === "payment.failed") {
+      if (razorpayOrderId && (paymentEntity?.notes?.kind === "p2p_deal" || orderEntity?.notes?.kind === "p2p_deal")) {
+        await handleDealWebhookEvent({
+          eventType,
+          paymentEntity,
+          orderEntity,
+          eventId: String(eventId),
+        });
+      }
+      return res.json({ received: true, ignored: true });
+    }
+
     if (eventType === "payment.captured" || eventType === "order.paid") {
       if (!razorpayOrderId) {
         return res.json({ received: true, ignored: true });

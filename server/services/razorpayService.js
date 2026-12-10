@@ -87,6 +87,27 @@ export const razorpayService = {
     return client.payments.fetch(paymentId);
   },
 
+  async refundPayment(paymentId, { amountInPaise = null, notes = {} } = {}) {
+    const client = getRazorpayClient();
+    if (!client) {
+      throw Object.assign(new Error("Razorpay gateway is not configured."), {
+        status: 503,
+        code: "PAYMENT_GATEWAY_UNAVAILABLE",
+      });
+    }
+    if (!paymentId) {
+      throw Object.assign(new Error("Missing paymentId for refund."), {
+        status: 400,
+        code: "MISSING_PAYMENT_ID",
+      });
+    }
+    const payload = { notes };
+    if (amountInPaise && Number(amountInPaise) > 0) {
+      payload.amount = Math.round(Number(amountInPaise));
+    }
+    return client.payments.refund(paymentId, payload);
+  },
+
   verifyPaymentSignature: verifyRazorpaySignature,
   verifyWebhookSignature: verifyRazorpayWebhookSignature,
 };

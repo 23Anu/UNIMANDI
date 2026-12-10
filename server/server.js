@@ -10,7 +10,6 @@ import * as Sentry from "@sentry/node";
 import { fileURLToPath } from "url";
 
 import { validateEnv, getCorsOrigins } from "./config/env.js";
-import { connectDB } from "./config/db.js";
 import { pingPostgres, isPostgresConfigured } from "./config/pg.js";
 import { isSupabaseConfigured } from "./config/supabase.js";
 import { getActiveDriver } from "./repositories/index.js";
@@ -79,8 +78,7 @@ app.use(
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: [
           "'self'",
-          "ws:",
-          "wss:",
+          ...(process.env.NODE_ENV === "production" ? ["wss:"] : ["ws:", "wss:"]),
           "https://accounts.google.com",
           "https://oauth2.googleapis.com",
           "https://api.razorpay.com",
@@ -171,12 +169,28 @@ app.use((req, res, next) => {
 });
 
 // Uptime-monitor-ready Health Check with DB status
-app.get("/api/health", async (_req, res) => {
+app.get("/api/health", async (req, res) => {
   const driver = getActiveDriver();
   const pgConnected = await pingPostgres();
   const dbHealthy = driver === "pg" ? pgConnected : true;
   res.setHeader("Cache-Control", "no-store");
-  res.status(dbHealthy ? 200 : 503).json({
+
+  const healthToken = process.env.HEALTH_CHECK_TOKEN;
+  const isDetailedAllowed =
+    process.env.NODE_ENV !== "production" ||
+    (healthToken && req.headers["x-health-token"] === healthToken);
+
+  if (!isDetailedAllowed) {
+    return res.status(dbHealthy ? 200 : 503).json({
+      status: dbHealthy ? "ok" : "degraded",
+      db: {
+        status: dbHealthy ? "up" : "down",
+      },
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return res.status(dbHealthy ? 200 : 503).json({
     status: dbHealthy ? "ok" : "degraded",
     app: "UNIMANDI Live Campus Platform",
     version: "2.1.0-PROD",
@@ -250,7 +264,6 @@ app.use((err, req, res, _next) => {
 
 // Connect to Database & Start Server
 const startServer = async () => {
-  await connectDB();
   if (isPostgresConfigured()) {
     const ok = await pingPostgres();
     if (ok) {

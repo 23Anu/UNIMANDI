@@ -115,7 +115,7 @@ export const googleVerify = async (req, res) => {
           res,
           400,
           "CAPTCHA_FAILED",
-          captchaCheck.reason || "Human verification failed. Please complete the CAPTCHA challenge."
+          captchaCheck.message || "Human verification failed. Please complete the CAPTCHA challenge."
         );
       }
 

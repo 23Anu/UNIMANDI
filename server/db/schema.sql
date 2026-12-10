@@ -139,10 +139,15 @@ CREATE TABLE IF NOT EXISTS listings (
   views INTEGER NOT NULL DEFAULT 0,
   is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
   hidden_reason TEXT NOT NULL DEFAULT '',
+  reserved_by_chat_id UUID,
+  reserved_until TIMESTAMPTZ,
   expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS reserved_by_chat_id UUID;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS reserved_until TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS idx_listings_status_category_created
   ON listings(status, category, created_at DESC);
@@ -237,7 +242,7 @@ CREATE INDEX IF NOT EXISTS idx_offers_chat_status ON offers(chat_id, status, cre
 CREATE TABLE IF NOT EXISTS deals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   chat_id UUID NOT NULL UNIQUE REFERENCES chats(id) ON DELETE CASCADE,
-  listing_id UUID NOT NULL UNIQUE REFERENCES listings(id) ON DELETE CASCADE,
+  listing_id UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
   buyer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   agreed_price INTEGER NOT NULL CHECK (agreed_price > 0),
@@ -252,6 +257,10 @@ CREATE TABLE IF NOT EXISTS deals (
   qr_data_payload TEXT,
   redeemed_at TIMESTAMPTZ,
   redeemed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  refund_id TEXT,
+  refund_reason TEXT,
+  failed_redeem_attempts INTEGER NOT NULL DEFAULT 0,
+  redeem_locked_until TIMESTAMPTZ,
   buyer_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
   seller_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
   completed_at TIMESTAMPTZ,
@@ -270,6 +279,11 @@ ALTER TABLE deals ADD COLUMN IF NOT EXISTS pass_issued_at TIMESTAMPTZ;
 ALTER TABLE deals ADD COLUMN IF NOT EXISTS qr_data_payload TEXT;
 ALTER TABLE deals ADD COLUMN IF NOT EXISTS redeemed_at TIMESTAMPTZ;
 ALTER TABLE deals ADD COLUMN IF NOT EXISTS redeemed_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS refund_id TEXT;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS refund_reason TEXT;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS failed_redeem_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS redeem_locked_until TIMESTAMPTZ;
+ALTER TABLE deals DROP CONSTRAINT IF EXISTS deals_listing_id_key;
 
 CREATE INDEX IF NOT EXISTS idx_deals_listing_id ON deals(listing_id);
 

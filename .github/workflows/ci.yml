@@ -26,6 +26,9 @@ jobs:
         run: npm ci
       - name: Lint server source
         run: npx eslint "server/**/*.js"
+      - name: Audit production dependencies
+        working-directory: server
+        run: npm audit --omit=dev --audit-level=high
       - name: Run Vitest Supertest suite
         working-directory: server
         run: npm test

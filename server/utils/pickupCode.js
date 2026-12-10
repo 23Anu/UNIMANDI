@@ -1,7 +1,7 @@
 import crypto from "crypto";
 
 export const generateCryptographicPickupCode = () => {
-  const token = crypto.randomBytes(4).toString("hex").toUpperCase();
+  const token = crypto.randomBytes(8).toString("hex").toUpperCase();
   return `UM-${token}`;
 };
 
