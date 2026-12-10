@@ -41,6 +41,7 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
     process.env.DB_DRIVER = "json";
     process.env.JWT_SECRET = JWT_SECRET;
     process.env.STORE_PASS = "vitest_store_passcode_16_plus_chars";
+    process.env.GOOGLE_CLIENT_ID = "vitest-google-client-id.apps.googleusercontent.com";
     process.env.RAZORPAY_KEY_ID = "rzp_test_vitest";
     process.env.RAZORPAY_KEY_SECRET = RZP_KEY_SECRET;
     process.env.RAZORPAY_WEBHOOK_SECRET = RZP_WEBHOOK_SECRET;
