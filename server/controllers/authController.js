@@ -177,6 +177,9 @@ export const getMe = async (req, res) => {
   if (!user) {
     return sendError(res, 404, "USER_NOT_FOUND", "User not found.");
   }
+  if (typeof res.setHeader === "function") {
+    res.setHeader("Cache-Control", "no-store");
+  }
   return res.json({ success: true, user: sanitizeUser(user) });
 };
 

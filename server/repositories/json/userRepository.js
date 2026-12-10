@@ -1,4 +1,13 @@
-import { users, listings, chats, wishlistItems, pushSubscriptions, saveDB } from "../../data/store.js";
+import {
+  users,
+  listings,
+  chats,
+  ratings,
+  blockedUsers,
+  wishlistItems,
+  pushSubscriptions,
+  saveDB,
+} from "../../data/store.js";
 
 export const userRepo = {
   async findById(id) {
@@ -72,6 +81,17 @@ export const userRepo = {
 
     for (let i = listings.length - 1; i >= 0; i--) {
       if (listings[i].userId === userId) listings.splice(i, 1);
+    }
+    for (let i = chats.length - 1; i >= 0; i--) {
+      if (chats[i].buyerId === userId || chats[i].sellerId === userId) chats.splice(i, 1);
+    }
+    for (let i = ratings.length - 1; i >= 0; i--) {
+      if (ratings[i].fromUserId === userId || ratings[i].toUserId === userId) ratings.splice(i, 1);
+    }
+    for (let i = blockedUsers.length - 1; i >= 0; i--) {
+      if (blockedUsers[i].blockerId === userId || blockedUsers[i].blockedId === userId) {
+        blockedUsers.splice(i, 1);
+      }
     }
     for (let i = wishlistItems.length - 1; i >= 0; i--) {
       if (wishlistItems[i].userId === userId) wishlistItems.splice(i, 1);

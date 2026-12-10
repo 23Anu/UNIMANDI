@@ -15,6 +15,9 @@ export { verifyRazorpaySignature, verifyRazorpayWebhookSignature };
 export const getProducts = async (req, res) => {
   const queryParams = req.validated?.query || req.query;
   const items = await storeRepo.listProducts(queryParams);
+  if (typeof res.setHeader === "function") {
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+  }
   return res.json({ products: items, total: items.length });
 };
 

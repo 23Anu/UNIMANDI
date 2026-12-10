@@ -216,13 +216,26 @@ export const storeRepo = {
       `SELECT * FROM store_orders ${whereSql} ORDER BY placed_at DESC`,
       params
     );
+    if (res.rows.length === 0) return [];
 
-    return Promise.all(
-      res.rows.map(async (orderRow) => {
-        const items = await fetchOrderItems(query, orderRow.id);
-        return mapOrderRow(orderRow, items);
-      })
+    const orderIds = res.rows.map((r) => r.id);
+    const itemsRes = await query(
+      "SELECT * FROM store_order_items WHERE order_id = ANY($1::uuid[])",
+      [orderIds]
     );
+    const itemsByOrder = new Map();
+    for (const it of itemsRes.rows) {
+      const list = itemsByOrder.get(it.order_id) || [];
+      list.push({
+        productId: it.product_id,
+        name: it.product_name,
+        price: Number(it.unit_price),
+        quantity: Number(it.quantity),
+      });
+      itemsByOrder.set(it.order_id, list);
+    }
+
+    return res.rows.map((orderRow) => mapOrderRow(orderRow, itemsByOrder.get(orderRow.id) || []));
   },
 
   async findOrderById(id) {

@@ -69,6 +69,7 @@ export const listingRepo = {
     search,
     userBranch,
     userYear,
+    userId,
     excludedUserIds = [],
     includeOwnUserId = null,
     includeModerated = false,
@@ -78,6 +79,11 @@ export const listingRepo = {
     const params = [userBranch || "", userYear || ""];
     const where = [];
     let idx = 3;
+
+    if (userId) {
+      where.push(`l.user_id = $${idx++}`);
+      params.push(userId);
+    }
 
     if (!includeModerated) {
       where.push("COALESCE(u.is_banned, false) = false");

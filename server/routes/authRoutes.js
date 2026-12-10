@@ -12,6 +12,7 @@ import {
 import { authenticateJWT, requireRole } from "../middleware/auth.js";
 import { storePasscodeLimiter, forgotPasscodeLimiter } from "../middleware/rateLimiters.js";
 import { validate } from "../middleware/validate.js";
+import { asyncHandler } from "../utils/errors.js";
 import {
   googleVerifySchema,
   storeLoginSchema,
@@ -23,40 +24,40 @@ import {
 const router = express.Router();
 
 // ── Google OAuth (Primary Student Auth) ──────────────────────────────────────
-router.post("/google-verify", validate({ body: googleVerifySchema }), googleVerify);
+router.post("/google-verify", validate({ body: googleVerifySchema }), asyncHandler(googleVerify));
 
 // ── Store Operator Passcode Auth & Reset ─────────────────────────────────────
 router.post(
   "/store-login",
   storePasscodeLimiter,
   validate({ body: storeLoginSchema }),
-  storeLogin
+  asyncHandler(storeLogin)
 );
 router.post(
   "/store-forgot-passcode",
   forgotPasscodeLimiter,
   validate({ body: storeForgotPasscodeSchema }),
-  requestStorePasscodeReset
+  asyncHandler(requestStorePasscodeReset)
 );
 router.post(
   "/store-change-passcode",
   authenticateJWT,
   requireRole("merchant", "admin"),
   validate({ body: storeChangePasscodeSchema }),
-  changeStorePasscode
+  asyncHandler(changeStorePasscode)
 );
 
 // ── Logout ───────────────────────────────────────────────────────────────────
 router.post("/logout", logout);
 
 // ── Session & Profile ────────────────────────────────────────────────────────
-router.get("/me", authenticateJWT, getMe);
+router.get("/me", authenticateJWT, asyncHandler(getMe));
 router.post(
   "/complete-profile",
   authenticateJWT,
   validate({ body: completeProfileSchema }),
-  completeProfile
+  asyncHandler(completeProfile)
 );
-router.get("/users", authenticateJWT, requireRole("admin"), getAllUsers);
+router.get("/users", authenticateJWT, requireRole("admin"), asyncHandler(getAllUsers));
 
 export default router;

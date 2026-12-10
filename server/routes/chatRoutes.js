@@ -11,6 +11,7 @@ import {
 import { authenticateJWT } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { sendMessageUserLimiter, offerUserLimiter } from "../middleware/rateLimiters.js";
+import { asyncHandler } from "../utils/errors.js";
 import {
   chatIdParamSchema,
   getChatsQuerySchema,
@@ -25,31 +26,31 @@ const router = express.Router();
 
 router.use(authenticateJWT);
 
-router.get("/", validate({ query: getChatsQuerySchema }), getChatsForUser);
-router.post("/", validate({ body: startChatSchema }), startOrGetChat);
+router.get("/", validate({ query: getChatsQuerySchema }), asyncHandler(getChatsForUser));
+router.post("/", validate({ body: startChatSchema }), asyncHandler(startOrGetChat));
 router.get(
   "/:id/messages",
   validate({ params: chatIdParamSchema, query: getMessagesQuerySchema }),
-  getMessages
+  asyncHandler(getMessages)
 );
 router.post(
   "/:id/messages",
   sendMessageUserLimiter,
   validate({ params: chatIdParamSchema, body: sendMessageSchema }),
-  sendMessage
+  asyncHandler(sendMessage)
 );
-router.post("/:id/read", validate({ params: chatIdParamSchema }), markChatRead);
+router.post("/:id/read", validate({ params: chatIdParamSchema }), asyncHandler(markChatRead));
 router.post(
   "/:id/offer",
   offerUserLimiter,
   validate({ params: chatIdParamSchema, body: makeOfferSchema }),
-  makeOffer
+  asyncHandler(makeOffer)
 );
 router.post(
   "/:id/offer/respond",
   offerUserLimiter,
   validate({ params: chatIdParamSchema, body: respondOfferSchema }),
-  respondOffer
+  asyncHandler(respondOffer)
 );
 
 export default router;

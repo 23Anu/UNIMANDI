@@ -11,6 +11,7 @@ import {
 import { authenticateJWT, optionalJWT } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { createListingUserLimiter } from "../middleware/rateLimiters.js";
+import { asyncHandler } from "../utils/errors.js";
 import {
   listingIdParamSchema,
   getListingsQuerySchema,
@@ -21,33 +22,33 @@ import {
 
 const router = express.Router();
 
-router.get("/", optionalJWT, validate({ query: getListingsQuerySchema }), getListings);
-router.get("/:id", optionalJWT, validate({ params: listingIdParamSchema }), getListingById);
+router.get("/", optionalJWT, validate({ query: getListingsQuerySchema }), asyncHandler(getListings));
+router.get("/:id", optionalJWT, validate({ params: listingIdParamSchema }), asyncHandler(getListingById));
 router.post(
   "/",
   authenticateJWT,
   createListingUserLimiter,
   validate({ body: createListingSchema }),
-  createListing
+  asyncHandler(createListing)
 );
 router.put(
   "/:id",
   authenticateJWT,
   validate({ params: listingIdParamSchema, body: updateListingSchema }),
-  updateListing
+  asyncHandler(updateListing)
 );
 router.patch(
   "/:id/status",
   authenticateJWT,
   validate({ params: listingIdParamSchema, body: updateListingStatusSchema }),
-  updateListingStatus
+  asyncHandler(updateListingStatus)
 );
 router.post(
   "/:id/renew",
   authenticateJWT,
   validate({ params: listingIdParamSchema }),
-  renewListing
+  asyncHandler(renewListing)
 );
-router.delete("/:id", authenticateJWT, validate({ params: listingIdParamSchema }), deleteListing);
+router.delete("/:id", authenticateJWT, validate({ params: listingIdParamSchema }), asyncHandler(deleteListing));
 
 export default router;

@@ -15,16 +15,29 @@ const sanitizeUser = (user) => {
   return safe;
 };
 
+const listAllAdminListings = async () => {
+  const all = [];
+  let cursor = null;
+  let hasMore = true;
+  while (hasMore) {
+    const page = await listingRepo.listPaginated({ includeModerated: true, limit: 100, cursor });
+    all.push(...page.listings);
+    cursor = page.nextCursor;
+    hasMore = Boolean(page.hasMore && cursor);
+  }
+  return all;
+};
+
 export const getAdminStats = async (_req, res) => {
-  const [usersList, allListingsRes, reports, orders] = await Promise.all([
+  const [usersList, allListings, reports, orders] = await Promise.all([
     userRepo.listAll(),
-    listingRepo.listPaginated({ includeModerated: true, limit: 100 }),
+    listAllAdminListings(),
     safetyRepo.listReports({}),
     storeRepo.listOrders({}),
   ]);
 
-  const hiddenListings = allListingsRes.listings.filter((l) => l.isHidden).length;
-  const expiredListings = allListingsRes.listings.filter((l) => l.isExpired).length;
+  const hiddenListings = allListings.filter((l) => l.isHidden).length;
+  const expiredListings = allListings.filter((l) => l.isExpired).length;
   const bannedUsers = usersList.filter((u) => u.isBanned).length;
   const pendingReports = reports.filter((r) => r.status === "Pending Review").length;
 
@@ -32,7 +45,7 @@ export const getAdminStats = async (_req, res) => {
     stats: {
       totalUsers: usersList.length,
       bannedUsers,
-      totalListings: allListingsRes.total,
+      totalListings: allListings.length,
       hiddenListings,
       expiredListings,
       totalReports: reports.length,
@@ -115,13 +128,13 @@ export const getAdminUserHistory = async (req, res) => {
     return sendError(res, 404, "USER_NOT_FOUND", "User not found.");
   }
 
-  const [allListingsRes, allReports, ratingSummary] = await Promise.all([
-    listingRepo.listPaginated({ includeModerated: true, limit: 100 }),
+  const [userListingsRes, allReports, ratingSummary] = await Promise.all([
+    listingRepo.listPaginated({ userId: user.id, includeModerated: true, limit: 100 }),
     safetyRepo.listReports({}),
     ratingRepo.listForUser(user.id),
   ]);
 
-  const userListings = allListingsRes.listings.filter((l) => l.userId === user.id);
+  const userListings = userListingsRes.listings;
   const reportsAgainst = allReports.filter(
     (r) => r.targetUserId === user.id || (r.targetType === "user" && r.targetId === user.id)
   );

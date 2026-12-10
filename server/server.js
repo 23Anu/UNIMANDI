@@ -211,6 +211,11 @@ app.use("/api/push", pushRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/admin", adminRoutes);
 
+// Return JSON 404 for unmatched API endpoints instead of falling through to SPA HTML
+app.use("/api", (_req, res) => {
+  return sendError(res, 404, "NOT_FOUND", "API endpoint not found.");
+});
+
 // Serve Frontend client (Production unified setup) with long-lived asset caching
 const clientBuildPath = path.join(__dirname, "../client/dist");
 app.use(

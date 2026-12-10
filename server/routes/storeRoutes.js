@@ -15,6 +15,7 @@ import {
 import { authenticateJWT, requireRole } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { pickupVerifyUserLimiter } from "../middleware/rateLimiters.js";
+import { asyncHandler } from "../utils/errors.js";
 import {
   getProductsQuerySchema,
   createProductSchema,
@@ -32,48 +33,48 @@ import {
 
 const router = express.Router();
 
-router.get("/products", validate({ query: getProductsQuerySchema }), getProducts);
+router.get("/products", validate({ query: getProductsQuerySchema }), asyncHandler(getProducts));
 router.post(
   "/products",
   authenticateJWT,
   requireRole("merchant", "admin"),
   validate({ body: createProductSchema }),
-  createProduct
+  asyncHandler(createProduct)
 );
 router.patch(
   "/products/:id",
   authenticateJWT,
   requireRole("merchant", "admin"),
   validate({ params: productIdParamSchema, body: updateProductSchema }),
-  updateProduct
+  asyncHandler(updateProduct)
 );
-router.get("/orders", authenticateJWT, validate({ query: getOrdersQuerySchema }), getOrders);
-router.post("/orders", authenticateJWT, validate({ body: createOrderSchema }), createOrder);
+router.get("/orders", authenticateJWT, validate({ query: getOrdersQuerySchema }), asyncHandler(getOrders));
+router.post("/orders", authenticateJWT, validate({ body: createOrderSchema }), asyncHandler(createOrder));
 router.post(
   "/create-payment-order",
   authenticateJWT,
   validate({ body: createPaymentOrderSchema }),
-  createPaymentOrder
+  asyncHandler(createPaymentOrder)
 );
 router.post(
   "/verify-payment",
   authenticateJWT,
   validate({ body: verifyPaymentSchema }),
-  verifyPayment
+  asyncHandler(verifyPayment)
 );
 router.patch(
   "/orders/:id/confirm-payment",
   authenticateJWT,
   requireRole("merchant", "admin"),
   validate({ params: orderIdParamSchema }),
-  confirmCounterPayment
+  asyncHandler(confirmCounterPayment)
 );
 router.patch(
   "/orders/:id/ready",
   authenticateJWT,
   requireRole("merchant", "admin"),
   validate({ params: orderIdParamSchema }),
-  markOrderReady
+  asyncHandler(markOrderReady)
 );
 router.patch(
   "/orders/:id/pickup",
@@ -81,14 +82,14 @@ router.patch(
   requireRole("merchant", "admin"),
   pickupVerifyUserLimiter,
   validate({ params: verifyPickupParamSchema, body: verifyPickupSchema }),
-  verifyPickup
+  asyncHandler(verifyPickup)
 );
 router.patch(
   "/orders/:id/cancel",
   authenticateJWT,
   requireRole("merchant", "admin"),
   validate({ params: orderIdParamSchema, body: cancelOrderSchema }),
-  cancelOrder
+  asyncHandler(cancelOrder)
 );
 
 export default router;
