@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { listings, users, saveDB } from "../../data/store.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
 
@@ -230,7 +231,7 @@ export const listingRepo = {
   async create(data) {
     const now = Date.now();
     const newListing = {
-      id: `item_${now}`,
+      id: data.id || `item_${now}_${crypto.randomBytes(3).toString("hex")}`,
       campusId: data.campusId || process.env.DEFAULT_CAMPUS_SLUG || "nit-pune",
       userId: data.userId,
       type: data.type,

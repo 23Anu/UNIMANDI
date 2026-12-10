@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import {
   users,
   listings,
@@ -30,7 +31,7 @@ export const userRepo = {
 
   async create(userData) {
     const record = {
-      id: userData.id || `user_${Date.now()}`,
+      id: userData.id || `user_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
       campusId: userData.campusId || process.env.DEFAULT_CAMPUS_SLUG || "nit-pune",
       isBanned: false,
       bannedReason: "",

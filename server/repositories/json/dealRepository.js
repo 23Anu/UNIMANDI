@@ -145,7 +145,7 @@ export const dealRepo = {
           ? `₹${chat.finalAmount.toLocaleString("en-IN")}`
           : `₹${listing.price.toLocaleString("en-IN")}`;
         chat.messages.push({
-          id: `msg_sys_${Date.now()}`,
+          id: `msg_sys_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
           senderId: "system",
           type: "system",
           text: `🎉 Deal Sealed at ${dealPriceFormatted}! Both parties confirmed the exchange. You can now view your digital deal receipt and leave ratings & reviews.`,
@@ -157,7 +157,7 @@ export const dealRepo = {
           ? ` at ₹${chat.finalAmount.toLocaleString("en-IN")}`
           : "";
         chat.messages.push({
-          id: `msg_sys_${Date.now()}`,
+          id: `msg_sys_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
           senderId: "system",
           type: "system",
           text: `⏳ ${partyName} confirmed & locked the deal${dealPriceFormatted}. Waiting for the other party to confirm.`,

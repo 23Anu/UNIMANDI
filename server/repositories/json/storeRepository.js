@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { products, orders, webhookEvents, saveDB } from "../../data/store.js";
 import { RepoError } from "../errors.js";
 import {
@@ -52,7 +53,7 @@ export const storeRepo = {
   async createProduct(data) {
     const stockCount = data.stockCount !== undefined ? Number(data.stockCount) : 50;
     const newProduct = {
-      id: `sac_prod_${Date.now()}`,
+      id: `sac_prod_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
       name: data.name,
       category: data.category,
       price: Number(data.price),
