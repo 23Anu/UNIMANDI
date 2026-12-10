@@ -1,6 +1,7 @@
 import express from "express";
 import multer from "multer";
 import { authenticateJWT } from "../middleware/auth.js";
+import { uploadUserLimiter } from "../middleware/rateLimiters.js";
 import { uploadImageBuffer } from "../services/storageService.js";
 import { sendError } from "../utils/errors.js";
 
@@ -25,7 +26,7 @@ const upload = multer({
 
 const router = express.Router();
 
-router.use(authenticateJWT);
+router.use(authenticateJWT, uploadUserLimiter);
 
 // Single image upload -> Supabase Storage (or local fallback in dev)
 router.post("/single", upload.single("image"), async (req, res, next) => {
@@ -61,7 +62,16 @@ router.post("/multiple", upload.array("images", 5), async (req, res, next) => {
 });
 
 router.use((err, _req, res, _next) => {
-  return sendError(res, 400, "UPLOAD_ERROR", err.message || "File upload failed.");
+  if (err?.code === "INVALID_IMAGE_MAGIC_BYTES") {
+    return sendError(res, 400, err.code, err.message);
+  }
+  if (err?.code === "LIMIT_FILE_SIZE") {
+    return sendError(res, 400, "FILE_TOO_LARGE", "Image size must be 5 MB or smaller.");
+  }
+  if (err?.code === "LIMIT_UNEXPECTED_FILE" || err?.message?.includes("JPEG, PNG, WEBP, and GIF")) {
+    return sendError(res, 400, "INVALID_FILE_TYPE", "Only JPEG, PNG, WEBP, and GIF images are allowed.");
+  }
+  return sendError(res, 500, "UPLOAD_ERROR", "File upload failed. Please try again.");
 });
 
 export default router;

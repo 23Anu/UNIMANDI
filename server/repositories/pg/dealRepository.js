@@ -8,6 +8,25 @@ import {
 import { extractDealPassCode, sanitizeDealForUser } from "../../utils/dealPass.js";
 import { RepoError } from "../errors.js";
 
+const CHECKOUT_RESERVATION_MS = 5 * 60 * 1000;
+const REDEEM_LOCK_MS = 60 * 60 * 1000;
+const MAX_FAILED_REDEEM_ATTEMPTS = 5;
+
+const mapDealRowFields = (deal) => ({
+  buyerId: deal.buyer_id,
+  sellerId: deal.seller_id,
+  agreedPrice: Number(deal.agreed_price),
+  paymentStatus: deal.payment_status,
+  razorpayOrderId: deal.razorpay_order_id,
+  paidAt: deal.paid_at instanceof Date ? deal.paid_at.toISOString() : deal.paid_at,
+  passCode: deal.pass_code,
+  passStatus: deal.pass_status,
+  passIssuedAt: deal.pass_issued_at instanceof Date ? deal.pass_issued_at.toISOString() : deal.pass_issued_at,
+  qrDataPayload: deal.qr_data_payload,
+  redeemedAt: deal.redeemed_at instanceof Date ? deal.redeemed_at.toISOString() : deal.redeemed_at,
+  refundId: deal.refund_id || null,
+});
+
 export const dealRepo = {
   /**
    * Row-locked transactional two-sided deal confirmation.
@@ -64,18 +83,17 @@ export const dealRepo = {
 
       const chat = chatRes.rows[0];
 
-      // 3. Determine agreed price
+      // 3. Determine agreed price from stored server offer/listing state (never untrusted body)
       const offerRes = await client.query(
-        "SELECT amount FROM offers WHERE chat_id = $1 ORDER BY created_at DESC LIMIT 1",
+        "SELECT amount FROM offers WHERE chat_id = $1 AND status IN ('accepted', 'pending') ORDER BY created_at DESC LIMIT 1",
         [chat.id]
       );
-      const finalAmount = agreedPrice
-        ? Number(agreedPrice)
-        : chat.final_amount
-          ? Number(chat.final_amount)
-          : offerRes.rows[0]?.amount
-            ? Number(offerRes.rows[0].amount)
-            : Number(listing.price);
+      const finalAmount = chat.final_amount
+        ? Number(chat.final_amount)
+        : offerRes.rows[0]?.amount
+          ? Number(offerRes.rows[0].amount)
+          : Number(listing.price);
+      void agreedPrice;
 
       // 4. Lock or create deal row
       let dealRes = await client.query(
@@ -225,9 +243,22 @@ export const dealRepo = {
       );
       const latestOffer = offerRes.rows[0];
 
+      if (
+        listing.reserved_by_chat_id &&
+        listing.reserved_by_chat_id !== chat.id &&
+        listing.reserved_until &&
+        new Date(listing.reserved_until).getTime() > Date.now()
+      ) {
+        throw new RepoError(
+          409,
+          "LISTING_RESERVED",
+          "Another buyer is currently completing checkout for this item. Please retry in a few minutes."
+        );
+      }
+
       let agreedPrice = 0;
-      if (latestOffer && latestOffer.status === "accepted" && Number(chat.final_amount) > 0) {
-        agreedPrice = Number(chat.final_amount);
+      if (latestOffer && latestOffer.status === "accepted" && Number(latestOffer.amount || chat.final_amount) > 0) {
+        agreedPrice = Number(latestOffer.amount || chat.final_amount);
       } else if (buyAtOriginalPrice && Number(listing.price) > 0) {
         agreedPrice = Number(listing.price);
       } else {
@@ -237,6 +268,14 @@ export const dealRepo = {
           "Accept an offer price or pay at the original listed price to proceed."
         );
       }
+
+      await client.query(
+        `UPDATE listings
+         SET reserved_by_chat_id = $1,
+             reserved_until = NOW() + ($2 || ' milliseconds')::interval
+         WHERE id = $3`,
+        [chat.id, String(CHECKOUT_RESERVATION_MS), listing.id]
+      );
 
       await client.query(
         `INSERT INTO deals (chat_id, listing_id, buyer_id, seller_id, agreed_price, payment_status)
@@ -254,6 +293,17 @@ export const dealRepo = {
   },
 
   async attachPaymentOrder({ chatId, razorpayOrderId }) {
+    if (!isUuid(chatId)) {
+      await query(
+        `UPDATE deals d
+         SET razorpay_order_id = $1,
+             payment_status = CASE WHEN payment_status IN ('paid', 'redeemed') THEN payment_status ELSE 'pending_payment' END
+         FROM chats c
+         WHERE d.chat_id = c.id AND c.external_id = $2`,
+        [razorpayOrderId, chatId]
+      );
+      return;
+    }
     await query(
       `UPDATE deals
        SET razorpay_order_id = $1,
@@ -269,7 +319,7 @@ export const dealRepo = {
       res = await query(
         `SELECT d.*, c.buyer_id AS c_buyer, c.seller_id AS c_seller, c.listing_id AS c_listing, c.final_amount
          FROM deals d JOIN chats c ON c.id = d.chat_id
-         WHERE d.chat_id = $1 LIMIT 1`,
+         WHERE ${isUuid(chatId) ? "d.chat_id = $1" : "c.external_id = $1"} LIMIT 1`,
         [chatId]
       );
     } else if (razorpayOrderId) {
@@ -290,19 +340,7 @@ export const dealRepo = {
       throw new RepoError(400, "ORDER_MISMATCH", "Razorpay order ID does not match this deal.");
     }
 
-    const mapped = {
-      buyerId: row.buyer_id,
-      sellerId: row.seller_id,
-      agreedPrice: Number(row.agreed_price),
-      paymentStatus: row.payment_status,
-      razorpayOrderId: row.razorpay_order_id,
-      paidAt: row.paid_at instanceof Date ? row.paid_at.toISOString() : row.paid_at,
-      passCode: row.pass_code,
-      passStatus: row.pass_status,
-      passIssuedAt: row.pass_issued_at instanceof Date ? row.pass_issued_at.toISOString() : row.pass_issued_at,
-      qrDataPayload: row.qr_data_payload,
-      redeemedAt: row.redeemed_at instanceof Date ? row.redeemed_at.toISOString() : row.redeemed_at,
-    };
+    const mapped = mapDealRowFields(row);
 
     return {
       chat: { id: row.chat_id, buyerId: row.c_buyer, sellerId: row.c_seller, listingId: row.c_listing },
@@ -331,13 +369,30 @@ export const dealRepo = {
         }
       }
 
-      const dealRes = chatId
-        ? await client.query("SELECT * FROM deals WHERE chat_id = $1 FOR UPDATE", [chatId])
-        : await client.query("SELECT * FROM deals WHERE razorpay_order_id = $1 FOR UPDATE", [razorpayOrderId]);
-      const deal = dealRes.rows[0];
-      if (!deal) {
+      const lookupRes = chatId
+        ? await client.query(
+            `SELECT d.id, d.listing_id FROM deals d JOIN chats c ON c.id = d.chat_id
+             WHERE ${isUuid(chatId) ? "d.chat_id = $1" : "c.external_id = $1"} LIMIT 1`,
+            [chatId]
+          )
+        : await client.query(
+            "SELECT id, listing_id FROM deals WHERE razorpay_order_id = $1 LIMIT 1",
+            [razorpayOrderId]
+          );
+      const lookupRow = lookupRes.rows[0];
+      if (!lookupRow) {
         throw new RepoError(404, "DEAL_NOT_FOUND", "Deal not found for Razorpay order.");
       }
+
+      // Lock listing row BEFORE deal row (consistent order with confirmDeal & preparePaymentOrder)
+      const listingRes = await client.query(
+        "SELECT * FROM listings WHERE id = $1 FOR UPDATE",
+        [lookupRow.listing_id]
+      );
+      const listingRow = listingRes.rows[0];
+
+      const dealRes = await client.query("SELECT * FROM deals WHERE id = $1 FOR UPDATE", [lookupRow.id]);
+      const deal = dealRes.rows[0];
 
       if (deal.pass_code && (deal.payment_status === "paid" || deal.payment_status === "redeemed")) {
         if (eventId) {
@@ -347,19 +402,7 @@ export const dealRepo = {
             [eventId, deal.id]
           );
         }
-        const existingMapped = {
-          buyerId: deal.buyer_id,
-          sellerId: deal.seller_id,
-          agreedPrice: Number(deal.agreed_price),
-          paymentStatus: deal.payment_status,
-          razorpayOrderId: deal.razorpay_order_id,
-          paidAt: deal.paid_at instanceof Date ? deal.paid_at.toISOString() : deal.paid_at,
-          passCode: deal.pass_code,
-          passStatus: deal.pass_status,
-          passIssuedAt: deal.pass_issued_at instanceof Date ? deal.pass_issued_at.toISOString() : deal.pass_issued_at,
-          qrDataPayload: deal.qr_data_payload,
-          redeemedAt: deal.redeemed_at instanceof Date ? deal.redeemed_at.toISOString() : deal.redeemed_at,
-        };
+        const existingMapped = mapDealRowFields(deal);
         return {
           duplicate: Boolean(eventId),
           alreadyPaid: true,
@@ -369,6 +412,77 @@ export const dealRepo = {
           buyerDeal: sanitizeDealForUser(existingMapped, deal.buyer_id),
           sellerDeal: sanitizeDealForUser(existingMapped, deal.seller_id),
           message: null,
+        };
+      }
+
+      if (listingRow && (listingRow.status === "Sold" || listingRow.status === "Rented Out")) {
+        if (listingRow.reserved_by_chat_id === deal.chat_id) {
+          await client.query(
+            "UPDATE listings SET reserved_by_chat_id = NULL, reserved_until = NULL WHERE id = $1",
+            [listingRow.id]
+          );
+        }
+        const conflictReason = "Listing was already sold to another buyer.";
+        await client.query(
+          `UPDATE deals
+           SET payment_status = 'refund_required',
+               razorpay_order_id = COALESCE($1, razorpay_order_id),
+               razorpay_payment_id = $2,
+               refund_reason = $3
+           WHERE id = $4`,
+          [razorpayOrderId, paymentId || "", conflictReason, deal.id]
+        );
+        const nowIso = new Date().toISOString();
+        const conflictText =
+          "⚠️ This listing was purchased by another buyer moments earlier. An automatic refund is being processed for your payment.";
+        const conflictMsgRes = await client.query(
+          `INSERT INTO messages (chat_id, sender_id, is_system, type, text, status)
+           VALUES ($1, NULL, TRUE, 'system', $2, 'sent')
+           RETURNING *`,
+          [deal.chat_id, conflictText]
+        );
+        if (eventId) {
+          await client.query(
+            `INSERT INTO razorpay_webhook_events (event_id, event_type, deal_id)
+             VALUES ($1, 'payment.captured', $2) ON CONFLICT (event_id) DO NOTHING`,
+            [eventId, deal.id]
+          );
+        }
+        const conflictMapped = {
+          ...mapDealRowFields(deal),
+          paymentStatus: "refund_required",
+          razorpayOrderId: razorpayOrderId || deal.razorpay_order_id,
+        };
+        const msgRow = conflictMsgRes.rows[0];
+        return {
+          conflictAlreadySold: true,
+          duplicate: false,
+          alreadyPaid: false,
+          chatId: deal.chat_id,
+          buyerId: deal.buyer_id,
+          sellerId: deal.seller_id,
+          agreedPrice: Number(deal.agreed_price),
+          paymentId: paymentId || deal.razorpay_payment_id || "",
+          listing: {
+            id: listingRow.id,
+            userId: listingRow.user_id,
+            type: listingRow.type,
+            title: listingRow.title,
+            price: Number(listingRow.price),
+            status: listingRow.status,
+          },
+          listingStatus: listingRow.status,
+          buyerDeal: sanitizeDealForUser(conflictMapped, deal.buyer_id),
+          sellerDeal: sanitizeDealForUser(conflictMapped, deal.seller_id),
+          message: {
+            id: msgRow.id,
+            senderId: "system",
+            type: "system",
+            text: msgRow.text,
+            status: msgRow.status,
+            readAt: null,
+            timestamp: msgRow.created_at instanceof Date ? msgRow.created_at.toISOString() : nowIso,
+          },
         };
       }
 
@@ -393,18 +507,13 @@ export const dealRepo = {
       );
 
       const agreedPrice = Number(deal.agreed_price);
-      const listingRes = await client.query(
-        "SELECT * FROM listings WHERE id = $1 FOR UPDATE",
-        [deal.listing_id]
-      );
-      const listingRow = listingRes.rows[0];
       const nextListingStatus = listingRow?.type === "Rent" ? "Rented Out" : "Sold";
 
       if (listingRow) {
-        await client.query("UPDATE listings SET status = $1 WHERE id = $2", [
-          nextListingStatus,
-          listingRow.id,
-        ]);
+        await client.query(
+          "UPDATE listings SET status = $1, reserved_by_chat_id = NULL, reserved_until = NULL WHERE id = $2",
+          [nextListingStatus, listingRow.id]
+        );
       }
 
       const buyerRes = await client.query("SELECT name FROM users WHERE id = $1 LIMIT 1", [deal.buyer_id]);
@@ -484,7 +593,7 @@ export const dealRepo = {
   },
 
   async redeemDealPass({ chatId, sellerId, passCode }) {
-    return withTransaction(async (client) => {
+    const outcome = await withTransaction(async (client) => {
       const chatRes = await client.query(
         `SELECT * FROM chats WHERE ${isUuid(chatId) ? "id = $1" : "external_id = $1"} FOR UPDATE`,
         [chatId]
@@ -510,13 +619,42 @@ export const dealRepo = {
       if (deal.pass_status === "redeemed" || deal.payment_status === "redeemed") {
         throw new RepoError(400, "PASS_ALREADY_REDEEMED", "This deal handover pass has already been redeemed and cannot be reused.");
       }
+      if (deal.redeem_locked_until && new Date(deal.redeem_locked_until).getTime() > Date.now()) {
+        throw new RepoError(
+          429,
+          "REDEEM_LOCKED",
+          "Too many incorrect handover pass attempts. Redemption is locked for 1 hour."
+        );
+      }
 
       const extracted = extractDealPassCode(passCode);
       const submittedHash = hashPickupCode(extracted);
       const storedBuf = Buffer.from(deal.pass_code_hash, "utf8");
       const submittedBuf = Buffer.from(submittedHash, "utf8");
       if (!submittedHash || storedBuf.length !== submittedBuf.length || !crypto.timingSafeEqual(storedBuf, submittedBuf)) {
-        throw new RepoError(400, "INVALID_PASS_CODE", "Invalid handover pass code. Check with the buyer.");
+        const failed = Number(deal.failed_redeem_attempts || 0) + 1;
+        const locked = failed >= MAX_FAILED_REDEEM_ATTEMPTS;
+        await client.query(
+          `UPDATE deals
+           SET failed_redeem_attempts = $1,
+               redeem_locked_until = CASE WHEN $2 THEN NOW() + ($3 || ' milliseconds')::interval ELSE redeem_locked_until END
+           WHERE id = $4`,
+          [failed, locked, String(REDEEM_LOCK_MS), deal.id]
+        );
+        // Return error so transaction commits the failed attempt counter
+        return {
+          error: locked
+            ? {
+                status: 429,
+                code: "REDEEM_LOCKED",
+                message: "5 incorrect pass attempts reached. Handover pass redemption is locked for 1 hour.",
+              }
+            : {
+                status: 400,
+                code: "INVALID_PASS_CODE",
+                message: "Invalid handover pass code. Check with the buyer.",
+              },
+        };
       }
 
       const nowIso = new Date().toISOString();
@@ -529,6 +667,8 @@ export const dealRepo = {
              payment_status = 'redeemed',
              redeemed_at = NOW(),
              redeemed_by = $1,
+             failed_redeem_attempts = 0,
+             redeem_locked_until = NULL,
              buyer_confirmed = TRUE,
              seller_confirmed = TRUE,
              completed_at = COALESCE(completed_at, NOW())
@@ -536,7 +676,10 @@ export const dealRepo = {
         [sellerId, deal.id]
       );
 
-      await client.query("UPDATE listings SET status = $1 WHERE id = $2", [nextStatus, listing.id]);
+      await client.query(
+        "UPDATE listings SET status = $1, reserved_by_chat_id = NULL, reserved_until = NULL WHERE id = $2",
+        [nextStatus, listing.id]
+      );
 
       if (!wasCompleted) {
         await client.query(
@@ -601,5 +744,76 @@ export const dealRepo = {
         sellerDeal: sanitizeDealForUser(updatedMapped, chat.seller_id),
       };
     });
+
+    if (outcome?.error) {
+      throw new RepoError(outcome.error.status, outcome.error.code, outcome.error.message);
+    }
+    return outcome;
+  },
+
+  async markDealRefundOutcome({ chatId, refunded, refundId = null, reason = "" }) {
+    return withTransaction(async (client) => {
+      const nextStatus = refunded ? "refunded" : "refund_required";
+      const upd = await client.query(
+        `UPDATE deals
+         SET payment_status = $1,
+             refund_id = COALESCE($2, refund_id),
+             refund_reason = COALESCE(NULLIF($3, ''), refund_reason)
+         WHERE ${isUuid(chatId) ? "chat_id = $4" : "chat_id = (SELECT id FROM chats WHERE external_id = $4 LIMIT 1)"}
+         RETURNING *`,
+        [nextStatus, refundId, reason, chatId]
+      );
+      const deal = upd.rows[0];
+      if (!deal) return null;
+
+      let message = null;
+      if (refunded) {
+        const msgRes = await client.query(
+          `INSERT INTO messages (chat_id, sender_id, is_system, type, text, status)
+           VALUES ($1, NULL, TRUE, 'system', $2, 'sent')
+           RETURNING *`,
+          [
+            deal.chat_id,
+            `💸 Automatic Razorpay refund issued${refundId ? ` (${refundId})` : ""}. Funds typically reflect within 5–7 business days.`,
+          ]
+        );
+        const r = msgRes.rows[0];
+        message = {
+          id: r.id,
+          senderId: "system",
+          type: "system",
+          text: r.text,
+          status: r.status,
+          readAt: null,
+          timestamp: r.created_at instanceof Date ? r.created_at.toISOString() : new Date().toISOString(),
+        };
+      }
+
+      const mapped = mapDealRowFields(deal);
+      return {
+        buyerDeal: sanitizeDealForUser(mapped, deal.buyer_id),
+        sellerDeal: sanitizeDealForUser(mapped, deal.seller_id),
+        message,
+      };
+    });
+  },
+
+  async releaseReservation({ chatId = null, razorpayOrderId = null }) {
+    if (chatId && isUuid(chatId)) {
+      await query(
+        "UPDATE listings SET reserved_by_chat_id = NULL, reserved_until = NULL WHERE reserved_by_chat_id = $1",
+        [chatId]
+      );
+      return;
+    }
+    if (razorpayOrderId) {
+      await query(
+        `UPDATE listings l
+         SET reserved_by_chat_id = NULL, reserved_until = NULL
+         FROM deals d
+         WHERE d.razorpay_order_id = $1 AND l.reserved_by_chat_id = d.chat_id`,
+        [razorpayOrderId]
+      );
+    }
   },
 };

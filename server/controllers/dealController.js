@@ -57,6 +57,74 @@ const emitDealPassIssued = (settled) => {
 
 export const settleVerifiedDealAndBroadcast = async (settleArgs) => {
   const settled = await dealRepo.settleDealPayment(settleArgs);
+
+  if (settled?.conflictAlreadySold) {
+    const io = getIO();
+    if (io && settled.message && settled.chatId) {
+      io.to(`chat_${settled.chatId}`).emit("new_message", {
+        chatId: settled.chatId,
+        message: settled.message,
+        updatedAt: settled.message.timestamp,
+      });
+    }
+
+    let refunded = false;
+    let refundId = null;
+    if (settled.paymentId) {
+      try {
+        const refundRes = await razorpayService.refundPayment(settled.paymentId, {
+          amountInPaise: Math.round(Number(settled.agreedPrice || 0) * 100),
+          notes: {
+            kind: "p2p_deal_conflict",
+            chatId: settled.chatId,
+            listingId: settled.listing?.id || "",
+          },
+        });
+        refunded = true;
+        refundId = refundRes?.id || null;
+      } catch (refundErr) {
+        console.error(
+          "CRITICAL: Automatic conflict refund failed:",
+          settled.chatId,
+          settled.paymentId,
+          refundErr?.message || refundErr
+        );
+      }
+    }
+
+    const updatedOutcome = await dealRepo.markDealRefundOutcome({
+      chatId: settled.chatId,
+      refunded,
+      refundId,
+      reason: refunded
+        ? "Item sold to another buyer; Razorpay refund issued automatically."
+        : "Item sold to another buyer; automatic refund failed and requires manual ops review.",
+    });
+
+    if (io && settled.buyerId) {
+      io.to(`user_${settled.buyerId}`).emit("deal_refund_updated", {
+        chatId: settled.chatId,
+        deal: updatedOutcome?.buyerDeal || settled.buyerDeal,
+        refundStatus: refunded ? "refunded" : "refund_required",
+      });
+      if (updatedOutcome?.message) {
+        io.to(`chat_${settled.chatId}`).emit("new_message", {
+          chatId: settled.chatId,
+          message: updatedOutcome.message,
+          updatedAt: updatedOutcome.message.timestamp,
+        });
+      }
+    }
+
+    return {
+      ...settled,
+      refunded,
+      refundId,
+      buyerDeal: updatedOutcome?.buyerDeal || settled.buyerDeal,
+      sellerDeal: updatedOutcome?.sellerDeal || settled.sellerDeal,
+    };
+  }
+
   emitDealPassIssued(settled);
   return settled;
 };
@@ -193,6 +261,20 @@ export const verifyDealPayment = async (req, res) => {
       note: "Razorpay signature + payments.fetch verified",
     });
 
+    if (settled.conflictAlreadySold) {
+      return res.status(409).json({
+        error: {
+          code: "LISTING_ALREADY_SOLD",
+          message: settled.refunded
+            ? "This item was just sold to another buyer. Your payment has been automatically refunded."
+            : "This item was just sold to another buyer. Refund is pending; contact support with your payment ID.",
+        },
+        refundStatus: settled.refunded ? "refunded" : "refund_required",
+        refundId: settled.refundId || null,
+        deal: settled.buyerDeal,
+      });
+    }
+
     return res.json({
       success: true,
       alreadyPaid: Boolean(settled.alreadyPaid),
@@ -211,6 +293,15 @@ export const verifyDealPayment = async (req, res) => {
 
 // Idempotent Razorpay Webhook handler (raw body HMAC verified) for P2P deals
 export const handleDealWebhookEvent = async ({ eventType, paymentEntity, orderEntity, eventId }) => {
+  if (eventType === "payment.failed") {
+    const failedOrderId = paymentEntity?.order_id || orderEntity?.id || null;
+    if (failedOrderId) {
+      await dealRepo.releaseReservation({ razorpayOrderId: failedOrderId });
+      return { handled: true, ignored: true };
+    }
+    return { handled: false, ignored: true };
+  }
+
   if (eventType !== "payment.captured" && eventType !== "order.paid") {
     return { handled: false, ignored: true };
   }
@@ -223,11 +314,14 @@ export const handleDealWebhookEvent = async ({ eventType, paymentEntity, orderEn
   if (!target) return { handled: false, notFound: true };
 
   if (eventType === "payment.captured" && paymentEntity) {
-    if (
-      paymentEntity.status &&
-      paymentEntity.status !== "captured"
-    ) {
+    if (paymentEntity.status && paymentEntity.status !== "captured") {
       return { handled: true, ignored: true };
+    }
+    if (paymentEntity.currency && paymentEntity.currency !== "INR") {
+      throw Object.assign(new Error("Webhook payment currency mismatch."), {
+        status: 400,
+        code: "WEBHOOK_CURRENCY_MISMATCH",
+      });
     }
     const expectedPaise = Math.round(target.agreedPrice * 100);
     if (paymentEntity.amount !== undefined && Number(paymentEntity.amount) !== expectedPaise) {
@@ -272,7 +366,12 @@ export const dealRazorpayWebhook = async (req, res) => {
       return sendError(res, 400, "INVALID_WEBHOOK_SIGNATURE", "Invalid webhook signature.");
     }
 
-    const payload = JSON.parse(rawBody.toString("utf8"));
+    let payload;
+    try {
+      payload = JSON.parse(rawBody.toString("utf8"));
+    } catch {
+      return sendError(res, 400, "INVALID_WEBHOOK_PAYLOAD", "Invalid webhook JSON payload.");
+    }
     const eventType = payload?.event || "";
     const paymentEntity = payload?.payload?.payment?.entity;
     const orderEntity = payload?.payload?.order?.entity;

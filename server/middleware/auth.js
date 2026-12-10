@@ -50,6 +50,10 @@ export const verifyJwtToken = async (token) => {
       ? decoded.role
       : "student";
 
+  const tokenVersion = Number(dbUser?.tokenVersion || 0);
+  const claimVersion = Number(decoded.tv || 0);
+  const isVersionRevoked = Boolean(dbUser && claimVersion !== tokenVersion);
+
   return {
     id: dbUser?.id || decoded.id,
     email: dbUser?.email || decoded.email || "",
@@ -57,6 +61,7 @@ export const verifyJwtToken = async (token) => {
     exists: Boolean(dbUser),
     isBanned: Boolean(dbUser?.isBanned),
     bannedReason: dbUser?.bannedReason || null,
+    isVersionRevoked,
   };
 };
 
@@ -100,6 +105,14 @@ export const authenticateJWT = async (req, res, next) => {
         authUser.bannedReason || "Your account has been suspended by campus safety moderation."
       );
     }
+    if (authUser.isVersionRevoked) {
+      return sendError(
+        res,
+        401,
+        "SESSION_REVOKED",
+        "Your session is no longer valid. Please sign in again."
+      );
+    }
     req.user = { id: authUser.id, email: authUser.email, role: authUser.role };
     return next();
   } catch {
@@ -112,7 +125,7 @@ export const optionalJWT = async (req, _res, next) => {
   if (!token) return next();
   try {
     const authUser = await verifyJwtToken(token);
-    if (authUser.exists && !authUser.isBanned) {
+    if (authUser.exists && !authUser.isBanned && !authUser.isVersionRevoked) {
       req.user = { id: authUser.id, email: authUser.email, role: authUser.role };
     }
   } catch {

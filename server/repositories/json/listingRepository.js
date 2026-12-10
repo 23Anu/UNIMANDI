@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { listings, users, saveDB } from "../../data/store.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
 
@@ -59,6 +60,7 @@ export const listingRepo = {
     search,
     userBranch,
     userYear,
+    userId,
     excludedUserIds = [],
     includeOwnUserId = null,
     includeModerated = false,
@@ -69,6 +71,7 @@ export const listingRepo = {
     const sellerMap = new Map(users.map((u) => [u.id, u]));
 
     let filtered = listings.filter((l) => {
+      if (userId && l.userId !== userId) return false;
       if (blockedSet.has(l.userId)) return false;
       const seller = sellerMap.get(l.userId);
       if (!includeModerated) {
@@ -140,7 +143,7 @@ export const listingRepo = {
     }
 
     const enriched = filtered.map((listing) => {
-      const seller = users.find((u) => u.id === listing.userId);
+      const seller = sellerMap.get(listing.userId);
       let relevanceScore = 0;
       if (
         userBranch &&
@@ -228,7 +231,7 @@ export const listingRepo = {
   async create(data) {
     const now = Date.now();
     const newListing = {
-      id: `item_${now}`,
+      id: data.id || `item_${now}_${crypto.randomBytes(3).toString("hex")}`,
       campusId: data.campusId || process.env.DEFAULT_CAMPUS_SLUG || "nit-pune",
       userId: data.userId,
       type: data.type,

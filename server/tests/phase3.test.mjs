@@ -161,7 +161,7 @@ try {
   const finalizedOrder = validRes._out.body.order;
   assert.equal(finalizedOrder.status, "ready");
   assert.equal(finalizedOrder.paymentStatus, "paid");
-  assert.match(finalizedOrder.pickupCode, /^UM-[0-9A-F]{8}$/);
+  assert.match(finalizedOrder.pickupCode, /^UM-[0-9A-F]{8,16}$/);
   assert.equal(finalizedOrder.statusHistory.length, 3); // pending_payment -> paid -> ready
 
   productsNow = await storeRepo.listProducts({});
@@ -291,7 +291,7 @@ try {
   );
   assert.equal(confirmRes._out.statusCode, 200);
   assert.equal(confirmRes._out.body.order.status, "ready");
-  assert.match(confirmRes._out.body.order.pickupCode, /^UM-[0-9A-F]{8}$/);
+  assert.match(confirmRes._out.body.order.pickupCode, /^UM-[0-9A-F]{8,16}$/);
   productsNow = await storeRepo.listProducts({});
   assert.equal(productsNow.find((p) => p.id === prod.id).stockCount, 3);
 

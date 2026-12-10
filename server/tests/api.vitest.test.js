@@ -12,8 +12,10 @@ const DB_FILE = path.join(__dirname, "../data/campus_db.json");
 const originalSnapshot = fs.existsSync(DB_FILE) ? fs.readFileSync(DB_FILE, "utf-8") : null;
 
 let app;
+let httpServer;
 let userRepo;
 let listingRepo;
+let dealRepo;
 let storeRepo;
 let razorpayService;
 
@@ -48,10 +50,12 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
 
     const serverMod = await import("../server.js");
     app = serverMod.app;
+    httpServer = serverMod.httpServer;
 
     const repoMod = await import("../repositories/index.js");
     userRepo = repoMod.userRepo;
     listingRepo = repoMod.listingRepo;
+    dealRepo = repoMod.dealRepo;
     storeRepo = repoMod.storeRepo;
     razorpayService = (await import("../services/razorpayService.js")).razorpayService;
 
@@ -375,14 +379,20 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
     expect(okLogin.status).toBe(200);
     expect(okLogin.body.user.passwordHash).toBeUndefined();
 
-    // Merchant changes passcode using authenticated cookie/token
-    const merchantToken = signToken(okLogin.body.user);
+    // Merchant changes passcode using authenticated cookie from store-login
+    const merchantCookies = okLogin.headers["set-cookie"] || [];
     const updatedPass = "MerchantChangedPass_2026!";
     const changeRes = await request(app)
       .post("/api/auth/store-change-passcode")
-      .set("Authorization", `Bearer ${merchantToken}`)
+      .set("Cookie", merchantCookies)
       .send({ currentPasscode: resetPass, newPasscode: updatedPass });
     expect(changeRes.status).toBe(200);
+
+    // Pre-change cookie is immediately revoked by tokenVersion increment
+    const staleRes = await request(app)
+      .get("/api/auth/me")
+      .set("Cookie", merchantCookies);
+    expect(staleRes.status).toBe(401);
 
     const newLogin = await request(app)
       .post("/api/auth/store-login")
@@ -640,5 +650,328 @@ describe("UniMandi HTTP API Integration Suite (Vitest + Supertest)", () => {
     expect(verifyRes.body.listingStatus).toBe("Sold");
     expect(verifyRes.body.listing.status).toBe("Sold");
     expect(verifyRes.body.deal.pass.passCode).toMatch(/^UM-[A-F0-9]+$/);
+
+    // Seller calling POST /api/chats on their own paid listing must NEVER see buyer passCode or qrDataPayload
+    const sellerInquiryRes = await request(app)
+      .post("/api/chats")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ listingId: instantListingId });
+    expect(sellerInquiryRes.status).toBe(200);
+    expect(sellerInquiryRes.body.chat.deal?.pass?.hasPass).toBe(true);
+    expect(sellerInquiryRes.body.chat.deal?.pass?.passCode).toBeUndefined();
+    expect(sellerInquiryRes.body.chat.deal?.pass?.qrDataPayload).toBeUndefined();
+
+    // New offer cannot be submitted after verified payment
+    const postPayOffer = await request(app)
+      .post(`/api/chats/${instantChatId}/offer`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ amount: 500 });
+    expect([400, 409]).toContain(postPayOffer.status);
+  });
+
+  it("enforces security hardening: CSRF origin guard, API 404, no-store auth, upload/URL checks, webhook/refund integrity, and pass sanitization", async () => {
+    // 1. Unknown /api/* returns JSON 404 (not SPA HTML) & /api/auth/me sets Cache-Control: no-store
+    const notFoundRes = await request(app).get("/api/nonexistent-security-check");
+    expect(notFoundRes.status).toBe(404);
+    expect(notFoundRes.body.error.code).toBe("NOT_FOUND");
+
+    const meRes = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${aliceToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.headers["cache-control"]).toContain("no-store");
+
+    // 2. CSRF checks on cookie-authenticated mutations
+    const evilOriginRes = await request(app)
+      .post("/api/wishlist")
+      .set("Origin", "https://evil-attacker.example")
+      .set("Cookie", [`unimandi_token=${aliceToken}`])
+      .send({ listingId });
+    expect(evilOriginRes.status).toBe(403);
+    expect(["CSRF_FORBIDDEN", "CORS_FORBIDDEN"]).toContain(evilOriginRes.body.error.code);
+
+    const evilRefererRes = await request(app)
+      .post("/api/wishlist")
+      .set("Referer", "https://evil-attacker.example/attack.html")
+      .set("Cookie", [`unimandi_token=${aliceToken}`])
+      .send({ listingId });
+    expect(evilRefererRes.status).toBe(403);
+    expect(evilRefererRes.body.error.code).toBe("CSRF_FORBIDDEN");
+
+    const formCsrfRes = await request(app)
+      .post("/api/wishlist")
+      .set("Cookie", [`unimandi_token=${aliceToken}`])
+      .set("Content-Type", "application/x-www-form-urlencoded")
+      .send("listingId=item_1");
+    expect(formCsrfRes.status).toBe(403);
+    expect(formCsrfRes.body.error.code).toBe("CSRF_FORBIDDEN");
+
+    // 3. Reject javascript: image URLs on store products & spoofed magic bytes on upload
+    const badProductRes = await request(app)
+      .post("/api/store/products")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "Bad Image Product",
+        category: "Stationery",
+        price: 50,
+        image: "javascript:alert(1)",
+      });
+    expect(badProductRes.status).toBe(400);
+
+    const badUploadRes = await request(app)
+      .post("/api/upload/single")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .attach("image", Buffer.from("<script>alert(1)</script>"), {
+        filename: "fake.png",
+        contentType: "image/png",
+      });
+    expect(badUploadRes.status).toBe(400);
+    expect(badUploadRes.body.error.code).toBe("INVALID_IMAGE_MAGIC_BYTES");
+
+    // 4. Store webhook rejects mismatched amount; failed Razorpay refund fails closed
+    const prod = await storeRepo.createProduct({
+      name: `SecAudit Product ${Date.now()}`,
+      category: "Stationery",
+      price: 250,
+      stockCount: 5,
+    });
+    const ord = await storeRepo.createPendingOrder({
+      studentId: alice.id,
+      studentName: alice.name,
+      items: [{ productId: prod.id, name: prod.name, price: 250, quantity: 1 }],
+      totalAmount: 250,
+      paymentMethod: "Razorpay",
+    });
+    const secOrderId = `order_sec_${Date.now()}`;
+    await storeRepo.attachRazorpayOrderId(ord.id, secOrderId);
+
+    const badAmtBody = JSON.stringify({
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: `pay_bad_${Date.now()}`,
+            order_id: secOrderId,
+            amount: 100,
+            currency: "INR",
+            status: "captured",
+          },
+        },
+      },
+    });
+    const badAmtSig = crypto
+      .createHmac("sha256", RZP_WEBHOOK_SECRET)
+      .update(badAmtBody)
+      .digest("hex");
+    const badAmtWh = await request(app)
+      .post("/api/store/webhook/razorpay")
+      .set("Content-Type", "application/json")
+      .set("x-razorpay-signature", badAmtSig)
+      .send(badAmtBody);
+    expect(badAmtWh.status).toBe(400);
+    expect(badAmtWh.body.error.code).toBe("WEBHOOK_AMOUNT_MISMATCH");
+
+    // Finalize order, then simulate Razorpay refund API failure -> order must NOT mark refunded
+    const paidRes = await storeRepo.finalizePaidOrder({
+      orderId: ord.id,
+      razorpayOrderId: secOrderId,
+      paymentId: `pay_ok_${Date.now()}`,
+    });
+    expect(paidRes.order.status).toBe("ready");
+
+    const clientSpy = vi.spyOn(razorpayService, "getClient").mockReturnValueOnce({
+      payments: {
+        refund: vi.fn().mockRejectedValueOnce(new Error("Gateway timeout")),
+      },
+    });
+    const failedRefund = await request(app)
+      .patch(`/api/store/orders/${ord.id}/cancel`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ refund: true, reason: "Customer cancel" });
+    clientSpy.mockRestore();
+    expect(failedRefund.status).toBe(502);
+    expect(failedRefund.body.error.code).toBe("REFUND_FAILED");
+    const untouchedOrder = await storeRepo.findOrderById(ord.id);
+    expect(untouchedOrder.status).toBe("ready");
+
+    // 6. Store-login strict rate limiter blocks brute force (>= 6 attempts in 15 min)
+    let hitRateLimit = false;
+    for (let i = 0; i < 8; i++) {
+      const attempt = await request(app)
+        .post("/api/auth/store-login")
+        .send({ passcode: `wrong_guess_${i}` });
+      if (attempt.status === 429) {
+        hitRateLimit = true;
+        break;
+      }
+    }
+    expect(hitRateLimit).toBe(true);
+  });
+
+  it("enforces double-sale reservation + conflict auto-refund, WebSocket origin guard, pass lockout (64-bit), and avatar host allowlist", async () => {
+    // 1. Avatar URL allowlist: reject external tracking hosts and http://; allow Google/HTTPS
+    const badHostAvatar = await request(app)
+      .put(`/api/users/${alice.id}`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ avatar: "https://evil-tracker.example/pixel.png" });
+    expect(badHostAvatar.status).toBe(400);
+
+    const httpAvatar = await request(app)
+      .put(`/api/users/${alice.id}`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ avatar: "http://lh3.googleusercontent.com/a/insecure" });
+    expect(httpAvatar.status).toBe(400);
+
+    const okAvatar = await request(app)
+      .put(`/api/users/${alice.id}`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ avatar: "https://lh3.googleusercontent.com/a/trusted-avatar" });
+    expect(okAvatar.status).toBe(200);
+
+    // 2. Reject multipart/form-data cookie CSRF on non-upload route + reject untrusted WebSocket Origin
+    const multipartCsrf = await request(app)
+      .post("/api/wishlist")
+      .set("Cookie", [`unimandi_token=${aliceToken}`])
+      .field("listingId", "item_1");
+    expect(multipartCsrf.status).toBe(403);
+    expect(multipartCsrf.body.error.code).toBe("CSRF_FORBIDDEN");
+
+    const wsEvilOrigin = await request(httpServer)
+      .get("/socket.io/?EIO=4&transport=polling")
+      .set("Origin", "https://evil-ws.example");
+    expect(wsEvilOrigin.status).toBeGreaterThanOrEqual(400);
+    expect(wsEvilOrigin.status).toBeLessThan(500);
+
+    // 3. Double-sale prevention: checkout reservation + concurrent pre-created order conflict auto-refund
+    const racePost = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({
+        title: "Limited Scientific Calculator FX-991EX",
+        category: "Electronics",
+        type: "Sell",
+        price: 900,
+        condition: "Like New",
+      });
+    expect(racePost.status).toBe(201);
+    const raceListingId = racePost.body.listing.id;
+
+    const bobChatRes = await request(app)
+      .post("/api/chats")
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ listingId: raceListingId });
+    const charlieChatRes = await request(app)
+      .post("/api/chats")
+      .set("Authorization", `Bearer ${charlieToken}`)
+      .send({ listingId: raceListingId });
+    expect(bobChatRes.status).toBe(200);
+    expect(charlieChatRes.status).toBe(200);
+    const bobChatId = bobChatRes.body.chat.id;
+    const charlieChatId = charlieChatRes.body.chat.id;
+
+    // Buyer B (Bob) starts checkout -> reserves listing for 5 min
+    const bobOrderId = `order_bob_race_${Date.now()}`;
+    const bobOrderSpy = vi.spyOn(razorpayService, "createOrder").mockResolvedValueOnce({
+      keyId: "rzp_test_vitest",
+      order: { id: bobOrderId, amount: 90000, currency: "INR" },
+    });
+    const bobInit = await request(app)
+      .post(`/api/deals/${bobChatId}/create-payment-order`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ buyAtOriginalPrice: true });
+    bobOrderSpy.mockRestore();
+    expect(bobInit.status).toBe(200);
+
+    // Buyer C (Charlie) tries to open checkout while Bob's reservation is active -> 409 LISTING_RESERVED
+    const charlieBlocked = await request(app)
+      .post(`/api/deals/${charlieChatId}/create-payment-order`)
+      .set("Authorization", `Bearer ${charlieToken}`)
+      .send({ buyAtOriginalPrice: true });
+    expect(charlieBlocked.status).toBe(409);
+    expect(charlieBlocked.body.error.code).toBe("LISTING_RESERVED");
+
+    // Simulate Charlie already holding a pre-existing Razorpay order before reservation
+    const charlieOrderId = `order_charlie_race_${Date.now()}`;
+    await dealRepo.attachPaymentOrder({
+      chatId: charlieChatId,
+      razorpayOrderId: charlieOrderId,
+      agreedPrice: 900,
+    });
+
+    // Bob pays first -> succeeds, gets 64-bit pass (UM-16HEX), listing becomes Sold
+    const bobPayId = `pay_bob_race_${Date.now()}`;
+    const bobSig = crypto
+      .createHmac("sha256", RZP_KEY_SECRET)
+      .update(`${bobOrderId}|${bobPayId}`)
+      .digest("hex");
+    const bobFetch = vi.spyOn(razorpayService, "fetchPayment").mockResolvedValueOnce({
+      id: bobPayId,
+      order_id: bobOrderId,
+      amount: 90000,
+      currency: "INR",
+      status: "captured",
+    });
+    const bobVerify = await request(app)
+      .post(`/api/deals/${bobChatId}/verify-payment`)
+      .set("Authorization", `Bearer ${bobToken}`)
+      .send({ razorpayOrderId: bobOrderId, razorpayPaymentId: bobPayId, razorpaySignature: bobSig });
+    bobFetch.mockRestore();
+    expect(bobVerify.status).toBe(200);
+    expect(bobVerify.body.listingStatus).toBe("Sold");
+    expect(bobVerify.body.deal.pass.passCode).toMatch(/^UM-[A-F0-9]{16}$/);
+    const bobValidPassCode = bobVerify.body.deal.pass.passCode;
+
+    // Charlie pays second -> MUST NOT get a pass, gets 409 LISTING_ALREADY_SOLD, triggers automatic refund
+    const charliePayId = `pay_charlie_race_${Date.now()}`;
+    const charlieSig = crypto
+      .createHmac("sha256", RZP_KEY_SECRET)
+      .update(`${charlieOrderId}|${charliePayId}`)
+      .digest("hex");
+    const charlieFetch = vi.spyOn(razorpayService, "fetchPayment").mockResolvedValueOnce({
+      id: charliePayId,
+      order_id: charlieOrderId,
+      amount: 90000,
+      currency: "INR",
+      status: "captured",
+    });
+    const refundSpy = vi.spyOn(razorpayService, "refundPayment").mockResolvedValueOnce({
+      id: `rfnd_race_${Date.now()}`,
+    });
+    const charlieVerify = await request(app)
+      .post(`/api/deals/${charlieChatId}/verify-payment`)
+      .set("Authorization", `Bearer ${charlieToken}`)
+      .send({
+        razorpayOrderId: charlieOrderId,
+        razorpayPaymentId: charliePayId,
+        razorpaySignature: charlieSig,
+      });
+    charlieFetch.mockRestore();
+    expect(refundSpy).toHaveBeenCalledWith(charliePayId, expect.objectContaining({ amountInPaise: 90000 }));
+    refundSpy.mockRestore();
+    expect(charlieVerify.status).toBe(409);
+    expect(charlieVerify.body.error.code).toBe("LISTING_ALREADY_SOLD");
+    expect(charlieVerify.body.refundStatus).toBe("refunded");
+    expect(charlieVerify.body.deal.pass).toBeNull();
+
+    // 4. Seller 5 wrong handover pass attempts -> locked for 1 hour (429 REDEEM_LOCKED)
+    for (let i = 0; i < 4; i++) {
+      const badTry = await request(app)
+        .post(`/api/deals/${bobChatId}/redeem`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .send({ passCode: `UM-000000000000000${i}` });
+      expect(badTry.status).toBe(400);
+    }
+    const fifthTry = await request(app)
+      .post(`/api/deals/${bobChatId}/redeem`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ passCode: "UM-0000000000000009" });
+    expect(fifthTry.status).toBe(429);
+    expect(fifthTry.body.error.code).toBe("REDEEM_LOCKED");
+
+    const lockedValidTry = await request(app)
+      .post(`/api/deals/${bobChatId}/redeem`)
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({ passCode: bobValidPassCode });
+    expect(lockedValidTry.status).toBe(429);
   });
 });

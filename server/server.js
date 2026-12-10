@@ -10,12 +10,12 @@ import * as Sentry from "@sentry/node";
 import { fileURLToPath } from "url";
 
 import { validateEnv, getCorsOrigins } from "./config/env.js";
-import { connectDB } from "./config/db.js";
 import { pingPostgres, isPostgresConfigured } from "./config/pg.js";
 import { isSupabaseConfigured } from "./config/supabase.js";
 import { getActiveDriver } from "./repositories/index.js";
 import { initSocket } from "./socket.js";
 import { globalIpLimiter, authIpLimiter } from "./middleware/rateLimiters.js";
+import { createCsrfOriginMiddleware } from "./middleware/csrf.js";
 import { sendError } from "./utils/errors.js";
 import { logger } from "./utils/logger.js";
 
@@ -78,8 +78,7 @@ app.use(
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: [
           "'self'",
-          "ws:",
-          "wss:",
+          ...(process.env.NODE_ENV === "production" ? ["wss:"] : ["ws:", "wss:"]),
           "https://accounts.google.com",
           "https://oauth2.googleapis.com",
           "https://api.razorpay.com",
@@ -129,7 +128,9 @@ app.post(
 
 // Request Body Size Limits (images upload via multipart /api/upload to object storage)
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+// Defense-in-depth CSRF Origin/Content-Type check for cookie-authenticated mutations
+app.use("/api", createCsrfOriginMiddleware(allowedOrigins));
 
 // Rate Limiting & Anti-Spam
 app.use("/api", globalIpLimiter);
@@ -168,12 +169,28 @@ app.use((req, res, next) => {
 });
 
 // Uptime-monitor-ready Health Check with DB status
-app.get("/api/health", async (_req, res) => {
+app.get("/api/health", async (req, res) => {
   const driver = getActiveDriver();
   const pgConnected = await pingPostgres();
   const dbHealthy = driver === "pg" ? pgConnected : true;
   res.setHeader("Cache-Control", "no-store");
-  res.status(dbHealthy ? 200 : 503).json({
+
+  const healthToken = process.env.HEALTH_CHECK_TOKEN;
+  const isDetailedAllowed =
+    process.env.NODE_ENV !== "production" ||
+    (healthToken && req.headers["x-health-token"] === healthToken);
+
+  if (!isDetailedAllowed) {
+    return res.status(dbHealthy ? 200 : 503).json({
+      status: dbHealthy ? "ok" : "degraded",
+      db: {
+        status: dbHealthy ? "up" : "down",
+      },
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return res.status(dbHealthy ? 200 : 503).json({
     status: dbHealthy ? "ok" : "degraded",
     app: "UNIMANDI Live Campus Platform",
     version: "2.1.0-PROD",
@@ -207,6 +224,11 @@ app.use("/api/upload", uploadRoutes);
 app.use("/api/push", pushRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/admin", adminRoutes);
+
+// Return JSON 404 for unmatched API endpoints instead of falling through to SPA HTML
+app.use("/api", (_req, res) => {
+  return sendError(res, 404, "NOT_FOUND", "API endpoint not found.");
+});
 
 // Serve Frontend client (Production unified setup) with long-lived asset caching
 const clientBuildPath = path.join(__dirname, "../client/dist");
@@ -242,7 +264,6 @@ app.use((err, req, res, _next) => {
 
 // Connect to Database & Start Server
 const startServer = async () => {
-  await connectDB();
   if (isPostgresConfigured()) {
     const ok = await pingPostgres();
     if (ok) {

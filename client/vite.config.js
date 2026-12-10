@@ -22,11 +22,25 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          "vendor-react": ["react", "react-dom", "react-router-dom"],
-          "vendor-query": ["@tanstack/react-query"],
-          "vendor-socket": ["socket.io-client"],
-          "vendor-qr": ["jsqr", "qrcode.react"],
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[/\\](react|react-dom|react-router|react-router-dom)[/\\]/.test(id)) {
+            return "vendor-react";
+          }
+          if (id.includes("@tanstack/react-query") || id.includes("@tanstack\\react-query")) {
+            return "vendor-query";
+          }
+          if (
+            id.includes("socket.io-client") ||
+            id.includes("engine.io-client") ||
+            id.includes("socket.io-parser")
+          ) {
+            return "vendor-socket";
+          }
+          if (/[/\\](jsqr|qrcode\.react)[/\\]/.test(id)) {
+            return "vendor-qr";
+          }
+          return undefined;
         },
       },
     },

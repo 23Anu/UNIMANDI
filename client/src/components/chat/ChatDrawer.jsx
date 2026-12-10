@@ -102,7 +102,7 @@ export const ChatDrawer = ({ isOpen, onClose, onOpenRatingModal }) => {
     if (isOpen && !activeChatId && chats.length > 0) {
       setActiveChatId(chats[0].id);
     }
-  }, [isOpen, activeChatId, chats]);
+  }, [isOpen, activeChatId, chats, setActiveChatId]);
 
   // Escape key closes chat drawer
   useEffect(() => {

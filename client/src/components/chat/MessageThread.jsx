@@ -264,8 +264,7 @@ export const MessageThread = ({ chat, onBack, onOpenRatingModal }) => {
   };
 
   const handleDirectLockDeal = () => {
-    const targetPrice = finalAgreedAmount || chat.activeOffer?.amount || chat.listing?.price || 0;
-    confirmDeal(chat.id, targetPrice);
+    confirmDeal(chat.id);
   };
 
   const handleToggleReserved = () => {

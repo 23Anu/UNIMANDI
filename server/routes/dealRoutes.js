@@ -7,6 +7,8 @@ import {
 } from "../controllers/dealController.js";
 import { authenticateJWT } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
+import { pickupVerifyUserLimiter } from "../middleware/rateLimiters.js";
+import { asyncHandler } from "../utils/errors.js";
 import {
   dealListingParamSchema,
   dealChatParamSchema,
@@ -22,28 +24,29 @@ router.post(
   "/:chatId/create-payment-order",
   authenticateJWT,
   validate({ params: dealChatParamSchema, body: createDealPaymentOrderSchema }),
-  createDealPaymentOrder
+  asyncHandler(createDealPaymentOrder)
 );
 
 router.post(
   "/:chatId/verify-payment",
   authenticateJWT,
   validate({ params: dealChatParamSchema, body: verifyDealPaymentSchema }),
-  verifyDealPayment
+  asyncHandler(verifyDealPayment)
 );
 
 router.post(
   "/:chatId/redeem",
   authenticateJWT,
+  pickupVerifyUserLimiter,
   validate({ params: dealChatParamSchema, body: redeemDealPassSchema }),
-  redeemDealPass
+  asyncHandler(redeemDealPass)
 );
 
 router.post(
   "/:listingId/confirm",
   authenticateJWT,
   validate({ params: dealListingParamSchema, body: confirmDealSchema }),
-  confirmDeal
+  asyncHandler(confirmDeal)
 );
 
 export default router;

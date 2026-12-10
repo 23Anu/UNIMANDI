@@ -25,7 +25,36 @@ export const authIpLimiter = rateLimit({
   handler: rateLimitHandler("Too many authentication attempts, please try again after 2 minutes."),
 });
 
+export const storePasscodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler(
+    "Too many store passcode attempts. Please wait 15 minutes before trying again."
+  ),
+});
+
+export const forgotPasscodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler(
+    "Too many passcode reset requests. Please wait 15 minutes before trying again."
+  ),
+});
+
 const userKeyGenerator = (req) => req.user?.id || ipKeyGenerator(req.ip);
+
+export const uploadUserLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 30,
+  keyGenerator: userKeyGenerator,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler("Too many image uploads. Please wait a few minutes."),
+});
 
 export const createListingUserLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

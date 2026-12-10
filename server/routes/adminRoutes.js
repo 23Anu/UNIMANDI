@@ -12,6 +12,7 @@ import {
 } from "../controllers/adminController.js";
 import { authenticateJWT, requireRole } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
+import { asyncHandler } from "../utils/errors.js";
 import {
   adminIdParamSchema,
   adminReportUpdateSchema,
@@ -24,30 +25,30 @@ const router = express.Router();
 
 router.use(authenticateJWT, requireRole("admin"));
 
-router.get("/stats", getAdminStats);
-router.get("/reports", getAdminReports);
+router.get("/stats", asyncHandler(getAdminStats));
+router.get("/reports", asyncHandler(getAdminReports));
 router.patch(
   "/reports/:id",
   validate({ params: adminIdParamSchema, body: adminReportUpdateSchema }),
-  updateAdminReport
+  asyncHandler(updateAdminReport)
 );
-router.get("/listings", getAdminListings);
+router.get("/listings", asyncHandler(getAdminListings));
 router.patch(
   "/listings/:id/visibility",
   validate({ params: adminIdParamSchema, body: adminHideListingSchema }),
-  setListingVisibility
+  asyncHandler(setListingVisibility)
 );
-router.get("/users", getAdminUsers);
+router.get("/users", asyncHandler(getAdminUsers));
 router.patch(
   "/users/:id/ban",
   validate({ params: adminIdParamSchema, body: adminBanUserSchema }),
-  banOrUnbanUser
+  asyncHandler(banOrUnbanUser)
 );
-router.get("/users/:id/history", validate({ params: adminIdParamSchema }), getAdminUserHistory);
+router.get("/users/:id/history", validate({ params: adminIdParamSchema }), asyncHandler(getAdminUserHistory));
 router.post(
   "/store/reset-passcode",
   validate({ body: adminResetStorePasscodeSchema }),
-  resetStoreOperatorPasscode
+  asyncHandler(resetStoreOperatorPasscode)
 );
 
 export default router;

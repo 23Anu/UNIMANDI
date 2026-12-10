@@ -137,27 +137,103 @@ export const chatRepo = {
       [userId]
     );
 
-    return Promise.all(
-      res.rows.map(async (row) => {
-        const base = await hydrateChatRow(row, userId);
-        const otherPrefix = row.buyer_id === userId ? "s" : "b";
-        return {
-          ...base,
-          listing: row.l_id
-            ? {
-                id: row.l_id,
-                title: row.l_title,
-                price: Number(row.l_price),
-                type: row.l_type,
-                status: row.l_status,
-                images: row.l_images,
-              }
-            : null,
-          otherUser: toPublicChatPeer(row, otherPrefix),
-          lastMessage: base.messages[base.messages.length - 1] || null,
-        };
-      })
+    if (res.rows.length === 0) return [];
+    const chatIds = res.rows.map((r) => r.id);
+
+    await query(
+      "UPDATE offers SET status = 'expired' WHERE chat_id = ANY($1::uuid[]) AND status = 'pending' AND expires_at <= NOW()",
+      [chatIds]
     );
+
+    const [offersRes, dealsRes, msgsRes] = await Promise.all([
+      query(
+        `SELECT DISTINCT ON (chat_id) *
+         FROM offers
+         WHERE chat_id = ANY($1::uuid[])
+         ORDER BY chat_id, created_at DESC`,
+        [chatIds]
+      ),
+      query("SELECT * FROM deals WHERE chat_id = ANY($1::uuid[])", [chatIds]),
+      query(
+        `SELECT * FROM messages
+         WHERE chat_id = ANY($1::uuid[])
+         ORDER BY created_at ASC, id ASC`,
+        [chatIds]
+      ),
+    ]);
+
+    const offerByChat = new Map(offersRes.rows.map((o) => [o.chat_id, o]));
+    const dealByChat = new Map(dealsRes.rows.map((d) => [d.chat_id, d]));
+    const msgsByChat = new Map();
+    for (const m of msgsRes.rows) {
+      const list = msgsByChat.get(m.chat_id) || [];
+      list.push(mapMessageRow(m));
+      msgsByChat.set(m.chat_id, list);
+    }
+
+    return res.rows.map((row) => {
+      const offer = offerByChat.get(row.id);
+      const deal = dealByChat.get(row.id);
+      const messages = msgsByChat.get(row.id) || [];
+      const unreadCount = messages.filter(
+        (m) => m.senderId !== userId && m.senderId !== "system" && m.status !== "read"
+      ).length;
+      const otherPrefix = row.buyer_id === userId ? "s" : "b";
+
+      return {
+        id: row.id,
+        listingId: row.listing_id,
+        buyerId: row.buyer_id,
+        sellerId: row.seller_id,
+        finalAmount: row.final_amount !== null ? Number(row.final_amount) : undefined,
+        unreadCount,
+        activeOffer: offer
+          ? {
+              amount: Number(offer.amount),
+              offeredBy: offer.offered_by,
+              status: offer.status,
+              counterAmount: offer.counter_amount !== null ? Number(offer.counter_amount) : null,
+              isFinalPrice: Boolean(offer.is_final_price),
+              note: offer.note || "",
+              createdAt: offer.created_at instanceof Date ? offer.created_at.toISOString() : offer.created_at,
+              expiresAt: offer.expires_at instanceof Date ? offer.expires_at.toISOString() : offer.expires_at,
+            }
+          : null,
+        deal: deal
+          ? sanitizeDealForUser(mapPgDealRow(deal), userId, {
+              buyerId: row.buyer_id,
+              sellerId: row.seller_id,
+              finalAmount: row.final_amount !== null ? Number(row.final_amount) : null,
+            })
+          : null,
+        dealConfirmation: deal
+          ? {
+              buyerConfirmed: Boolean(deal.buyer_confirmed),
+              sellerConfirmed: Boolean(deal.seller_confirmed),
+              completedAt:
+                deal.completed_at instanceof Date ? deal.completed_at.toISOString() : deal.completed_at,
+            }
+          : {
+              buyerConfirmed: false,
+              sellerConfirmed: false,
+              completedAt: null,
+            },
+        messages,
+        updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
+        listing: row.l_id
+          ? {
+              id: row.l_id,
+              title: row.l_title,
+              price: Number(row.l_price),
+              type: row.l_type,
+              status: row.l_status,
+              images: row.l_images,
+            }
+          : null,
+        otherUser: toPublicChatPeer(row, otherPrefix),
+        lastMessage: messages[messages.length - 1] || null,
+      };
+    });
   },
 
   async findById(id, forUserId = null) {
@@ -385,6 +461,17 @@ export const chatRepo = {
         throw new RepoError(400, "LISTING_CLOSED", "Cannot make an offer on a Sold or Rented listing.");
       }
 
+      const dealCheck = await client.query(
+        "SELECT payment_status FROM deals WHERE chat_id = $1 LIMIT 1",
+        [chatId]
+      );
+      if (
+        dealCheck.rows[0]?.payment_status === "paid" ||
+        dealCheck.rows[0]?.payment_status === "redeemed"
+      ) {
+        throw new RepoError(409, "DEAL_ALREADY_PAID", "Payment for this deal has already been verified.");
+      }
+
       await client.query(
         "UPDATE offers SET status = 'expired' WHERE chat_id = $1 AND status = 'pending' AND expires_at <= NOW()",
         [chatId]
@@ -457,6 +544,17 @@ export const chatRepo = {
 
       if (chatRow.listing_status === "Sold" || chatRow.listing_status === "Rented Out") {
         throw new RepoError(400, "LISTING_CLOSED", "Listing is already Sold or Rented Out.");
+      }
+
+      const paidCheck = await client.query(
+        "SELECT payment_status FROM deals WHERE chat_id = $1 LIMIT 1",
+        [chatId]
+      );
+      if (
+        paidCheck.rows[0]?.payment_status === "paid" ||
+        paidCheck.rows[0]?.payment_status === "redeemed"
+      ) {
+        throw new RepoError(409, "DEAL_ALREADY_PAID", "Payment for this deal has already been verified.");
       }
 
       const offerRes = await client.query(

@@ -216,13 +216,26 @@ export const storeRepo = {
       `SELECT * FROM store_orders ${whereSql} ORDER BY placed_at DESC`,
       params
     );
+    if (res.rows.length === 0) return [];
 
-    return Promise.all(
-      res.rows.map(async (orderRow) => {
-        const items = await fetchOrderItems(query, orderRow.id);
-        return mapOrderRow(orderRow, items);
-      })
+    const orderIds = res.rows.map((r) => r.id);
+    const itemsRes = await query(
+      "SELECT * FROM store_order_items WHERE order_id = ANY($1::uuid[])",
+      [orderIds]
     );
+    const itemsByOrder = new Map();
+    for (const it of itemsRes.rows) {
+      const list = itemsByOrder.get(it.order_id) || [];
+      list.push({
+        productId: it.product_id,
+        name: it.product_name,
+        price: Number(it.unit_price),
+        quantity: Number(it.quantity),
+      });
+      itemsByOrder.set(it.order_id, list);
+    }
+
+    return res.rows.map((orderRow) => mapOrderRow(orderRow, itemsByOrder.get(orderRow.id) || []));
   },
 
   async findOrderById(id) {
@@ -300,6 +313,9 @@ export const storeRepo = {
     razorpayOrderId = null,
     paymentId = "",
     eventId = null,
+    paidAmountPaise = null,
+    currency = null,
+    paymentStatus = null,
     note = "Payment verified",
   }) {
     return withTransaction(async (client) => {
@@ -327,6 +343,19 @@ export const storeRepo = {
       const orderRow = ordRes.rows[0];
       if (!orderRow) {
         throw new RepoError(404, "ORDER_NOT_FOUND", "Order not found.");
+      }
+
+      if (currency && currency !== "INR") {
+        throw new RepoError(400, "WEBHOOK_CURRENCY_MISMATCH", "Payment currency does not match INR.");
+      }
+      if (paidAmountPaise !== null && paidAmountPaise !== undefined) {
+        const expectedPaise = Math.round(Number(orderRow.total_amount || 0) * 100);
+        if (Number(paidAmountPaise) !== expectedPaise) {
+          throw new RepoError(400, "WEBHOOK_AMOUNT_MISMATCH", "Webhook payment amount does not match order total.");
+        }
+      }
+      if (paymentStatus && paymentStatus !== "captured") {
+        throw new RepoError(409, "PAYMENT_NOT_CAPTURED", `Payment status is "${paymentStatus}".`);
       }
 
       const items = await fetchOrderItems(client, orderRow.id);

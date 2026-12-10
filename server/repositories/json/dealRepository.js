@@ -7,7 +7,34 @@ import {
 import { extractDealPassCode, sanitizeDealForUser } from "../../utils/dealPass.js";
 import { RepoError } from "../errors.js";
 
-// Per-listing async mutex queue to serialize concurrent confirmations in JSON mode
+const CHECKOUT_RESERVATION_MS = 5 * 60 * 1000;
+const REDEEM_LOCK_MS = 60 * 60 * 1000;
+const MAX_FAILED_REDEEM_ATTEMPTS = 5;
+
+const isListingReservedByOther = (listing, chatId) =>
+  Boolean(
+    listing?.reservedByChatId &&
+      listing.reservedByChatId !== chatId &&
+      listing.reservedUntil &&
+      new Date(listing.reservedUntil).getTime() > Date.now()
+  );
+
+const buildConflictDealResult = (chat, listing, message) => ({
+  conflictAlreadySold: true,
+  duplicate: false,
+  alreadyPaid: false,
+  chatId: chat.id,
+  buyerId: chat.buyerId,
+  sellerId: chat.sellerId,
+  listing,
+  listingStatus: listing?.status || "Sold",
+  agreedPrice: Number(chat.deal?.agreedPrice || chat.finalAmount || 0),
+  paymentId: chat.deal?.razorpayPaymentId || "",
+  deal: chat.deal,
+  buyerDeal: sanitizeDealForUser(chat.deal, chat.buyerId, chat),
+  sellerDeal: sanitizeDealForUser(chat.deal, chat.sellerId, chat),
+  message,
+});
 const listingLocks = new Map();
 
 const withListingLock = async (listingId, fn) => {
@@ -71,13 +98,16 @@ export const dealRepo = {
         throw new RepoError(400, "LISTING_CLOSED", "This listing is already sold or rented out.");
       }
 
-      if (agreedPrice) {
-        chat.finalAmount = Number(agreedPrice);
-      } else if (!chat.finalAmount && chat.activeOffer?.amount) {
-        chat.finalAmount = chat.activeOffer.amount;
-      } else if (!chat.finalAmount) {
-        chat.finalAmount = listing.price;
+      if (chat.activeOffer?.status === "accepted" && Number(chat.finalAmount) > 0) {
+        chat.finalAmount = Number(chat.finalAmount);
+      } else if (chat.finalAmount) {
+        chat.finalAmount = Number(chat.finalAmount);
+      } else if (chat.activeOffer?.status === "pending" && chat.activeOffer?.amount) {
+        chat.finalAmount = Number(chat.activeOffer.amount);
+      } else {
+        chat.finalAmount = Number(listing.price);
       }
+      void agreedPrice;
 
       if (!chat.dealConfirmation) {
         chat.dealConfirmation = {
@@ -115,7 +145,7 @@ export const dealRepo = {
           ? `₹${chat.finalAmount.toLocaleString("en-IN")}`
           : `₹${listing.price.toLocaleString("en-IN")}`;
         chat.messages.push({
-          id: `msg_sys_${Date.now()}`,
+          id: `msg_sys_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
           senderId: "system",
           type: "system",
           text: `🎉 Deal Sealed at ${dealPriceFormatted}! Both parties confirmed the exchange. You can now view your digital deal receipt and leave ratings & reviews.`,
@@ -127,7 +157,7 @@ export const dealRepo = {
           ? ` at ₹${chat.finalAmount.toLocaleString("en-IN")}`
           : "";
         chat.messages.push({
-          id: `msg_sys_${Date.now()}`,
+          id: `msg_sys_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
           senderId: "system",
           type: "system",
           text: `⏳ ${partyName} confirmed & locked the deal${dealPriceFormatted}. Waiting for the other party to confirm.`,
@@ -184,14 +214,21 @@ export const dealRepo = {
       if (listing.status === "Sold" || listing.status === "Rented Out") {
         throw new RepoError(400, "LISTING_CLOSED", "This listing is already sold or rented out.");
       }
+      if (isListingReservedByOther(listing, chat.id)) {
+        throw new RepoError(
+          409,
+          "LISTING_RESERVED",
+          "Another buyer is currently completing checkout for this item. Please retry in a few minutes."
+        );
+      }
 
       if (chat.deal?.paymentStatus === "paid" || chat.deal?.paymentStatus === "redeemed") {
         throw new RepoError(409, "DEAL_ALREADY_PAID", "Payment for this deal has already been verified.");
       }
 
       let agreedPrice = 0;
-      if (chat.activeOffer?.status === "accepted" && Number(chat.finalAmount) > 0) {
-        agreedPrice = Number(chat.finalAmount);
+      if (chat.activeOffer?.status === "accepted" && Number(chat.activeOffer?.amount || chat.finalAmount) > 0) {
+        agreedPrice = Number(chat.activeOffer.amount || chat.finalAmount);
       } else if (buyAtOriginalPrice && Number(listing.price) > 0) {
         agreedPrice = Number(listing.price);
       } else {
@@ -201,6 +238,9 @@ export const dealRepo = {
           "Accept an offer price or pay at the original listed price to proceed."
         );
       }
+
+      listing.reservedByChatId = chat.id;
+      listing.reservedUntil = new Date(Date.now() + CHECKOUT_RESERVATION_MS).toISOString();
 
       chat.deal = {
         ...(chat.deal || {}),
@@ -340,16 +380,51 @@ export const dealRepo = {
         };
       }
 
+      const listing = listings.find((l) => l.id === chat.listingId) || null;
+      if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
+        if (listing.reservedByChatId === chat.id) {
+          listing.reservedByChatId = null;
+          listing.reservedUntil = null;
+        }
+        chat.deal = {
+          ...(chat.deal || {}),
+          buyerId: chat.buyerId,
+          sellerId: chat.sellerId,
+          agreedPrice: Number(chat.deal?.agreedPrice || chat.finalAmount || 0),
+          razorpayOrderId: razorpayOrderId || chat.deal?.razorpayOrderId || null,
+          razorpayPaymentId: paymentId || chat.deal?.razorpayPaymentId || null,
+          paymentStatus: "refund_required",
+          refundReason: "Listing was already sold to another buyer.",
+        };
+        const conflictMsg = {
+          id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          senderId: "system",
+          type: "system",
+          status: "sent",
+          readAt: null,
+          text: "⚠️ This listing was purchased by another buyer moments earlier. An automatic refund is being processed for your payment.",
+          timestamp: now,
+        };
+        chat.messages.push(conflictMsg);
+        chat.updatedAt = now;
+        if (eventId) {
+          webhookEvents.push({ eventId, chatId: chat.id, processedAt: now });
+        }
+        saveDB();
+        return buildConflictDealResult(chat, listing, conflictMsg);
+      }
+
       const agreedPrice = Number(chat.deal?.agreedPrice || chat.finalAmount || 0);
       const passCode = generateCryptographicPickupCode();
       const passCodeHash = hashPickupCode(passCode);
       const qrDataPayload = `UNIMANDI-DEAL-${passCode}-${chat.id}`;
-      const listing = listings.find((l) => l.id === chat.listingId) || null;
       const buyer = users.find((u) => u.id === chat.buyerId) || null;
       const nextListingStatus = listing?.type === "Rent" ? "Rented Out" : "Sold";
 
       if (listing) {
         listing.status = nextListingStatus;
+        listing.reservedByChatId = null;
+        listing.reservedUntil = null;
       }
       chat.finalAmount = agreedPrice;
       if (chat.activeOffer && chat.activeOffer.status === "pending") {
@@ -440,13 +515,36 @@ export const dealRepo = {
         );
       }
 
+      if (deal.redeemLockedUntil && new Date(deal.redeemLockedUntil).getTime() > Date.now()) {
+        throw new RepoError(
+          429,
+          "REDEEM_LOCKED",
+          "Too many incorrect handover pass attempts. Redemption is locked for 1 hour."
+        );
+      }
+
       const extracted = extractDealPassCode(passCode);
       const submittedHash = hashPickupCode(extracted);
       const storedBuf = Buffer.from(deal.passCodeHash, "utf8");
       const submittedBuf = Buffer.from(submittedHash, "utf8");
       if (!submittedHash || storedBuf.length !== submittedBuf.length || !crypto.timingSafeEqual(storedBuf, submittedBuf)) {
+        const failed = Number(deal.failedRedeemAttempts || 0) + 1;
+        deal.failedRedeemAttempts = failed;
+        if (failed >= MAX_FAILED_REDEEM_ATTEMPTS) {
+          deal.redeemLockedUntil = new Date(Date.now() + REDEEM_LOCK_MS).toISOString();
+          saveDB();
+          throw new RepoError(
+            429,
+            "REDEEM_LOCKED",
+            "5 incorrect pass attempts reached. Handover pass redemption is locked for 1 hour."
+          );
+        }
+        saveDB();
         throw new RepoError(400, "INVALID_PASS_CODE", "Invalid handover pass code. Check with the buyer.");
       }
+
+      deal.failedRedeemAttempts = 0;
+      deal.redeemLockedUntil = null;
 
       const listing = listings.find((l) => l.id === chat.listingId);
       if (!listing) {
@@ -504,5 +602,57 @@ export const dealRepo = {
         sellerDeal: sanitizeDealForUser(deal, chat.sellerId, chat),
       };
     });
+  },
+
+  async markDealRefundOutcome({ chatId, refunded, refundId = null, reason = "" }) {
+    const preChat = chats.find((c) => c.id === chatId);
+    if (!preChat) return null;
+
+    return withListingLock(preChat.listingId, async () => {
+      const chat = chats.find((c) => c.id === chatId);
+      if (!chat || !chat.deal) return null;
+
+      chat.deal.paymentStatus = refunded ? "refunded" : "refund_required";
+      if (refundId) chat.deal.refundId = refundId;
+      if (reason) chat.deal.refundReason = reason;
+
+      let msg = null;
+      if (refunded) {
+        const now = new Date().toISOString();
+        msg = {
+          id: `msg_sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          senderId: "system",
+          type: "system",
+          status: "sent",
+          readAt: null,
+          text: `💸 Automatic Razorpay refund issued${refundId ? ` (${refundId})` : ""}. Funds typically reflect within 5–7 business days.`,
+          timestamp: now,
+        };
+        chat.messages.push(msg);
+        chat.updatedAt = now;
+      }
+
+      saveDB();
+      return {
+        buyerDeal: sanitizeDealForUser(chat.deal, chat.buyerId, chat),
+        sellerDeal: sanitizeDealForUser(chat.deal, chat.sellerId, chat),
+        message: msg,
+      };
+    });
+  },
+
+  async releaseReservation({ chatId = null, razorpayOrderId = null }) {
+    const chat = chats.find(
+      (c) =>
+        (chatId && c.id === chatId) ||
+        (razorpayOrderId && c.deal?.razorpayOrderId === razorpayOrderId)
+    );
+    if (!chat) return;
+    const listing = listings.find((l) => l.id === chat.listingId);
+    if (listing && listing.reservedByChatId === chat.id) {
+      listing.reservedByChatId = null;
+      listing.reservedUntil = null;
+      saveDB();
+    }
   },
 };

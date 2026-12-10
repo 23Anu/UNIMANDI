@@ -22,6 +22,7 @@ const sanitizeSelfUser = (user) => {
     passwordHash: _pwh,
     resetToken: _rt,
     resetTokenExpiry: _rte,
+    tokenVersion: _tv,
     ...safe
   } = user;
   return safe;

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { chats, listings, users, saveDB } from "../../data/store.js";
 import { encodeCursor, decodeCursor } from "../../utils/pagination.js";
 import { sanitizeDealForUser } from "../../utils/dealPass.js";
@@ -32,6 +33,14 @@ const computeUnreadCount = (chat, userId) =>
   (chat.messages || []).filter(
     (m) => m.senderId !== userId && m.senderId !== "system" && m.status !== "read"
   ).length;
+
+// Guarantee strictly increasing message timestamps per chat so same-ms `since` catch-up never drops messages.
+const nextMessageTimestamp = (chat) => {
+  const msgs = chat?.messages || [];
+  const lastTs = msgs.length ? new Date(msgs[msgs.length - 1].timestamp).getTime() : 0;
+  const ms = Math.max(Date.now(), Number.isFinite(lastTs) ? lastTs + 1 : 0);
+  return new Date(ms).toISOString();
+};
 
 export const chatRepo = {
   async listForUser(userId) {
@@ -79,6 +88,7 @@ export const chatRepo = {
     const otherUser = users.find((u) => u.id === existing.buyerId);
     return {
       ...existing,
+      deal: sanitizeDealForUser(existing.deal, sellerId, existing),
       listing,
       otherUser: toPublicChatPeer(otherUser),
       unreadCount: computeUnreadCount(existing, sellerId),
@@ -86,8 +96,9 @@ export const chatRepo = {
   },
 
   async createChat({ listingId, buyerId, sellerId, initialMessage }) {
+    const now = Date.now();
     const chat = {
-      id: `chat_${Date.now()}`,
+      id: `chat_${now}_${crypto.randomBytes(3).toString("hex")}`,
       listingId,
       buyerId,
       sellerId,
@@ -99,16 +110,16 @@ export const chatRepo = {
       },
       messages: [
         {
-          id: `msg_${Date.now()}`,
+          id: `msg_${now}_${crypto.randomBytes(3).toString("hex")}`,
           senderId: buyerId,
           type: "text",
           text: initialMessage,
           status: "sent",
           readAt: null,
-          timestamp: new Date().toISOString(),
+          timestamp: new Date(now).toISOString(),
         },
       ],
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(now).toISOString(),
     };
     chats.unshift(chat);
     saveDB();
@@ -205,8 +216,9 @@ export const chatRepo = {
       return { deduplicated: true, message: existingRecent, chat };
     }
 
+    const timestamp = nextMessageTimestamp(chat);
     const newMessage = {
-      id: id || effectiveClientId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: id || effectiveClientId || `msg_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
       clientId: effectiveClientId,
       senderId,
       type,
@@ -214,11 +226,11 @@ export const chatRepo = {
       text: cleanText,
       status,
       readAt: null,
-      timestamp: new Date().toISOString(),
+      timestamp,
     };
 
     chat.messages.push(newMessage);
-    chat.updatedAt = new Date().toISOString();
+    chat.updatedAt = timestamp;
     saveDB();
     return { deduplicated: false, message: newMessage, chat };
   },
@@ -249,6 +261,9 @@ export const chatRepo = {
     const listing = listings.find((l) => l.id === chat.listingId);
     if (listing && (listing.status === "Sold" || listing.status === "Rented Out")) {
       throw new RepoError(400, "LISTING_CLOSED", "Cannot make an offer on a Sold or Rented listing.");
+    }
+    if (chat.deal?.paymentStatus === "paid" || chat.deal?.paymentStatus === "redeemed") {
+      throw new RepoError(409, "DEAL_ALREADY_PAID", "Payment for this deal has already been verified.");
     }
 
     normalizeOfferExpiry(chat);

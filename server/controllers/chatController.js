@@ -3,7 +3,7 @@ import { getIO } from "../socket.js";
 import { sendError } from "../utils/errors.js";
 import { validateChatMessageText } from "../utils/textFilter.js";
 import { sendPushToUser } from "../services/pushService.js";
-import { sanitizeDealForUser } from "../utils/dealPass.js";
+import { sanitizeDealForUser, sanitizeChatForBroadcast } from "../utils/dealPass.js";
 
 const toPublicChatPeer = (user) =>
   user
@@ -300,7 +300,7 @@ export const makeOffer = async (req, res) => {
         chatId: chat.id,
         activeOffer: result.activeOffer,
         message: result.message,
-        chat: result.chat,
+        chat: sanitizeChatForBroadcast(result.chat),
       });
       io.to(`user_${recipientId}`).emit("offer_notification", {
         chatId: chat.id,
@@ -361,7 +361,7 @@ export const respondOffer = async (req, res) => {
         chatId: chat.id,
         activeOffer: result.activeOffer,
         message: result.message,
-        chat: result.chat,
+        chat: sanitizeChatForBroadcast(result.chat),
         finalAmount: result.finalAmount,
       });
       io.to(`user_${recipientId}`).emit("offer_notification", {
