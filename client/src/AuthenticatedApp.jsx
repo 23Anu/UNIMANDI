@@ -9,13 +9,12 @@ import { MobileBottomNav } from "./components/layout/MobileBottomNav";
 import { Footer } from "./components/layout/Footer";
 import { HeroBanner } from "./components/feed/HeroBanner";
 import { CategoryBar } from "./components/feed/CategoryBar";
-import { StickyFilterChips } from "./components/feed/StickyFilterChips";
 import { SearchFilterBar } from "./components/feed/SearchFilterBar";
 import { ListingCard } from "./components/feed/ListingCard";
 import { InFeedSellBanner } from "./components/feed/InFeedSellBanner";
 import { FloatingChatButton } from "./components/common/FloatingChatButton";
 import { Button, EmptyState, ListingGridSkeleton } from "./components/ui";
-import { Sparkles, Heart, Compass, ShieldAlert, Plus } from "lucide-react";
+import { Sparkles, Heart, Compass, ShieldAlert, Store, ArrowRight } from "lucide-react";
 
 const CompleteProfileScreen = lazy(() =>
   import("./components/auth/CompleteProfileScreen").then((m) => ({
@@ -125,7 +124,7 @@ function FeedView({ mode = "home" }) {
     return (
       <div className="animate-reveal-up text-left">
         <div className="mb-4">
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1B2A47]">
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-brand-navy">
             Browse Campus Catalog
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
@@ -133,9 +132,8 @@ function FeedView({ mode = "home" }) {
           </p>
         </div>
 
-        <StickyFilterChips />
-        <CategoryBar />
         <SearchFilterBar />
+        <CategoryBar />
 
         {isLoading ? (
           <ListingGridSkeleton count={8} />
@@ -184,63 +182,13 @@ function FeedView({ mode = "home" }) {
     <div className="animate-reveal-up">
       <HeroBanner onBrowseClick={() => navigate("/browse")} onPostClick={() => navigate("/post")} />
 
-      <StickyFilterChips />
-      <CategoryBar />
       <SearchFilterBar />
-
-      {!isLoading && forYouListings.length > 0 && (
-        <section className="mb-8 text-left space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#FF8A2A]" />
-              <h2 className="font-heading font-bold text-base sm:text-lg text-[#1B2A47]">
-                For your branch &amp; year ({currentUser?.branch?.split(" ")[0] || "Campus"} •{" "}
-                {currentUser?.year || "Peers"})
-              </h2>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {forYouListings.map((listing) => (
-              <ListingCard key={`foryou-${listing.id}`} listing={listing} onSelectListing={openItem} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#1B2A47] to-[#243658] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#31476E] shadow-card text-left">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-[#FF8A2A] text-white flex items-center justify-center text-2xl shrink-0 shadow-sm">
-            🏪
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-heading font-bold text-base text-white">
-                UniMandi Official Store • SAC Counter
-              </h3>
-              <span className="text-[10px] uppercase font-bold bg-[#FF8A2A] px-2 py-0.5 rounded-full text-white">
-                Instant QR Pickup
-              </span>
-            </div>
-            <p className="text-xs text-slate-200 mt-0.5">
-              Order Drawing Kits, Official Lab Manuals, Casio Calculators or Exam Packs directly. No counter queues!
-            </p>
-          </div>
-        </div>
-        <Button onClick={() => navigate("/store")} variant="primary" size="sm" className="shrink-0">
-          <span>Visit UniMandi Store &rarr;</span>
-        </Button>
-      </div>
+      <CategoryBar />
 
       <div className="flex items-center justify-between mb-4 text-left">
-        <div className="flex items-center gap-2">
-          <h2 className="font-heading font-bold text-lg sm:text-xl text-[#1B2A47]">
-            Fresh Campus Recommendations
-          </h2>
-          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FF8A2A]/15 text-[#C25A0A] border border-[#FF8A2A]/30">
-            <Sparkles className="w-3 h-3 text-[#FF8A2A]" />
-            Branch &amp; Year Ranked
-          </span>
-        </div>
+        <h2 className="font-heading font-bold text-lg sm:text-xl text-brand-navy">
+          Fresh Campus Recommendations
+        </h2>
         <span className="text-xs text-slate-600 font-medium">
           {filteredListings.length} items available
         </span>
@@ -292,6 +240,43 @@ function FeedView({ mode = "home" }) {
           )}
         </>
       )}
+
+      {!isLoading && forYouListings.length > 0 && (
+        <section className="mt-10 text-left space-y-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-brand-orange shrink-0" aria-hidden="true" />
+            <h2 className="font-heading font-bold text-base sm:text-lg text-brand-navy">
+              For your branch &amp; year ({currentUser?.branch?.split(" ")[0] || "Campus"} ·{" "}
+              {currentUser?.year || "Peers"})
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {forYouListings.map((listing) => (
+              <ListingCard key={`foryou-${listing.id}`} listing={listing} onSelectListing={openItem} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="mt-8 p-4 sm:p-5 rounded-card bg-brand-navy text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-700 shadow-card text-left">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-control bg-white/10 text-brand-orange flex items-center justify-center shrink-0">
+            <Store className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="font-heading font-bold text-base text-white">
+              UniMandi Official Store · SAC Counter
+            </h3>
+            <p className="text-xs text-slate-200 mt-0.5">
+              Order drawing kits, lab manuals, calculators, or exam packs directly with QR counter pickup.
+            </p>
+          </div>
+        </div>
+        <Button onClick={() => navigate("/store")} variant="primary" size="md" className="shrink-0 w-full sm:w-auto">
+          <span>Visit SAC Store</span>
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -304,8 +289,8 @@ function SavedView() {
     <div className="animate-reveal-up text-left">
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1B2A47] flex items-center gap-2">
-            <Heart className="w-7 h-7 text-[#FF8A2A] fill-[#FF8A2A]" />
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-brand-navy flex items-center gap-2">
+            <Heart className="w-7 h-7 text-brand-orange fill-brand-orange" />
             <span>My Saved Wishlist ({savedListings.length})</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
@@ -361,7 +346,7 @@ function MerchantRoute({ isMerchant }) {
     return (
       <div className="py-10">
         <EmptyState
-          icon={<ShieldAlert className="w-7 h-7 text-[#FF8A2A]" />}
+          icon={<ShieldAlert className="w-7 h-7 text-brand-orange" />}
           title="Merchant Access Required"
           message="Only authorized SAC Store staff can manage pickup passes and counter inventory."
           actionText="Store Staff Login"
@@ -405,7 +390,7 @@ function AuthenticatedShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FDFDFB] text-[#1B2A47]">
+    <div className="min-h-screen flex flex-col bg-brand-canvas text-brand-navy">
       <Suspense fallback={null}>
         <ToastContainer onOpenChat={(chatId) => navigate(chatId ? `/chats/${chatId}` : "/chats")} />
       </Suspense>
@@ -503,25 +488,8 @@ function AuthenticatedShell() {
 
       <FloatingChatButton onOpenChat={() => setIsChatOpen(true)} />
 
-      {!isChatOpen && location.pathname !== "/post" && (
-        <button
-          type="button"
-          onClick={() => navigate("/post")}
-          aria-label="Sell an item"
-          className="md:hidden fixed bottom-20 left-4 z-40 min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs shadow-xl flex items-center gap-1.5 active:scale-95 transition-transform"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Sell</span>
-        </button>
-      )}
-
       <MobileBottomNav
         onOpenPostModal={() => navigate("/post")}
-        onOpenChatDrawer={() => {
-          setIsChatOpen(true);
-          navigate("/chats");
-        }}
-        onOpenProfileView={() => navigate("/profile")}
       />
 
       <Footer />

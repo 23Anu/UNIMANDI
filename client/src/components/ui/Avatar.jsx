@@ -40,7 +40,7 @@ export const Avatar = ({
         <div
           aria-label={alt || name}
           className={cn(
-            "rounded-2xl bg-[#1B2A47] text-white font-bold flex items-center justify-center ring-1 ring-slate-200",
+            "rounded-card bg-brand-navy text-white font-bold flex items-center justify-center ring-1 ring-slate-200",
             SIZE_MAP[size] || SIZE_MAP.md
           )}
         >
@@ -50,7 +50,7 @@ export const Avatar = ({
       {isOnline && (
         <span
           aria-label="Online"
-          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white"
+          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-success ring-2 ring-white"
         />
       )}
     </div>

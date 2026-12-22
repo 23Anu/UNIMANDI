@@ -1,6 +1,6 @@
 import React from "react";
 import { ShieldCheck, Star, CheckCircle, GraduationCap } from "lucide-react";
-import { VerifiedBadge } from "../common/Badge";
+import { VerifiedBadge } from "../ui";
 
 export const SellerCard = ({ seller }) => {
   if (!seller) return null;
@@ -15,12 +15,12 @@ export const SellerCard = ({ seller }) => {
         <img
           src={seller.avatar}
           alt={seller.name}
-          className="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shadow-xs shrink-0"
+          className="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shadow-sm shrink-0"
         />
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <h4 className="font-display font-bold text-[#1B2A47] text-sm truncate">
+            <h4 className="font-display font-bold text-brand-navy text-sm truncate">
               {seller.name}
             </h4>
             <VerifiedBadge isVerified={seller.isVerified} />
@@ -32,7 +32,7 @@ export const SellerCard = ({ seller }) => {
           </p>
 
           <div className="flex items-center gap-3 mt-2 text-xs text-slate-600">
-            <div className="flex items-center gap-1 font-bold text-[#1B2A47]">
+            <div className="flex items-center gap-1 font-bold text-brand-navy">
               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
               <span>{seller.trustScore || "4.9"}</span>
               <span className="font-normal text-slate-500">Trust Score</span>
@@ -41,7 +41,7 @@ export const SellerCard = ({ seller }) => {
             <span className="text-slate-300">•</span>
 
             <div className="flex items-center gap-1 text-slate-600 font-medium">
-              <CheckCircle className="w-3.5 h-3.5 text-[#10B981]" />
+              <CheckCircle className="w-3.5 h-3.5 text-success" />
               <span>{seller.dealsCount || 8} campus deals</span>
             </div>
           </div>

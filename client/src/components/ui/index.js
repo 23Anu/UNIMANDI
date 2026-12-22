@@ -5,7 +5,7 @@ export { Textarea } from "./Textarea";
 export { Card } from "./Card";
 export { Modal } from "./Modal";
 export { Tabs } from "./Tabs";
-export { Badge } from "./Badge";
+export { Badge, StatusBadge, VerifiedBadge, TypeBadge } from "./Badge";
 export { Chip } from "./Chip";
 export { Skeleton, ListingGridSkeleton, ListSkeleton } from "./Skeleton";
 export { Toast } from "./Toast";

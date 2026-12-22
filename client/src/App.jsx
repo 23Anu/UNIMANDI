@@ -41,7 +41,7 @@ function PublicShell() {
           <Route
             path="/about"
             element={
-              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <div className="min-h-screen bg-brand-canvas px-4 py-6">
                 <AboutPage />
               </div>
             }
@@ -49,7 +49,7 @@ function PublicShell() {
           <Route
             path="/faq"
             element={
-              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <div className="min-h-screen bg-brand-canvas px-4 py-6">
                 <FaqPage />
               </div>
             }
@@ -57,7 +57,7 @@ function PublicShell() {
           <Route
             path="/terms"
             element={
-              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <div className="min-h-screen bg-brand-canvas px-4 py-6">
                 <TermsPage />
               </div>
             }
@@ -65,7 +65,7 @@ function PublicShell() {
           <Route
             path="/privacy"
             element={
-              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <div className="min-h-screen bg-brand-canvas px-4 py-6">
                 <PrivacyPage />
               </div>
             }
@@ -73,7 +73,7 @@ function PublicShell() {
           <Route
             path="/contact"
             element={
-              <div className="min-h-screen bg-[#FDFDFB] px-4 py-6">
+              <div className="min-h-screen bg-brand-canvas px-4 py-6">
                 <ContactPage />
               </div>
             }

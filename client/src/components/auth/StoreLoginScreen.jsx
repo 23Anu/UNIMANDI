@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   HelpCircle,
 } from "lucide-react";
+import { Button } from "../ui";
 
 export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
   const { loginAsStoreOperator } = useAuth();
@@ -70,8 +71,8 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-slate-100 flex flex-col">
       <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-[#FF8A2A]/8 blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-[#0F1E36]/6 blur-3xl" />
+        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-brand-orange/8 blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-brand-navy-dark/6 blur-3xl" />
       </div>
 
       {/* Top Brand Header */}
@@ -86,15 +87,15 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
             className="w-10 h-10 object-contain rounded-xl shadow-sm bg-white p-0.5 border border-slate-200"
           />
           <div>
-            <span className="font-display font-black text-xl text-[#0F1E36] tracking-tight">
-              UNI<span className="text-[#FF8A2A]">MANDI</span>
+            <span className="font-display font-extrabold text-xl text-brand-navy-dark tracking-tight">
+              UNI<span className="text-brand-orange">MANDI</span>
             </span>
             <p className="text-[11px] text-slate-500 font-medium">
               SAC Store Operator Portal
             </p>
           </div>
         </div>
-        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 bg-white/80 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200/80 shadow-xs">
+        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 bg-white/80 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200/80 shadow-sm">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
           <span>Staff Only</span>
         </div>
@@ -104,10 +105,10 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
         <div className="w-full max-w-md">
           <div className="bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden p-8 sm:p-10">
             <div className="text-center">
-              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-[#0F1E36] to-[#1E3356] text-white flex items-center justify-center shadow-lg">
+              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-brand-navy-dark to-brand-navy-dark text-white flex items-center justify-center shadow-lg">
                 <Store className="w-7 h-7" />
               </div>
-              <h1 className="font-display font-extrabold text-2xl text-[#0F1E36] tracking-tight">
+              <h1 className="font-display font-extrabold text-2xl text-brand-navy-dark tracking-tight">
                 SAC Store Counter Login
               </h1>
               <p className="text-sm text-slate-500 mt-1">
@@ -139,57 +140,59 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
                     onChange={(e) => setPasscode(e.target.value)}
                     placeholder="Enter access passcode"
                     required
-                    className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0F1E36] focus:ring-2 focus:ring-[#0F1E36]/10 outline-none text-sm font-mono tracking-wider transition-all"
+                    className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-brand-navy-dark focus:ring-2 focus:ring-brand-navy-dark/10 outline-none text-sm font-mono tracking-wider transition-all"
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     onClick={() => setShowPass(!showPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     aria-label={showPass ? "Hide passcode" : "Show passcode"}
                   >
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <button
+              <Button
                 type="submit"
-                disabled={storeLoading || !passcode.trim()}
-                className="w-full min-h-[44px] py-3.5 rounded-xl bg-[#0F1E36] hover:bg-[#1a2f52] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                variant="navy"
+                size="lg"
+                isLoading={storeLoading}
+                disabled={!passcode.trim()}
+                className="w-full text-sm font-bold shadow-md"
               >
                 {storeLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Verifying...</span>
-                  </>
+                  <span>Verifying...</span>
                 ) : (
                   <>
                     <Lock className="w-4 h-4" />
                     <span>Access Store Dashboard</span>
                   </>
                 )}
-              </button>
+              </Button>
 
               <div className="text-center">
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setShowForgotPanel((v) => !v);
                     setForgotError("");
                     setForgotSuccess("");
                   }}
-                  className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B2A47] hover:text-[#FF8A2A] transition-colors"
+                  className="hover:text-brand-orange"
                 >
                   <HelpCircle className="w-3.5 h-3.5" />
                   <span>Forgot Passcode? Request Admin Reset</span>
-                </button>
+                </Button>
               </div>
             </form>
 
             {showForgotPanel && (
               <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-3 animate-reveal-up">
                 <div>
-                  <h2 className="font-heading font-bold text-sm text-[#1B2A47]">
+                  <h2 className="font-heading font-bold text-sm text-brand-navy">
                     Reset SAC Store Operator Passcode
                   </h2>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
@@ -216,22 +219,24 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
                     placeholder="Your staff email (optional)"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-[#1B2A47]"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-brand-navy"
                   />
                   <input
                     type="text"
                     value={forgotNote}
                     onChange={(e) => setForgotNote(e.target.value)}
                     placeholder="Counter / shift details (optional)"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-[#1B2A47]"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-brand-navy"
                   />
-                  <button
+                  <Button
                     type="submit"
-                    disabled={forgotSending}
-                    className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#FF8A2A] hover:bg-[#E57416] text-white font-bold text-xs transition-colors disabled:opacity-50"
+                    variant="primary"
+                    size="sm"
+                    isLoading={forgotSending}
+                    className="w-full font-bold"
                   >
                     {forgotSending ? "Notifying Admin..." : "Send Reset Request to Admin"}
-                  </button>
+                  </Button>
                 </form>
               </div>
             )}
@@ -241,14 +246,15 @@ export const StoreLoginScreen = ({ onBackToStudentLogin }) => {
                 🔒 Passcode access is restricted to authorized SAC store staff only.
               </p>
               {onBackToStudentLogin && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={onBackToStudentLogin}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#FF8A2A] transition-colors"
+                  className="text-slate-600 hover:text-brand-orange"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Student Google Sign-In</span>
-                </button>
+                </Button>
               )}
             </div>
           </div>

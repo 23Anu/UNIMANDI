@@ -292,10 +292,10 @@ export const MerchantDashboard = () => {
   return (
     <div className="space-y-6 text-left animate-reveal-up pb-12">
       {/* Merchant Header & Daily Sales Summary */}
-      <div className="bg-[#1B2A47] text-white p-6 sm:p-8 rounded-3xl border border-slate-700 shadow-card flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+      <div className="bg-brand-navy text-white p-6 sm:p-8 rounded-3xl border border-slate-700 shadow-card flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#FF8A2A] text-white text-[10px] font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-brand-orange text-white text-[10px] font-bold uppercase tracking-wider">
               <Store className="w-3 h-3" />
               <span>SAC Store Merchant Terminal</span>
             </span>
@@ -319,7 +319,7 @@ export const MerchantDashboard = () => {
             <span className="text-[10px] uppercase font-bold text-slate-300 block">
               Today&apos;s Sales
             </span>
-            <p className="font-heading font-black text-xl text-[#FF8A2A] mt-0.5">
+            <p className="font-heading font-extrabold text-xl text-brand-orange mt-0.5">
               ₹{todaysPaidRevenue.toLocaleString("en-IN")}
             </p>
             <span className="text-[10px] text-slate-300">{todaysOrders.length} orders today</span>
@@ -329,7 +329,7 @@ export const MerchantDashboard = () => {
             <span className="text-[10px] uppercase font-bold text-slate-300 block">
               Total Revenue
             </span>
-            <p className="font-heading font-black text-xl text-white mt-0.5">
+            <p className="font-heading font-extrabold text-xl text-white mt-0.5">
               ₹{totalSalesRevenue.toLocaleString("en-IN")}
             </p>
             <span className="text-[10px] text-emerald-300 font-semibold">
@@ -369,7 +369,7 @@ export const MerchantDashboard = () => {
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="text-xs">
-              <strong className="text-[#1B2A47] font-bold block">
+              <strong className="text-brand-navy font-bold block">
                 Low Stock Alert ({lowStockProducts.length} item{lowStockProducts.length > 1 ? "s" : ""} at ≤ 5 left)
               </strong>
               <p className="text-amber-900 mt-0.5">
@@ -392,8 +392,8 @@ export const MerchantDashboard = () => {
       <Card padding="md" className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h2 className="font-heading font-bold text-lg text-[#1B2A47] flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-[#FF8A2A]" />
+            <h2 className="font-heading font-bold text-lg text-brand-navy flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-brand-orange" />
               <span>Counter QR &amp; Pickup Code Verifier</span>
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
@@ -402,7 +402,7 @@ export const MerchantDashboard = () => {
           </div>
 
           <Button onClick={() => setIsScannerOpen(true)} variant="navy" size="md">
-            <Camera className="w-4 h-4 text-[#FF8A2A]" />
+            <Camera className="w-4 h-4 text-brand-orange" />
             <span>Open Camera QR Scanner</span>
           </Button>
         </div>
@@ -418,7 +418,7 @@ export const MerchantDashboard = () => {
               value={verifyCodeInput}
               onChange={(e) => setVerifyCodeInput(e.target.value)}
               placeholder="Enter pickup token code (e.g. UM-A1B2C3D4)"
-              className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold text-[#1B2A47] tracking-wider uppercase"
+              className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold text-brand-navy tracking-wider uppercase"
             />
           </div>
 
@@ -450,14 +450,15 @@ export const MerchantDashboard = () => {
                 <p className="mt-0.5">{verificationResult.message}</p>
               </div>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon"
               aria-label="Dismiss verification alert"
               onClick={() => setVerificationResult(null)}
-              className="text-slate-500 hover:text-[#1B2A47] p-1"
+              className="text-slate-500 hover:text-brand-navy"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         )}
       </Card>
@@ -470,10 +471,10 @@ export const MerchantDashboard = () => {
           aria-label="Camera QR Scanner"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
         >
-          <div className="relative w-full max-w-lg bg-[#1B2A47] rounded-3xl border border-slate-700 p-5 sm:p-6 text-white shadow-modal text-left space-y-4">
+          <div className="relative w-full max-w-lg bg-brand-navy rounded-3xl border border-slate-700 p-5 sm:p-6 text-white shadow-modal text-left space-y-4">
             <div className="flex items-center justify-between border-b border-slate-700 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-[#FF8A2A] text-white">
+                <div className="p-2 rounded-xl bg-brand-orange text-white">
                   <Camera className="w-5 h-5" />
                 </div>
                 <div>
@@ -485,18 +486,19 @@ export const MerchantDashboard = () => {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label="Close scanner"
                 onClick={() => setIsScannerOpen(false)}
-                className="min-w-[44px] min-h-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center"
+                className="rounded-full bg-white/10 hover:bg-white/20 text-white"
               >
                 <X className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
 
             {/* Camera Viewfinder */}
-            <div className="relative aspect-video w-full rounded-2xl bg-slate-900 border-2 border-dashed border-[#FF8A2A]/60 overflow-hidden flex items-center justify-center">
+            <div className="relative aspect-video w-full rounded-2xl bg-slate-900 border-2 border-dashed border-brand-orange/60 overflow-hidden flex items-center justify-center">
               <video
                 ref={videoRef}
                 playsInline
@@ -511,7 +513,7 @@ export const MerchantDashboard = () => {
                 </div>
               )}
               {isScanningBusy && (
-                <div className="absolute inset-0 bg-[#1B2A47]/80 flex items-center justify-center text-sm font-bold">
+                <div className="absolute inset-0 bg-brand-navy/80 flex items-center justify-center text-sm font-bold">
                   Verifying QR pass...
                 </div>
               )}
@@ -530,7 +532,7 @@ export const MerchantDashboard = () => {
                 value={verifyCodeInput}
                 onChange={(e) => setVerifyCodeInput(e.target.value)}
                 placeholder="Manual fallback: UM-XXXXXXXX"
-                className="flex-1 min-h-[44px] px-3 rounded-xl bg-white text-[#1B2A47] font-mono font-bold text-xs uppercase"
+                className="flex-1 min-h-[44px] px-3 rounded-xl bg-white text-brand-navy font-mono font-bold text-xs uppercase"
               />
               <Button type="submit" variant="primary" size="sm">
                 Verify
@@ -550,7 +552,7 @@ export const MerchantDashboard = () => {
               id: "queue",
               label: "Active Queue",
               badge: pendingOrders.length,
-              icon: <Clock className="w-4 h-4 text-[#FF8A2A]" />,
+              icon: <Clock className="w-4 h-4 text-brand-orange" />,
             },
             {
               id: "today",
@@ -594,7 +596,7 @@ export const MerchantDashboard = () => {
                 <Card key={ord.id} className="space-y-3 flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-black text-base text-[#1B2A47] bg-slate-100 px-2.5 py-1 rounded-xl">
+                      <span className="font-mono font-bold text-base text-brand-navy bg-slate-100 px-2.5 py-1 rounded-xl">
                         {ord.pickupCode || "UNPAID"}
                       </span>
                       <Badge
@@ -613,7 +615,7 @@ export const MerchantDashboard = () => {
                     </div>
 
                     <div className="text-xs">
-                      <p className="font-bold text-[#1B2A47] text-sm">
+                      <p className="font-bold text-brand-navy text-sm">
                         {ord.studentName} {ord.studentRoll ? `(${ord.studentRoll})` : ""}
                       </p>
                       <p className="text-slate-500">
@@ -624,7 +626,7 @@ export const MerchantDashboard = () => {
 
                     <div className="p-3 bg-slate-50 rounded-xl space-y-1 text-xs">
                       {(ord.items || []).map((item, idx) => (
-                        <div key={idx} className="flex justify-between text-[#1B2A47] font-semibold">
+                        <div key={idx} className="flex justify-between text-brand-navy font-semibold">
                           <span>
                             {item.quantity}x {item.name}
                           </span>
@@ -635,7 +637,7 @@ export const MerchantDashboard = () => {
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <strong className="text-sm text-[#1B2A47]">
+                    <strong className="text-sm text-brand-navy">
                       ₹{ord.totalAmount} ({ord.paymentMethod})
                     </strong>
 
@@ -726,10 +728,10 @@ export const MerchantDashboard = () => {
                       <span className="text-[10px] font-bold uppercase text-slate-500 block truncate">
                         {prod.category}
                       </span>
-                      <h4 className="font-heading font-bold text-sm text-[#1B2A47] truncate">
+                      <h4 className="font-heading font-bold text-sm text-brand-navy truncate">
                         {prod.name}
                       </h4>
-                      <span className="font-bold text-sm text-[#1B2A47]">₹{prod.price}</span>
+                      <span className="font-bold text-sm text-brand-navy">₹{prod.price}</span>
                     </div>
                   </div>
 
@@ -738,31 +740,33 @@ export const MerchantDashboard = () => {
                       {isLow ? `Low Stock (${stockCount})` : "Live Stock:"}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="icon"
                         aria-label={`Decrease stock for ${prod.name}`}
                         onClick={() =>
                           updateStoreProduct(prod.id, {
                             stockCount: Math.max(0, stockCount - 1),
                           })
                         }
-                        className="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-bold"
+                        className="bg-slate-200 hover:bg-slate-300 border-0 shadow-none text-xs font-bold"
                       >
                         -1
-                      </button>
+                      </Button>
                       <span className="font-bold px-2">{stockCount}</span>
-                      <button
-                        type="button"
+                      <Button
+                        variant="primary"
+                        size="icon"
                         aria-label={`Increase stock for ${prod.name}`}
                         onClick={() =>
                           updateStoreProduct(prod.id, {
                             stockCount: stockCount + 5,
                           })
                         }
-                        className="w-8 h-8 rounded-lg bg-[#FF8A2A] text-white text-xs font-bold"
+                        className="shadow-none text-xs font-bold"
                       >
                         +5
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -771,18 +775,19 @@ export const MerchantDashboard = () => {
                   <Badge variant={stockCount > 0 ? (isLow ? "warning" : "success") : "danger"}>
                     {stockCount > 0 ? (isLow ? `Only ${stockCount} left` : "In Stock") : "Out of Stock"}
                   </Badge>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     aria-label={`Delete ${prod.name}`}
                     onClick={() => {
                       if (window.confirm(`Remove ${prod.name} from UniMandi Store?`)) {
                         deleteStoreProduct(prod.id);
                       }
                     }}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg"
+                    className="text-danger-dark hover:bg-danger-light"
                   >
                     <Trash2 className="w-4 h-4" />
-                  </button>
+                  </Button>
                 </div>
               </Card>
             );
@@ -806,7 +811,7 @@ export const MerchantDashboard = () => {
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-sm text-[#1B2A47]">
+                      <span className="font-mono font-bold text-sm text-brand-navy">
                         {ord.pickupCode}
                       </span>
                       <Badge variant="success">Picked Up</Badge>
@@ -819,7 +824,7 @@ export const MerchantDashboard = () => {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="font-heading font-bold text-sm text-[#1B2A47] block">
+                    <span className="font-heading font-bold text-sm text-brand-navy block">
                       ₹{ord.totalAmount}
                     </span>
                     <span className="text-[10px] text-slate-500">

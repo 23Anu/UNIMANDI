@@ -40,26 +40,26 @@ export const Modal = ({
       aria-labelledby={title ? titleId : undefined}
     >
       <div
-        className="fixed inset-0 bg-[#1B2A47]/65 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-brand-navy/65 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
       <div
         className={cn(
-          "relative w-full bg-[#FDFDFB] rounded-2xl shadow-modal border border-slate-200 p-5 sm:p-6 z-10 my-6 overflow-hidden animate-reveal-up max-h-[90vh] flex flex-col text-left",
+          "relative w-full bg-brand-canvas rounded-card shadow-modal border border-slate-200 p-5 sm:p-6 z-10 my-6 overflow-hidden animate-reveal-up max-h-[90vh] flex flex-col text-left",
           maxWidth,
           className
         )}
       >
         <div className="flex items-center justify-between pb-3.5 border-b border-slate-200/80 gap-3">
-          <h2 id={titleId} className="text-lg sm:text-xl font-bold font-heading text-[#1B2A47] tracking-tight">
+          <h2 id={titleId} className="text-lg sm:text-xl font-bold font-heading text-brand-navy tracking-tight">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-slate-500 hover:text-[#1B2A47] transition-colors flex items-center justify-center shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-control hover:bg-slate-100 text-slate-500 hover:text-brand-navy transition-colors flex items-center justify-center shrink-0"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />

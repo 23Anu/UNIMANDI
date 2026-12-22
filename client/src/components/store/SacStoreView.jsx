@@ -215,11 +215,11 @@ export const SacStoreView = () => {
   return (
     <div className="space-y-6 text-left animate-reveal-up pb-16">
       {/* Official SAC Store Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#1B2A47] text-white p-6 sm:p-8 border border-slate-700 shadow-card">
+      <div className="relative overflow-hidden rounded-3xl bg-brand-navy text-white p-6 sm:p-8 border border-slate-700 shadow-card">
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF8A2A] text-white text-[11px] font-bold uppercase tracking-wider shadow-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-orange text-white text-[11px] font-bold uppercase tracking-wider shadow-sm">
                 <Store className="w-3.5 h-3.5" />
                 <span>Official SAC Counter</span>
               </span>
@@ -229,7 +229,7 @@ export const SacStoreView = () => {
               </span>
             </div>
 
-            <h1 className="font-heading font-black text-2xl sm:text-3xl text-white tracking-tight">
+            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-white tracking-tight">
               UniMandi SAC Store &amp; Stationery
             </h1>
 
@@ -239,7 +239,7 @@ export const SacStoreView = () => {
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-1">
               <span className="flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-[#FF8A2A]" />
+                <MapPin className="w-3.5 h-3.5 text-brand-orange" />
                 <span>SAC Counter #2 (Near Central Canteen)</span>
               </span>
               <span className="flex items-center gap-1">
@@ -258,7 +258,7 @@ export const SacStoreView = () => {
             </Button>
             <Link to="/orders" className="w-full">
               <Button variant="secondary" size="sm" className="w-full">
-                <QrCode className="w-4 h-4 text-[#1B2A47]" />
+                <QrCode className="w-4 h-4 text-brand-navy" />
                 <span>My Order History ({studentOrders.length})</span>
               </Button>
             </Link>
@@ -317,7 +317,7 @@ export const SacStoreView = () => {
                       className="w-full h-full object-cover"
                     />
                     {prod.isBestseller && (
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FF8A2A] text-white shadow-sm">
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-orange text-white shadow-sm">
                         Bestseller
                       </span>
                     )}
@@ -336,14 +336,14 @@ export const SacStoreView = () => {
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
                       {prod.category}
                     </span>
-                    <h2 className="font-heading font-bold text-base text-[#1B2A47] line-clamp-2">
+                    <h2 className="font-heading font-bold text-base text-brand-navy line-clamp-2">
                       {prod.name}
                     </h2>
                     <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                       {prod.description}
                     </p>
                     <div className="flex items-baseline gap-2 pt-1">
-                      <span className="font-heading font-black text-xl text-[#1B2A47]">
+                      <span className="font-heading font-extrabold text-xl text-brand-navy">
                         ₹{prod.price}
                       </span>
                       {prod.originalPrice && prod.originalPrice > prod.price && (
@@ -361,26 +361,28 @@ export const SacStoreView = () => {
                 <div className="p-4 pt-0">
                   {cartItem ? (
                     <div className="flex items-center justify-between p-1 bg-slate-100 rounded-xl border border-slate-200">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="icon"
                         aria-label={`Decrease quantity of ${prod.name}`}
                         onClick={() => updateQuantity(prod.id, -1)}
-                        className="min-w-[44px] min-h-[40px] rounded-lg bg-white text-[#1B2A47] flex items-center justify-center font-bold hover:bg-slate-200"
+                        className="border-0 shadow-none font-bold hover:bg-slate-200"
                       >
                         <Minus className="w-4 h-4" />
-                      </button>
-                      <span className="font-bold text-sm text-[#1B2A47]">
+                      </Button>
+                      <span className="font-bold text-sm text-brand-navy">
                         {cartItem.quantity} in cart
                       </span>
-                      <button
-                        type="button"
+                      <Button
+                        variant="primary"
+                        size="icon"
                         aria-label={`Increase quantity of ${prod.name}`}
                         disabled={cartItem.quantity >= stockCount}
                         onClick={() => updateQuantity(prod.id, 1)}
-                        className="min-w-[44px] min-h-[40px] rounded-lg bg-[#FF8A2A] hover:bg-[#E57416] text-white flex items-center justify-center font-bold disabled:opacity-50"
+                        className="shadow-none font-bold"
                       >
                         <Plus className="w-4 h-4" />
-                      </button>
+                      </Button>
                     </div>
                   ) : (
                     <Button
@@ -403,12 +405,12 @@ export const SacStoreView = () => {
       {/* Floating Cart Bar */}
       {cart.length > 0 && !isCartDrawerOpen && (
         <div className="fixed bottom-16 md:bottom-6 left-4 right-4 max-w-xl mx-auto z-40 animate-reveal-up">
-          <div className="p-3.5 bg-[#1B2A47] text-white rounded-2xl shadow-modal border border-slate-700 flex items-center justify-between gap-3">
+          <div className="p-3.5 bg-brand-navy text-white rounded-2xl shadow-modal border border-slate-700 flex items-center justify-between gap-3">
             <div>
               <span className="text-[11px] font-bold text-slate-300 block">
                 {totalCartItemsCount} item{totalCartItemsCount > 1 ? "s" : ""} in SAC cart
               </span>
-              <p className="font-heading font-black text-lg text-white">
+              <p className="font-heading font-extrabold text-lg text-white">
                 ₹{totalCartAmount.toLocaleString("en-IN")}
               </p>
             </div>
@@ -424,11 +426,11 @@ export const SacStoreView = () => {
       {studentOrders.length > 0 && (
         <div className="pt-6 border-t border-slate-200 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading font-bold text-lg text-[#1B2A47] flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-[#FF8A2A]" />
+            <h2 className="font-heading font-bold text-lg text-brand-navy flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-brand-orange" />
               <span>Your SAC Store Pickup Passes</span>
             </h2>
-            <Link to="/orders" className="text-xs font-bold text-[#1B2A47] hover:text-[#FF8A2A] underline">
+            <Link to="/orders" className="text-xs font-bold text-brand-navy hover:text-brand-orange underline">
               View All Orders &rarr;
             </Link>
           </div>
@@ -438,7 +440,7 @@ export const SacStoreView = () => {
               <Card key={ord.id} padding="sm" className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono font-black text-sm text-[#1B2A47]">
+                    <span className="font-mono font-bold text-sm text-brand-navy">
                       {ord.pickupCode || "Awaiting Payment"}
                     </span>
                     <Badge
@@ -459,7 +461,7 @@ export const SacStoreView = () => {
                 </div>
 
                 <Button variant="secondary" size="sm" onClick={() => setSelectedPassToView(ord)}>
-                  <QrCode className="w-4 h-4 text-[#FF8A2A]" />
+                  <QrCode className="w-4 h-4 text-brand-orange" />
                   <span>Pass</span>
                 </Button>
               </Card>
@@ -474,34 +476,34 @@ export const SacStoreView = () => {
           role="dialog"
           aria-modal="true"
           aria-label="SAC Store Cart Drawer"
-          className="fixed inset-0 z-50 flex justify-end bg-[#1B2A47]/65 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-brand-navy/65 backdrop-blur-sm"
         >
           <div className="fixed inset-0" onClick={() => setIsCartDrawerOpen(false)} aria-hidden="true" />
-          <div className="relative z-10 w-full max-w-md bg-[#FDFDFB] h-full shadow-modal border-l border-slate-200 flex flex-col">
+          <div className="relative z-10 w-full max-w-md bg-brand-canvas h-full shadow-modal border-l border-slate-200 flex flex-col">
             {/* Drawer Header */}
             <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <Store className="w-5 h-5 text-[#FF8A2A]" />
-                <h2 className="font-heading font-bold text-lg text-[#1B2A47]">
+                <Store className="w-5 h-5 text-brand-orange" />
+                <h2 className="font-heading font-bold text-lg text-brand-navy">
                   SAC Store Cart
                 </h2>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label="Close cart drawer"
                 onClick={() => setIsCartDrawerOpen(false)}
-                className="min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-[#1B2A47] flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
 
             {/* Drawer Body based on paymentState */}
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
               {paymentState === "processing" && (
                 <div className="py-16 text-center space-y-3">
-                  <Loader2 className="w-12 h-12 text-[#FF8A2A] animate-spin mx-auto" />
-                  <h3 className="font-heading font-bold text-lg text-[#1B2A47]">
+                  <Loader2 className="w-12 h-12 text-brand-orange animate-spin mx-auto" />
+                  <h3 className="font-heading font-bold text-lg text-brand-navy">
                     Processing Order &amp; Payment...
                   </h3>
                   <p className="text-xs text-slate-600">
@@ -515,7 +517,7 @@ export const SacStoreView = () => {
                   <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
                     <CheckCircle2 className="w-9 h-9" />
                   </div>
-                  <h3 className="font-heading font-extrabold text-xl text-[#1B2A47]">
+                  <h3 className="font-heading font-extrabold text-xl text-brand-navy">
                     {completedOrder.status === "pending_payment"
                       ? "Counter Order Reserved (Unpaid)"
                       : "Payment Verified & Pass Issued!"}
@@ -556,7 +558,7 @@ export const SacStoreView = () => {
                   <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
                     <AlertTriangle className="w-9 h-9" />
                   </div>
-                  <h3 className="font-heading font-bold text-xl text-[#1B2A47]">
+                  <h3 className="font-heading font-bold text-xl text-brand-navy">
                     Payment Not Completed
                   </h3>
                   <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
@@ -600,41 +602,44 @@ export const SacStoreView = () => {
                             className="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3"
                           >
                             <div className="min-w-0 flex-1">
-                              <p className="font-heading font-bold text-xs text-[#1B2A47] truncate">
+                              <p className="font-heading font-bold text-xs text-brand-navy truncate">
                                 {item.name}
                               </p>
                               <p className="text-[11px] text-slate-500">
                                 ₹{item.price} × {item.quantity} ={" "}
-                                <strong className="text-[#1B2A47]">
+                                <strong className="text-brand-navy">
                                   ₹{item.price * item.quantity}
                                 </strong>
                               </p>
                             </div>
                             <div className="flex items-center gap-1">
-                              <button
-                                type="button"
+                              <Button
+                                variant="secondary"
+                                size="icon"
                                 aria-label="Decrease item"
                                 onClick={() => updateQuantity(item.productId, -1)}
-                                className="w-8 h-8 rounded-lg bg-slate-100 text-[#1B2A47] flex items-center justify-center font-bold"
+                                className="bg-slate-100 hover:bg-slate-200 border-0 shadow-none"
                               >
                                 <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="icon"
                                 aria-label="Increase item"
                                 onClick={() => updateQuantity(item.productId, 1)}
-                                className="w-8 h-8 rounded-lg bg-slate-100 text-[#1B2A47] flex items-center justify-center font-bold"
+                                className="bg-slate-100 hover:bg-slate-200 border-0 shadow-none"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
                                 aria-label="Remove item"
                                 onClick={() => removeFromCart(item.productId)}
-                                className="w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 flex items-center justify-center"
+                                className="text-danger-dark hover:bg-danger-light"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         ))}
@@ -644,7 +649,7 @@ export const SacStoreView = () => {
                       <div className="space-y-2 pt-2 border-t border-slate-200">
                         <label
                           htmlFor="pickup-slot-select"
-                          className="block text-xs font-bold text-[#1B2A47]"
+                          className="block text-xs font-bold text-brand-navy"
                         >
                           Select Pickup Time Slot (SAC Counter #2)
                         </label>
@@ -652,7 +657,7 @@ export const SacStoreView = () => {
                           id="pickup-slot-select"
                           value={pickupSlot}
                           onChange={(e) => setPickupSlot(e.target.value)}
-                          className="w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#1B2A47]"
+                          className="w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-brand-navy"
                         >
                           {PICKUP_SLOTS.map((slot) => (
                             <option key={slot} value={slot}>
@@ -664,7 +669,7 @@ export const SacStoreView = () => {
 
                       {/* Payment Method */}
                       <div className="space-y-2 pt-2 border-t border-slate-200">
-                        <span className="block text-xs font-bold text-[#1B2A47]">
+                        <span className="block text-xs font-bold text-brand-navy">
                           Payment Method
                         </span>
                         <div className="grid grid-cols-2 gap-2">
@@ -680,15 +685,12 @@ export const SacStoreView = () => {
                               sub: "Pay & verify at SAC #2",
                             },
                           ].map((m) => (
-                            <button
+                            <Button
                               key={m.id}
-                              type="button"
+                              variant={paymentMethod === m.id ? "navy" : "secondary"}
+                              size="sm"
                               onClick={() => setPaymentMethod(m.id)}
-                              className={`min-h-[48px] p-2.5 rounded-xl border text-left transition-all ${
-                                paymentMethod === m.id
-                                  ? "bg-[#1B2A47] text-white border-[#1B2A47]"
-                                  : "bg-white text-[#1B2A47] border-slate-200"
-                              }`}
+                              className="min-h-[48px] flex-col items-start gap-0.5 p-2.5 text-left"
                             >
                               <span className="font-bold text-xs block">{m.label}</span>
                               <span
@@ -698,7 +700,7 @@ export const SacStoreView = () => {
                               >
                                 {m.sub}
                               </span>
-                            </button>
+                            </Button>
                           ))}
                         </div>
                       </div>
@@ -713,9 +715,9 @@ export const SacStoreView = () => {
                           <span>SAC Pickup Fee</span>
                           <span className="text-emerald-700 font-bold">FREE</span>
                         </div>
-                        <div className="flex justify-between font-heading font-black text-base text-[#1B2A47] pt-2 border-t border-slate-100">
+                        <div className="flex justify-between font-heading font-extrabold text-base text-brand-navy pt-2 border-t border-slate-100">
                           <span>Total Payable</span>
-                          <span className="text-[#FF8A2A]">
+                          <span className="text-brand-orange">
                             ₹{totalCartAmount.toLocaleString("en-IN")}
                           </span>
                         </div>

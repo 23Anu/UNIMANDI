@@ -4,7 +4,7 @@ import { cn } from "../../lib/cn";
 export const Skeleton = ({ className = "" }) => (
   <div
     aria-hidden="true"
-    className={cn("animate-pulse rounded-xl bg-slate-200/80", className)}
+    className={cn("animate-pulse rounded-control bg-slate-200/80", className)}
   />
 );
 
@@ -16,14 +16,14 @@ export const ListingGridSkeleton = ({ count = 8 }) => (
     {Array.from({ length: count }).map((_, idx) => (
       <div
         key={idx}
-        className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden p-3 space-y-3"
+        className="bg-white rounded-card border border-slate-200/80 overflow-hidden p-3 space-y-3"
       >
-        <Skeleton className="w-full h-44 rounded-xl" />
+        <Skeleton className="w-full h-44 rounded-control" />
         <Skeleton className="h-4 w-3/4" />
         <Skeleton className="h-3 w-1/2" />
         <div className="flex items-center justify-between pt-2">
           <Skeleton className="h-6 w-20" />
-          <Skeleton className="h-8 w-24 rounded-xl" />
+          <Skeleton className="h-8 w-24 rounded-control" />
         </div>
       </div>
     ))}
@@ -35,9 +35,9 @@ export const ListSkeleton = ({ rows = 4 }) => (
     {Array.from({ length: rows }).map((_, idx) => (
       <div
         key={idx}
-        className="p-4 rounded-2xl bg-white border border-slate-200/80 flex items-center gap-3"
+        className="p-4 rounded-card bg-white border border-slate-200/80 flex items-center gap-3"
       >
-        <Skeleton className="w-12 h-12 rounded-xl shrink-0" />
+        <Skeleton className="w-12 h-12 rounded-control shrink-0" />
         <div className="flex-1 space-y-2">
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-1/3" />

@@ -3,6 +3,7 @@ import { subscribeActiveSocket } from "../../services/socket";
 import { useAuth } from "../../context/AuthContext";
 import { useChat } from "../../context/ChatContext";
 import { MessageSquare, Handshake, Sparkles, X } from "lucide-react";
+import { Button } from "../ui";
 
 export function ToastContainer({ onOpenChat }) {
   const { currentUser } = useAuth();
@@ -130,12 +131,12 @@ export function ToastContainer({ onOpenChat }) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="pointer-events-auto bg-[#1B2A47] text-white p-3.5 rounded-xl shadow-2xl border border-slate-700/80 flex items-start gap-3 animate-slide-in backdrop-blur-md transition-all hover:border-[#FF8A2A]"
+          className="pointer-events-auto bg-brand-navy text-white p-3.5 rounded-xl shadow-2xl border border-slate-700/80 flex items-start gap-3 animate-reveal-up backdrop-blur-md transition-all hover:border-brand-orange"
           role="alert"
         >
-          <div className="w-9 h-9 rounded-lg bg-[#FF8A2A]/20 text-[#FF8A2A] flex items-center justify-center shrink-0 border border-[#FF8A2A]/30">
-            {toast.type === "chat" && <MessageSquare className="w-5 h-5 text-[#FF8A2A]" />}
-            {toast.type === "offer" && <Handshake className="w-5 h-5 text-[#10B981]" />}
+          <div className="w-9 h-9 rounded-lg bg-brand-orange/20 text-brand-orange flex items-center justify-center shrink-0 border border-brand-orange/30">
+            {toast.type === "chat" && <MessageSquare className="w-5 h-5 text-brand-orange" />}
+            {toast.type === "offer" && <Handshake className="w-5 h-5 text-success" />}
             {toast.type === "listing" && <Sparkles className="w-5 h-5 text-amber-400" />}
           </div>
 
@@ -156,13 +157,15 @@ export function ToastContainer({ onOpenChat }) {
             </p>
           </div>
 
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => removeToast(toast.id)}
-            className="text-slate-400 hover:text-white p-1 rounded-md"
+            className="text-slate-400 hover:text-white hover:bg-white/10 shrink-0"
             aria-label="Close notification"
           >
-            <X className="w-3.5 h-3.5" />
-          </button>
+            <X className="w-4 h-4" />
+          </Button>
         </div>
       ))}
     </div>

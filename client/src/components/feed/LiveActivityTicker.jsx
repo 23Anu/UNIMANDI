@@ -12,7 +12,7 @@ const LIVE_EVENTS = [
   {
     type: "store",
     icon: ShoppingBag,
-    color: "text-[#FF8A2A] bg-orange-50 border-orange-200",
+    color: "text-brand-orange bg-orange-50 border-orange-200",
     text: "UniMandi SAC Counter dispensed Casio 991CW Calculator pass",
     time: "4m ago",
   },
@@ -41,14 +41,14 @@ const LIVE_EVENTS = [
 
 export const LiveActivityTicker = () => {
   return (
-    <div className="mb-6 overflow-hidden rounded-2xl bg-white text-[#1B2A47] border border-slate-200/90 shadow-2xs py-2.5 px-3 flex items-center gap-3 text-xs">
+    <div className="mb-6 overflow-hidden rounded-2xl bg-white text-brand-navy border border-slate-200/90 shadow-sm py-2.5 px-3 flex items-center gap-3 text-xs">
       {/* Live Badge */}
-      <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-100 text-[#1B2A47] font-bold shrink-0 border border-slate-200">
+      <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-100 text-brand-navy font-bold shrink-0 border border-slate-200">
         <span className="relative flex h-2 w-2">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
         </span>
-        <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Campus Live</span>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Campus Live</span>
       </div>
 
       {/* Scrolling Ticker Track */}
@@ -62,7 +62,7 @@ export const LiveActivityTicker = () => {
                 <span className={`p-1 rounded-md border ${item.color} shrink-0`}>
                   <Icon className="w-3 h-3" />
                 </span>
-                <span className="font-semibold text-[11px] text-[#1B2A47]">{item.text}</span>
+                <span className="font-semibold text-[11px] text-brand-navy">{item.text}</span>
                 <span className="text-[10px] text-slate-400 font-mono">({item.time})</span>
                 <span className="text-slate-300 mx-2">•</span>
               </div>

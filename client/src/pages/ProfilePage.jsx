@@ -61,7 +61,7 @@ export function ProfilePage() {
           <Avatar src={peer.avatar} name={peer.name} size="xl" />
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="font-heading font-bold text-xl text-[#1B2A47]">{peer.name}</h1>
+              <h1 className="font-heading font-bold text-xl text-brand-navy">{peer.name}</h1>
               {peer.isVerified && (
                 <Badge variant="success">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -70,12 +70,12 @@ export function ProfilePage() {
               )}
             </div>
             <p className="text-sm text-slate-600 flex items-center gap-1.5">
-              <GraduationCap className="w-4 h-4 text-[#FF8A2A]" />
+              <GraduationCap className="w-4 h-4 text-brand-orange" />
               <span>
                 {peer.branch || "Campus Student"} • {peer.year || "Active"}
               </span>
             </p>
-            <div className="flex items-center gap-1.5 text-sm font-bold text-[#1B2A47]">
+            <div className="flex items-center gap-1.5 text-sm font-bold text-brand-navy">
               <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
               <span>{peer.trustScore || "5.0"} Campus Trust</span>
               {peer.dealsCount != null && (
@@ -101,15 +101,18 @@ export function ProfilePage() {
 
       {Array.isArray(peer.ratingsReceived) && peer.ratingsReceived.length > 0 && (
         <Card padding="lg" className="space-y-3">
-          <h2 className="font-heading font-bold text-base text-[#1B2A47]">
+          <h2 className="font-heading font-bold text-base text-brand-navy">
             Campus Reviews ({peer.ratingsReceived.length})
           </h2>
           <div className="space-y-2.5">
             {peer.ratingsReceived.map((rev) => (
-              <div key={rev.id} className="p-3 rounded-xl bg-[#FDFDFB] border border-slate-200 text-xs space-y-1">
-                <div className="flex items-center justify-between font-bold text-[#1B2A47]">
+              <div key={rev.id} className="p-3 rounded-xl bg-brand-canvas border border-slate-200 text-xs space-y-1">
+                <div className="flex items-center justify-between font-bold text-brand-navy">
                   <span>{rev.fromUser?.name || "Student"}</span>
-                  <span className="text-amber-600">★ {rev.rating}</span>
+                  <span className="inline-flex items-center gap-1 text-warning-dark">
+                    <Star className="w-3.5 h-3.5 fill-warning text-warning" aria-hidden="true" />
+                    <span>{rev.rating}</span>
+                  </span>
                 </div>
                 {rev.comment && <p className="text-slate-600">{rev.comment}</p>}
               </div>

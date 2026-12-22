@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   PlusCircle,
@@ -10,11 +10,13 @@ import {
   Heart,
   Store,
   ShoppingBag,
+  ListChecks,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useChat } from "../../context/ChatContext";
 import { useListings } from "../../context/ListingsContext";
 import { useStore } from "../../context/StoreContext";
+import { Avatar, Button } from "../ui";
 
 export const Navbar = ({
   onOpenPostModal,
@@ -27,6 +29,7 @@ export const Navbar = ({
   const { wishlist } = useListings();
   const { orders } = useStore();
   const [showPersonaMenu, setShowPersonaMenu] = useState(false);
+  const menuRef = useRef(null);
 
   const isStoreManager =
     currentUser?.role === "merchant" || currentUser?.id === "user_kampus_store";
@@ -36,226 +39,254 @@ export const Navbar = ({
       ["pending_payment", "paid", "ready", "Pending Pickup", "Ready for Pickup"].includes(o.status)
     )?.length || 0;
 
+  useEffect(() => {
+    if (!showPersonaMenu) return undefined;
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowPersonaMenu(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setShowPersonaMenu(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showPersonaMenu]);
+
   const navLinkClass = ({ isActive }) =>
-    `min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center ${
+    `min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
       isActive
-        ? "bg-slate-100 text-[#1B2A47]"
-        : "text-slate-600 hover:text-[#1B2A47] hover:bg-slate-50"
+        ? "bg-slate-100 text-brand-navy"
+        : "text-slate-600 hover:text-brand-navy hover:bg-slate-50"
     }`;
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-3">
-          {/* Logo & Campus Tag */}
-          <Link to="/" className="flex items-center gap-2.5 group min-h-[44px]">
+          {/* Logo */}
+          <Link to="/" className="flex items-center gap-2.5 group min-h-[44px] shrink-0">
             <img
               src="/logo-96.webp"
               alt="UNIMANDI Logo"
-              width="40"
-              height="40"
+              width="36"
+              height="36"
               decoding="async"
-              className="w-10 h-10 object-contain rounded-xl shadow-xs border border-slate-200/80 bg-white p-0.5 group-hover:scale-105 transition-transform"
+              className="w-9 h-9 object-contain rounded-xl border border-slate-200 bg-white p-0.5 shrink-0"
             />
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-heading font-black text-xl text-[#1B2A47] tracking-tight">
-                  UNI<span className="text-[#FF8A2A]">MANDI</span>
-                </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[#FF8A2A]/15 text-[#C25A0A]">
-                  Campus
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 hidden sm:block font-medium">
-                Buy • Sell • Rent • Connect
-              </p>
+            <div className="leading-tight">
+              <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-navy tracking-tight whitespace-nowrap block">
+                UNI<span className="text-brand-orange">MANDI</span>
+              </span>
+              <span className="hidden xl:block text-xs text-slate-500 font-medium">
+                Campus Marketplace
+              </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
+          {/* Grouped Desktop Navigation Links */}
           <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
             <NavLink to="/" end className={navLinkClass}>
               Feed
             </NavLink>
             <NavLink to="/browse" className={navLinkClass}>
-              Browse All
+              Browse
             </NavLink>
             <NavLink
               to="/store"
               className={({ isActive }) =>
-                `min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                `min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
                   isActive
-                    ? "bg-[#1B2A47] text-white shadow-xs"
-                    : "text-slate-600 hover:text-[#1B2A47] hover:bg-slate-100"
+                    ? "bg-brand-navy text-white shadow-sm"
+                    : "text-slate-600 hover:text-brand-navy hover:bg-slate-50"
                 }`
               }
             >
-              <Store className="w-4 h-4 text-[#FF8A2A]" />
-              <span>UniMandi Store</span>
-              {isStoreManager ? (
-                <span className="text-[10px] bg-[#FF8A2A] text-white px-1.5 py-0.5 rounded-full font-bold">
-                  {pendingOrdersCount} Queue
-                </span>
-              ) : (
-                <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
-                  Pickup Pass
+              <Store className="w-4 h-4 text-brand-orange shrink-0" />
+              <span>SAC Store</span>
+              {isStoreManager && pendingOrdersCount > 0 && (
+                <span className="text-xs bg-brand-orange text-white px-2 py-0.5 rounded-full font-bold">
+                  {pendingOrdersCount}
                 </span>
               )}
-            </NavLink>
-            <NavLink to="/saved" className={navLinkClass}>
-              <Heart
-                className={`w-3.5 h-3.5 mr-1.5 ${
-                  wishlist.length > 0 ? "fill-[#FF8A2A] text-[#FF8A2A]" : ""
-                }`}
-              />
-              <span>Saved ({wishlist.length})</span>
-            </NavLink>
-            <NavLink to="/mylistings" className={navLinkClass}>
-              My Listings
             </NavLink>
             <NavLink to="/orders" className={navLinkClass}>
               Orders
             </NavLink>
-            {isAdmin && (
-              <NavLink to="/admin" className={navLinkClass}>
-                Admin
-              </NavLink>
-            )}
           </nav>
 
           {/* Right Action Items */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="primary"
+              size="sm"
               onClick={onOpenPostModal}
-              className="btn-primary text-xs sm:text-sm px-3.5 shadow-sm"
+              className="hidden md:inline-flex text-sm px-4 whitespace-nowrap"
               title="Post an Item"
             >
               <PlusCircle className="w-4 h-4 text-white" />
-              <span className="hidden sm:inline">Post an Item</span>
-            </button>
+              <span>Post Item</span>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="icon"
               onClick={onOpenChatDrawer}
-              className="relative min-w-[44px] min-h-[44px] p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1B2A47] transition-colors border border-slate-200 flex items-center justify-center"
+              className="relative bg-slate-100 hover:bg-slate-200 border-slate-200 shadow-none"
               aria-label="Open Campus Chats"
               title="Campus Chats"
             >
               <MessageSquare className="w-5 h-5" />
               {totalUnreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#FF8A2A] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 bg-brand-orange text-white text-xs font-bold rounded-full flex items-center justify-center ring-2 ring-white">
                   {totalUnreadCount > 99 ? "99+" : totalUnreadCount}
                 </span>
               )}
-            </button>
+            </Button>
 
             {currentUser && (
-              <div className="relative">
-                <button
-                  type="button"
+              <div className="relative" ref={menuRef}>
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setShowPersonaMenu((v) => !v)}
                   aria-expanded={showPersonaMenu}
+                  aria-haspopup="menu"
                   aria-label="Open profile menu"
-                  className="min-h-[44px] flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-left transition-all"
+                  className="gap-2 pl-1.5 pr-2.5 py-1 bg-slate-100 hover:bg-slate-200 border-slate-200 shadow-none text-left"
                 >
-                  <img
+                  <Avatar
                     src={currentUser.avatar}
-                    alt={currentUser.name || "Student avatar"}
-                    className="w-7 h-7 rounded-lg object-cover ring-1 ring-slate-300"
+                    name={currentUser.name}
+                    size="sm"
                   />
-                  <div className="hidden lg:block text-left leading-tight">
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs font-bold text-[#1B2A47]">
-                        {currentUser.name}
-                      </span>
-                      {currentUser.isVerified && (
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] fill-emerald-50" />
-                      )}
-                    </div>
-                    <span className="text-[10px] text-slate-500 font-medium">
-                      {(currentUser.branch || "Campus").split(" ")[0]} • {currentUser.year || "Student"}
-                    </span>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 hidden sm:block" />
-                </button>
+                  <span className="hidden lg:inline text-xs font-bold text-brand-navy truncate max-w-[110px]">
+                    {currentUser.name}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 hidden sm:block shrink-0" />
+                </Button>
 
                 {showPersonaMenu && (
                   <div
+                    role="menu"
                     className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-modal border border-slate-200 p-2 z-50 animate-reveal-up"
                     onClick={() => setShowPersonaMenu(false)}
                   >
+                    <div className="px-3 py-2 border-b border-slate-100 mb-1.5 text-left">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-brand-navy truncate">
+                          {currentUser.name}
+                        </span>
+                        {currentUser.isVerified && (
+                          <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 truncate">
+                        {(currentUser.branch || "Campus").split(" ")[0]} • {currentUser.year || "Student"}
+                      </p>
+                    </div>
+
                     {registeredUsers.length > 0 && (
                       <div className="space-y-1 max-h-52 overflow-y-auto pr-1 pb-2 border-b border-slate-100 mb-1.5">
                         {registeredUsers.map((user) => (
-                          <button
+                          <Button
                             key={user.id}
-                            type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => switchUser?.(user.id)}
-                            className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-slate-50"
+                            className="w-full justify-start gap-2.5 p-2 text-left hover:bg-slate-50"
                           >
-                            <img
-                              src={user.avatar}
-                              alt={user.name}
-                              className="w-8 h-8 rounded-lg object-cover ring-1 ring-slate-200"
-                            />
-                            <span className="text-xs font-bold text-[#1B2A47] truncate">
+                            <Avatar src={user.avatar} name={user.name} size="sm" />
+                            <span className="text-xs font-bold text-brand-navy truncate">
                               {user.name}
                             </span>
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     )}
 
                     <div className="space-y-1">
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => onOpenProfileView()}
-                        className="w-full min-h-[44px] text-left px-3 py-2 text-xs font-semibold text-[#1B2A47] hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-2"
+                        className="w-full justify-start text-left px-3 py-2 text-xs font-semibold text-brand-navy hover:bg-slate-100"
                       >
-                        <User className="w-4 h-4 text-[#FF8A2A]" />
-                        <span>View Profile &amp; Verification</span>
-                      </button>
+                        <User className="w-4 h-4 text-brand-orange" />
+                        <span>Profile &amp; Verification</span>
+                      </Button>
 
-                      <button
-                        type="button"
-                        onClick={() => navigate("/orders")}
-                        className="w-full min-h-[44px] text-left px-3 py-2 text-xs font-semibold text-[#1B2A47] hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-2"
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate("/saved")}
+                        className="w-full justify-start text-left px-3 py-2 text-xs font-semibold text-brand-navy hover:bg-slate-100"
                       >
-                        <ShoppingBag className="w-4 h-4 text-[#1B2A47]" />
-                        <span>My Store Orders</span>
-                      </button>
+                        <Heart
+                          className={`w-4 h-4 ${
+                            wishlist.length > 0 ? "fill-brand-orange text-brand-orange" : "text-slate-500"
+                          }`}
+                        />
+                        <span>Saved Wishlist ({wishlist.length})</span>
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate("/mylistings")}
+                        className="w-full justify-start text-left px-3 py-2 text-xs font-semibold text-brand-navy hover:bg-slate-100"
+                      >
+                        <ListChecks className="w-4 h-4 text-slate-500" />
+                        <span>My Listings</span>
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate("/orders")}
+                        className="w-full justify-start text-left px-3 py-2 text-xs font-semibold text-brand-navy hover:bg-slate-100"
+                      >
+                        <ShoppingBag className="w-4 h-4 text-slate-500" />
+                        <span>Store Orders</span>
+                      </Button>
 
                       {!isStoreManager && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => navigate("/store-login")}
-                          className="w-full min-h-[44px] text-left px-3 py-2 text-xs font-semibold text-[#1B2A47] hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-2"
+                          className="w-full justify-start text-left px-3 py-2 text-xs font-semibold text-brand-navy hover:bg-slate-100"
                         >
-                          <Store className="w-4 h-4 text-[#FF8A2A]" />
+                          <Store className="w-4 h-4 text-brand-orange" />
                           <span>SAC Store Operator Login</span>
-                        </button>
+                        </Button>
                       )}
 
                       {isAdmin && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => navigate("/admin")}
-                          className="w-full min-h-[44px] text-left px-3 py-2 text-xs font-semibold text-[#1B2A47] hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-2"
+                          className="w-full justify-start text-left px-3 py-2 text-xs font-semibold text-brand-navy hover:bg-slate-100"
                         >
-                          <ShieldCheck className="w-4 h-4 text-[#FF8A2A]" />
+                          <ShieldCheck className="w-4 h-4 text-brand-orange" />
                           <span>Admin Moderation Panel</span>
-                        </button>
+                        </Button>
                       )}
 
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => logout()}
-                        className="w-full min-h-[44px] text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors flex items-center gap-2"
+                        className="w-full justify-start text-left px-3 py-2 text-xs font-semibold text-danger-dark hover:bg-danger-light"
                       >
                         <LogOut className="w-4 h-4" />
                         <span>Log Out</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}

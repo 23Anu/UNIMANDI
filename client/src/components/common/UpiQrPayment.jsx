@@ -8,6 +8,7 @@ import {
     Loader2,
     ShieldCheck,
 } from "lucide-react";
+import { Button } from "../ui";
 
 const UPI_ID = import.meta.env.VITE_SAC_UPI_ID || "sacstore@campus.upi";
 const UPI_NAME = import.meta.env.VITE_SAC_UPI_NAME || "UniMandi Campus";
@@ -101,7 +102,7 @@ export const UpiQrPayment = ({
                 />
                 {/* Amount overlay badge */}
                 <div
-                    className="absolute -bottom-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-white text-sm font-extrabold shadow-md"
+                    className="absolute -bottom-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-white text-sm font-bold shadow-md"
                     style={{ backgroundColor: accentColor }}
                 >
                     ₹{amount.toLocaleString("en-IN")}
@@ -114,17 +115,20 @@ export const UpiQrPayment = ({
                     <span className="text-[10px] font-bold text-slate-400 uppercase">UPI ID:</span>
                     <span className="text-xs font-bold text-slate-800 font-mono">{UPI_ID}</span>
                 </div>
-                <button
+                <Button
+                    variant="secondary"
+                    size="icon"
                     onClick={handleCopyUpiId}
-                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 transition-all"
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-500 border-0 shadow-none"
                     title="Copy UPI ID"
+                    aria-label="Copy UPI ID"
                 >
                     {copied ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-4 h-4 text-success" />
                     ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-4 h-4" />
                     )}
-                </button>
+                </Button>
             </div>
 
             {/* Trust badge */}
@@ -144,40 +148,41 @@ export const UpiQrPayment = ({
                     onChange={(e) => setUtrRef(e.target.value)}
                     placeholder="Enter 12-digit UPI UTR / Ref ID"
                     maxLength={22}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-[#1B2A47]"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-brand-navy"
                 />
                 {utrError && <p className="text-[11px] font-semibold text-rose-600">{utrError}</p>}
             </div>
 
             {/* Action Buttons */}
             <div className="w-full max-w-[280px] space-y-2 pt-1">
-                <button
-                    type="button"
+                <Button
+                    variant="primary"
+                    size="sm"
                     onClick={handleConfirmPayment}
-                    disabled={confirming || utrRef.trim().length < 12}
-                    className="w-full min-h-[44px] py-3 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-60 active:scale-95"
+                    isLoading={confirming}
+                    disabled={utrRef.trim().length < 12}
+                    className="w-full rounded-card font-bold"
                     style={{ backgroundColor: confirming ? "#94a3b8" : accentColor }}
                 >
                     {confirming ? (
-                        <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Recording UTR...</span>
-                        </>
+                        <span>Recording UTR...</span>
                     ) : (
                         <>
                             <CheckCircle2 className="w-4 h-4" />
                             <span>Submit UTR for ₹{amount.toLocaleString("en-IN")}</span>
                         </>
                     )}
-                </button>
+                </Button>
 
                 {onCancel && (
-                    <button
+                    <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={onCancel}
-                        className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs transition-all border border-slate-200"
+                        className="w-full rounded-card bg-slate-100 hover:bg-slate-200 text-slate-600"
                     >
                         Cancel / Go Back
-                    </button>
+                    </Button>
                 )}
             </div>
         </div>

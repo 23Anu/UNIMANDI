@@ -10,6 +10,7 @@ import {
   Radio,
   ArrowRight
 } from "lucide-react";
+import { Button } from "../ui";
 
 const CAMPUS_ACTIVITIES = [
   {
@@ -33,7 +34,7 @@ const CAMPUS_ACTIVITIES = [
     item: "Casio fx-991CW ClassWiz",
     type: "store",
     time: "2 mins ago",
-    badgeColor: "bg-[#FF8A2A]/20 text-[#FF7A45] border-[#FF8A2A]/30",
+    badgeColor: "bg-brand-orange/20 text-brand-orange border-brand-orange/30",
     icon: ShoppingBag,
   },
   {
@@ -102,12 +103,12 @@ export const LiveActivityToast = () => {
   return (
     <div className="fixed bottom-20 md:bottom-6 left-4 sm:left-6 z-40 max-w-sm pointer-events-auto animate-reveal-up">
       <div
-        className={`relative overflow-hidden rounded-2xl bg-[#1B2A47]/95 text-white backdrop-blur-xl border border-slate-700/80 p-3.5 shadow-2xl transition-all duration-400 flex items-center gap-3.5 ${
+        className={`relative overflow-hidden rounded-2xl bg-brand-navy/95 text-white backdrop-blur-xl border border-slate-700/80 p-3.5 shadow-2xl transition-all duration-400 flex items-center gap-3.5 ${
           animating ? "opacity-0 -translate-y-2 scale-95" : "opacity-100 translate-y-0 scale-100"
         }`}
       >
         {/* Ambient Glow Accent */}
-        <div className="absolute -left-4 -top-4 w-20 h-20 bg-[#FF8A2A]/30 rounded-full blur-xl pointer-events-none" />
+        <div className="absolute -left-4 -top-4 w-20 h-20 bg-brand-orange/30 rounded-full blur-xl pointer-events-none" />
 
         {/* Student Avatar with Live Radar Ring */}
         <div className="relative shrink-0">
@@ -118,7 +119,7 @@ export const LiveActivityToast = () => {
           />
           <span className="absolute -bottom-1 -right-1 flex h-4 w-4">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-[#1B2A47] items-center justify-center border border-slate-700">
+            <span className="relative inline-flex rounded-full h-4 w-4 bg-brand-navy items-center justify-center border border-slate-700">
               <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             </span>
           </span>
@@ -153,13 +154,16 @@ export const LiveActivityToast = () => {
         </div>
 
         {/* Dismiss Button */}
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => setIsDismissed(true)}
-          className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          className="rounded-full text-slate-400 hover:text-white hover:bg-white/10 shrink-0"
+          aria-label="Dismiss campus notifications"
           title="Dismiss campus notifications"
         >
-          <X className="w-3.5 h-3.5" />
-        </button>
+          <X className="w-4 h-4" />
+        </Button>
       </div>
     </div>
   );

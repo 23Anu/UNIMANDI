@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Star, CheckCircle, Sparkles, X } from "lucide-react";
-import { Modal } from "../common/Modal";
+import { Modal, Button, Chip } from "../ui";
 
 const TRUST_TAGS = [
   "On time",
@@ -59,7 +59,7 @@ export const RatingModal = ({
           <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-500/30 flex items-center justify-center mx-auto mb-3">
             <CheckCircle className="w-8 h-8" />
           </div>
-          <h3 className="font-display font-bold text-xl text-[#1B2A47]">
+          <h3 className="font-display font-bold text-xl text-brand-navy">
             Rating Submitted!
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -75,13 +75,15 @@ export const RatingModal = ({
           {/* Star Rating Selection */}
           <div className="flex items-center justify-center gap-2 py-3 bg-slate-50 rounded-2xl border border-slate-200">
             {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 key={star}
                 onMouseEnter={() => setHoverRating(star)}
                 onMouseLeave={() => setHoverRating(0)}
                 onClick={() => setRating(star)}
-                className="p-1 transition-transform hover:scale-125 focus:outline-none"
+                aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
+                className="hover:bg-transparent hover:scale-125"
               >
                 <Star
                   className={`w-7 h-7 ${
@@ -90,32 +92,27 @@ export const RatingModal = ({
                       : "text-slate-300"
                   }`}
                 />
-              </button>
+              </Button>
             ))}
           </div>
 
           {/* Trust Tags */}
           <div>
-            <label className="block font-bold uppercase tracking-wider text-slate-500 text-[10px] mb-2">
+            <label className="block font-semibold text-slate-600 text-xs mb-2">
               Select Trust Tags
             </label>
             <div className="flex flex-wrap gap-1.5">
               {TRUST_TAGS.map((tag) => {
                 const isSelected = selectedTags.includes(tag);
                 return (
-                  <button
+                  <Chip
                     key={tag}
-                    type="button"
+                    selected={isSelected}
                     onClick={() => toggleTag(tag)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border ${
-                      isSelected
-                        ? "bg-[#1B2A47] text-white border-[#1B2A47]"
-                        : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
-                    }`}
+                    className="rounded-full"
                   >
-                    {isSelected ? "✓ " : "+ "}
                     {tag}
-                  </button>
+                  </Chip>
                 );
               })}
             </div>
@@ -123,7 +120,7 @@ export const RatingModal = ({
 
           {/* Review Comment */}
           <div>
-            <label className="block font-bold uppercase tracking-wider text-slate-500 text-[10px] mb-1">
+            <label className="block font-semibold text-slate-600 text-xs mb-1">
               Add a brief comment (optional)
             </label>
             <textarea
@@ -131,25 +128,18 @@ export const RatingModal = ({
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="e.g. Handed over right on time at the SAC Nescafe stall, item was clean..."
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/30"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-control text-xs text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-orange/30"
             />
           </div>
 
           <div className="pt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-secondary text-xs py-2 px-3"
-            >
+            <Button variant="secondary" size="sm" onClick={onClose}>
               Skip
-            </button>
-            <button
-              type="submit"
-              className="btn-primary text-xs py-2 px-4 font-bold shadow-sm"
-            >
+            </Button>
+            <Button type="submit" variant="primary" size="sm">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Submit Trust Rating</span>
-            </button>
+            </Button>
           </div>
         </form>
       )}

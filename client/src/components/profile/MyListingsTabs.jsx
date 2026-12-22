@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { PlusCircle, Edit3, Trash2, Eye, ExternalLink, RefreshCw, CheckCircle2 } from "lucide-react";
-import { StatusBadge, TypeBadge } from "../common/Badge";
 import { useAuth } from "../../context/AuthContext";
 import { useListings } from "../../context/ListingsContext";
-import { Button, EmptyState, Input, Modal, Select, Tabs, Textarea } from "../ui";
+import { Button, EmptyState, Input, Modal, Select, StatusBadge, Tabs, Textarea, TypeBadge } from "../ui";
 
 export const MyListingsTabs = ({ onOpenPostModal, onSelectListing }) => {
   const { currentUser } = useAuth();
@@ -68,7 +67,7 @@ export const MyListingsTabs = ({ onOpenPostModal, onSelectListing }) => {
     <div className="space-y-5 text-left">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-slate-200 shadow-card">
         <div>
-          <h2 className="font-heading font-bold text-xl text-[#1B2A47]">
+          <h2 className="font-heading font-bold text-xl text-brand-navy">
             My Items &amp; Saved Deals
           </h2>
           <p className="text-xs text-slate-600">
@@ -133,21 +132,21 @@ export const MyListingsTabs = ({ onOpenPostModal, onSelectListing }) => {
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-                      <span className="uppercase font-bold tracking-wider truncate">
+                    <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+                      <span className="font-semibold truncate">
                         {item.category}
                       </span>
                       <span className="flex items-center gap-1 shrink-0">
-                        <Eye className="w-3 h-3" /> {item.views || 1} views
+                        <Eye className="w-3.5 h-3.5" aria-hidden="true" /> {item.views || 1} views
                       </span>
                     </div>
 
-                    <h3 className="font-heading font-bold text-sm text-[#1B2A47] line-clamp-1">
+                    <h3 className="font-heading font-bold text-sm text-brand-navy line-clamp-1">
                       {item.title}
                     </h3>
 
                     <div className="flex items-baseline gap-1 mt-1">
-                      <span className="font-heading font-black text-lg text-[#1B2A47]">
+                      <span className="font-heading font-extrabold text-lg text-brand-navy">
                         ₹{Number(item.price || 0).toLocaleString("en-IN")}
                       </span>
                       {item.type === "Rent" && item.rentDuration && (
@@ -159,10 +158,10 @@ export const MyListingsTabs = ({ onOpenPostModal, onSelectListing }) => {
 
                     {isOwn && (item.isExpired || (item.expiresInDays != null && item.expiresInDays <= 5)) && (
                       <div
-                        className={`mt-2 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-between gap-2 ${
+                        className={`mt-2 px-2.5 py-1.5 rounded-control text-xs font-semibold flex items-center justify-between gap-2 ${
                           item.isExpired
-                            ? "bg-rose-50 text-rose-800 border border-rose-200"
-                            : "bg-amber-50 text-amber-800 border border-amber-200"
+                            ? "bg-danger-light text-danger-dark border border-danger-border"
+                            : "bg-warning-light text-warning-dark border border-warning-border"
                         }`}
                       >
                         <span>
@@ -170,17 +169,18 @@ export const MyListingsTabs = ({ onOpenPostModal, onSelectListing }) => {
                             ? "Expired (hidden from feed)"
                             : `Expires in ${item.expiresInDays} day${item.expiresInDays === 1 ? "" : "s"}`}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => renewListing(item.id)}
-                          className="underline font-bold shrink-0"
+                          className="underline font-bold shrink-0 px-2"
                         >
                           Renew 30d
-                        </button>
+                        </Button>
                       </div>
                     )}
                     {isOwn && !item.isExpired && (item.expiresInDays == null || item.expiresInDays > 5) && (
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p className="text-xs text-slate-500 mt-1">
                         Auto-expires in {item.expiresInDays ?? 30} days
                       </p>
                     )}
@@ -191,73 +191,79 @@ export const MyListingsTabs = ({ onOpenPostModal, onSelectListing }) => {
                 <div className="pt-3 border-t border-slate-100 space-y-2">
                   {isOwn && activeTab !== "Saved" ? (
                     <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => openEditModal(item)}
-                        className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1B2A47] text-xs font-semibold inline-flex items-center gap-1"
+                        className="bg-slate-100 hover:bg-slate-200 border-0 shadow-none"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Edit</span>
-                      </button>
+                      </Button>
 
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() =>
                           updateListingStatus(
                             item.id,
                             item.status === "Available" ? soldStatus : "Available"
                           )
                         }
-                        className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1"
+                        className="bg-success-light hover:bg-emerald-100 text-success-dark border-success-border"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>
                           {item.status === "Available" ? `Mark ${soldStatus}` : "Mark Available"}
                         </span>
-                      </button>
+                      </Button>
 
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => renewListing(item.id)}
-                        className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#C25A0A] border border-orange-200 text-xs font-semibold inline-flex items-center gap-1"
+                        className="bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         <span>Renew</span>
-                      </button>
+                      </Button>
                     </div>
                   ) : null}
 
                   <div className="flex items-center justify-between pt-1">
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => onSelectListing(item)}
-                      className="min-h-[38px] text-xs text-[#1B2A47] hover:text-[#FF8A2A] inline-flex items-center gap-1 font-semibold"
+                      className="px-2 hover:text-brand-orange"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>Open Listing</span>
-                    </button>
+                    </Button>
 
                     {activeTab === "Saved" ? (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => toggleWishlist(item.id)}
-                        className="min-h-[38px] px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl"
+                        className="text-danger-dark hover:bg-danger-light"
                       >
                         Remove Saved
-                      </button>
+                      </Button>
                     ) : isOwn ? (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => {
                           if (window.confirm(`Permanently delete "${item.title}"?`)) {
                             deleteListing(item.id);
                           }
                         }}
                         aria-label="Delete listing"
-                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                        className="text-danger-dark hover:bg-danger-light"
                       >
                         <Trash2 className="w-4 h-4" />
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 </div>

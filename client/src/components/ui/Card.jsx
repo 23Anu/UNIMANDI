@@ -14,9 +14,9 @@ export const Card = ({
   return (
     <div
       className={cn(
-        "bg-white rounded-2xl border border-slate-200/90 shadow-card text-[#1B2A47]",
+        "bg-white rounded-card border border-slate-200/90 shadow-card text-brand-navy",
         interactive &&
-          "hover:shadow-card-hover hover:border-[#FF8A2A]/50 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer",
+          "hover:shadow-card-hover hover:border-brand-orange/50 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer",
         paddingClass,
         className
       )}

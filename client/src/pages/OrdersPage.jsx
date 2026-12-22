@@ -24,7 +24,7 @@ export function OrdersPage() {
     <div className="max-w-4xl mx-auto py-4 text-left space-y-5 animate-reveal-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-heading font-extrabold text-2xl text-[#1B2A47]">
+          <h1 className="font-heading font-extrabold text-2xl text-brand-navy">
             My SAC Store Orders
           </h1>
           <p className="text-sm text-slate-600 mt-0.5">
@@ -33,8 +33,8 @@ export function OrdersPage() {
         </div>
 
         <Link to="/store">
-          <Button variant="primary" size="sm">
-            <ShoppingBag className="w-4 h-4" />
+          <Button variant={studentOrders.length > 0 ? "secondary" : "primary"} size="md">
+            <ShoppingBag className="w-4 h-4" aria-hidden="true" />
             <span>Visit SAC Store</span>
           </Button>
         </Link>
@@ -71,7 +71,7 @@ export function OrdersPage() {
               <Card key={order.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-heading font-bold text-sm text-[#1B2A47]">
+                    <span className="font-heading font-bold text-sm text-brand-navy">
                       Order #{order.id}
                     </span>
                     <Badge variant={st.variant}>{st.label}</Badge>
@@ -80,7 +80,7 @@ export function OrdersPage() {
                     {(order.items || []).map((it) => `${it.quantity}× ${it.name}`).join(", ")}
                   </p>
                   <p className="text-xs text-slate-500">
-                    Total: <strong className="text-[#1B2A47]">₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}</strong> •{" "}
+                    Total: <strong className="text-brand-navy">₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}</strong> •{" "}
                     {order.pickupSlot || "SAC Counter #2"}
                   </p>
                 </div>

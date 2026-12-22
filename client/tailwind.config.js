@@ -8,6 +8,7 @@ export default {
     extend: {
       colors: {
         // UniMandi Brand Design System (Navy #1B2A47, Orange #FF8A2A, Off-white #FDFDFB)
+        // Neutral grays use Tailwind's built-in `slate` palette.
         brand: {
           navy: '#1B2A47',
           'navy-dark': '#111C30',
@@ -15,82 +16,37 @@ export default {
           'orange-hover': '#E57416',
           canvas: '#FDFDFB',
         },
-        charcoal: {
-          950: '#111C30',
-          900: '#1B2A47',
-          800: '#243658',
-          700: '#31476E',
-          600: '#475E85',
-          500: '#64748B',
+        // Semantic status colors
+        success: {
+          light: '#ECFDF5',
+          DEFAULT: '#059669',
+          dark: '#047857',
+          border: '#A7F3D0',
         },
-        orange: {
-          50: '#FFF7ED',
-          100: '#FFEDD5',
-          200: '#FED7AA',
-          400: '#FFA152',
-          500: '#FF8A2A',
-          600: '#E57416',
-          700: '#C25A0A',
+        warning: {
+          light: '#FFFBEB',
+          DEFAULT: '#D97706',
+          dark: '#B45309',
+          border: '#FDE68A',
         },
-        surface: {
-          50: '#FFFFFF',
-          100: '#FDFDFB',
-          200: '#F5F4F0',
-          300: '#EAE8E1',
-          400: '#DCD9CF',
-          500: '#C8C4B8',
+        danger: {
+          light: '#FFF1F2',
+          DEFAULT: '#E11D48',
+          dark: '#BE123C',
+          border: '#FECDD3',
         },
-        cream: {
-          50: '#FFFFFF',
-          100: '#FDFDFB',
-          200: '#F5F4F0',
-          300: '#EAE8E1',
-          400: '#DCD9CF',
-          500: '#C8C4B8',
+        info: {
+          light: '#EFF6FF',
+          DEFAULT: '#2563EB',
+          dark: '#1D4ED8',
+          border: '#BFDBFE',
         },
-        navy: {
-          900: '#111C30',
-          800: '#1B2A47',
-          700: '#243658',
-          600: '#31476E',
-          500: '#475E85',
-        },
-        marigold: {
-          400: '#FFA152',
-          500: '#FF8A2A',
-          600: '#E57416',
-          700: '#C25A0A',
-        },
-        moss: {
-          50: '#ECFDF5',
-          100: '#D1FAE5',
-          500: '#10B981',
-          600: '#059669',
-          700: '#047857',
-        },
-        rust: {
-          50: '#FEF2F2',
-          100: '#FEE2E2',
-          500: '#EF4444',
-          600: '#DC2626',
-          700: '#B91C1C',
-        },
-        slate: {
-          100: '#F1F5F9',
-          200: '#E2E8F0',
-          300: '#CBD5E1',
-          400: '#94A3B8',
-          500: '#64748B',
-          600: '#475569',
-          700: '#334155',
-          800: '#1E293B',
-        }
       },
       fontFamily: {
-        serif: ['Poppins', 'Plus Jakarta Sans', 'sans-serif'],
-        display: ['Poppins', 'Plus Jakarta Sans', 'sans-serif'],
-        heading: ['Poppins', 'Plus Jakarta Sans', 'sans-serif'],
-        sans: ['Inter', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+        serif: ['Poppins', 'sans-serif'],
+        display: ['Poppins', 'sans-serif'],
+        heading: ['Poppins', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       borderRadius: {
         card: '16px',
@@ -113,7 +69,12 @@ export default {
         'float-delayed': 'floatParticle 4s infinite ease-in-out 1.5s',
         'confetti': 'confettiBurst 1.2s ease-out forwards',
         'marquee': 'marquee 28s linear infinite',
+        'shine': 'shineSweep 1.8s ease-in-out infinite',
         'shine-sweep': 'shineSweep 2s infinite',
+        'pulse-glow': 'pulseGlow 2.5s ease-in-out infinite',
+        'heart-pop': 'heartPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+        'scan-laser': 'scanLaser 2s linear infinite',
+        'scanner-laser': 'scannerLaser 2.2s ease-in-out infinite',
       },
       keyframes: {
         revealUp: {
@@ -158,11 +119,38 @@ export default {
           '100%': { transform: 'translateX(-50%)' },
         },
         shineSweep: {
-          '0%': { transform: 'translateX(-100%)' },
-          '100%': { transform: 'translateX(200%)' },
-        }
-      }
+          '0%': { transform: 'translateX(-120%) skewX(-20deg)' },
+          '100%': { transform: 'translateX(220%) skewX(-20deg)' },
+        },
+        pulseGlow: {
+          '0%, 100%': { transform: 'scale(1)', opacity: '0.8' },
+          '50%': {
+            transform: 'scale(1.08)',
+            opacity: '1',
+            filter: 'drop-shadow(0 0 12px rgba(255, 138, 42, 0.45))',
+          },
+        },
+        heartPop: {
+          '0%': { transform: 'scale(1)' },
+          '40%': { transform: 'scale(1.35) rotate(-12deg)' },
+          '70%': { transform: 'scale(0.9) rotate(8deg)' },
+          '100%': { transform: 'scale(1) rotate(0deg)' },
+        },
+        scanLaser: {
+          '0%': { transform: 'translateY(-100%)' },
+          '50%': {
+            transform: 'translateY(300%)',
+            boxShadow: '0 0 15px 3px rgba(16, 185, 129, 0.6)',
+            opacity: '1',
+          },
+          '100%': { transform: 'translateY(-100%)', opacity: '0' },
+        },
+        scannerLaser: {
+          '0%, 100%': { top: '0%', opacity: '0.8' },
+          '50%': { top: '92%', opacity: '1' },
+        },
+      },
     },
   },
   plugins: [],
-}
+};

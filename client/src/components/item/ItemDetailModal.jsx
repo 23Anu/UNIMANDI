@@ -16,7 +16,7 @@ import {
   Sparkles,
   CreditCard,
 } from "lucide-react";
-import { StatusBadge, TypeBadge } from "../common/Badge";
+import { Button, StatusBadge, TypeBadge } from "../ui";
 import { SellerCard } from "./SellerCard";
 import { useAuth } from "../../context/AuthContext";
 import { useChat } from "../../context/ChatContext";
@@ -181,20 +181,25 @@ export const ItemDetailModal = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={handleShare}
-              className="p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-[#1B2A47] transition-colors"
+              className="rounded-full text-slate-500 hover:text-brand-navy"
+              aria-label="Share listing"
               title="Share listing"
             >
               <Share2 className="w-4 h-4" />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={onClose}
-              className="p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-[#1B2A47] transition-colors"
+              className="rounded-full text-slate-500 hover:text-brand-navy"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -219,26 +224,32 @@ export const ItemDetailModal = ({
 
               {listing.images && listing.images.length > 1 && (
                 <>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Previous image"
                     onClick={() =>
                       setActiveImageIndex((prev) =>
                         prev === 0 ? listing.images.length - 1 : prev - 1
                       )
                     }
-                    className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black transition-colors"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 text-white hover:bg-black"
                   >
                     <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Next image"
                     onClick={() =>
                       setActiveImageIndex((prev) =>
                         prev === listing.images.length - 1 ? 0 : prev + 1
                       )
                     }
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black transition-colors"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 text-white hover:bg-black"
                   >
                     <ChevronRight className="w-4 h-4" />
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -246,17 +257,20 @@ export const ItemDetailModal = ({
             {listing.images && listing.images.length > 1 && (
               <div className="flex gap-2">
                 {listing.images.map((img, idx) => (
-                  <button
+                  <Button
                     key={idx}
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`View image ${idx + 1}`}
                     onClick={() => setActiveImageIndex(idx)}
-                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${
+                    className={`w-16 h-16 p-0 rounded-xl overflow-hidden border-2 transition-all ${
                       activeImageIndex === idx
-                        ? "border-[#FF8A2A] scale-105"
+                        ? "border-brand-orange scale-105"
                         : "border-slate-200 opacity-60 hover:opacity-100"
                     }`}
                   >
                     <img src={img} alt="" className="w-full h-full object-cover" />
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -264,7 +278,7 @@ export const ItemDetailModal = ({
 
           <div>
             <div className="flex items-baseline gap-2 mb-2">
-              <span className="font-display font-black text-3xl text-[#1B2A47]">
+              <span className="font-display font-extrabold text-3xl text-brand-navy">
                 ₹{listing.price != null ? Number(listing.price).toLocaleString("en-IN") : "0"}
               </span>
               {listing.type === "Rent" && listing.rentDuration && (
@@ -279,39 +293,41 @@ export const ItemDetailModal = ({
               )}
             </div>
 
-            <h1 className="font-display font-bold text-xl sm:text-2xl text-[#1B2A47] leading-snug">
+            <h1 className="font-display font-bold text-xl sm:text-2xl text-brand-navy leading-snug">
               {listing.title}
             </h1>
           </div>
 
           {!isOwner && isAvailable && (
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-[#FF8A2A]/25 space-y-3">
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-brand-orange/25 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[#FF8A2A]" />
-                  <span className="font-display font-bold text-sm text-[#1B2A47]">
+                  <Tag className="w-4 h-4 text-brand-orange" />
+                  <span className="font-display font-bold text-sm text-brand-navy">
                     Negotiate / Make an Offer (OLX Model)
                   </span>
                 </div>
-                <span className="text-[10px] uppercase font-bold text-[#FF8A2A] bg-[#FF8A2A]/10 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded-full">
                   Fast Handshake
                 </span>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 {offerPresets.map((p, idx) => (
-                  <button
+                  <Button
                     key={idx}
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleSendOffer(p.amount)}
-                    className="p-2.5 rounded-xl bg-white border border-[#FF8A2A]/30 hover:bg-[#FF8A2A] hover:text-white hover:border-[#FF8A2A] text-center transition-all group shadow-xs active:scale-95"
+                    className="flex-col gap-0.5 p-2.5 border-brand-orange/30 hover:bg-brand-orange hover:text-white hover:border-brand-orange text-center group"
                   >
-                    <span className="text-[10px] font-bold text-[#FF8A2A] group-hover:text-white block">
+                    <span className="text-[10px] font-bold text-brand-orange group-hover:text-white block">
                       {p.label}
                     </span>
-                    <span className="font-display font-extrabold text-sm text-[#1B2A47] group-hover:text-white">
+                    <span className="font-display font-extrabold text-sm text-brand-navy group-hover:text-white">
                       ₹{p.amount}
                     </span>
-                  </button>
+                  </Button>
                 ))}
               </div>
 
@@ -325,17 +341,18 @@ export const ItemDetailModal = ({
                     placeholder="Enter custom offer price..."
                     value={customOfferPrice}
                     onChange={(e) => setCustomOfferPrice(e.target.value)}
-                    className="w-full pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-[#1B2A47] focus:outline-none focus:ring-2 focus:ring-[#FF8A2A]/40"
+                    className="w-full min-h-[44px] pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-orange/40"
                   />
                 </div>
-                <button
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => handleSendOffer(Number(customOfferPrice))}
                   disabled={!customOfferPrice || Number(customOfferPrice) <= 0}
-                  className="btn-primary text-xs py-2 px-4 shadow-sm disabled:opacity-50"
                 >
                   <Handshake className="w-3.5 h-3.5" />
                   <span>Send Offer</span>
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -345,14 +362,14 @@ export const ItemDetailModal = ({
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
                 Condition
               </span>
-              <span className="font-semibold text-[#1B2A47]">{listing.condition}</span>
+              <span className="font-semibold text-brand-navy">{listing.condition}</span>
             </div>
 
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
                 Campus Meetup
               </span>
-              <span className="font-semibold text-[#1B2A47] truncate block">
+              <span className="font-semibold text-brand-navy truncate block">
                 {listing.location}
               </span>
             </div>
@@ -361,7 +378,7 @@ export const ItemDetailModal = ({
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
                 Academic Relevance
               </span>
-              <span className="font-semibold text-[#1B2A47]">
+              <span className="font-semibold text-brand-navy">
                 {listing.targetBranch || "All Branches"}
               </span>
             </div>
@@ -384,7 +401,7 @@ export const ItemDetailModal = ({
           </div>
 
           <div>
-            <h3 className="font-display font-bold text-sm text-[#1B2A47] uppercase tracking-wider mb-2">
+            <h3 className="font-display font-bold text-sm text-brand-navy uppercase tracking-wider mb-2">
               Description & Details
             </h3>
             <p className="text-sm text-slate-600 whitespace-pre-line leading-relaxed">
@@ -396,7 +413,7 @@ export const ItemDetailModal = ({
 
           <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-500/30 text-xs text-emerald-900 space-y-2">
             <div className="flex items-center gap-2 font-bold text-emerald-950">
-              <ShieldCheck className="w-4 h-4 text-[#10B981]" />
+              <ShieldCheck className="w-4 h-4 text-success" />
               <span>UniMandi Verified Handover Protocol</span>
             </div>
             <ul className="space-y-1 text-[11px] text-emerald-800 list-disc list-inside">
@@ -409,33 +426,32 @@ export const ItemDetailModal = ({
           {isOwner && (
             <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-[#1B2A47] uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-brand-navy uppercase tracking-wider">
                   Manage Your Post Status
                 </h4>
-                <button
+                <Button
+                  variant="dangerSoft"
+                  size="sm"
                   onClick={() => {
                     if (window.confirm(`Are you sure you want to permanently delete "${listing.title}"?`)) {
                       deleteListing(listing.id);
                       onClose();
                     }
                   }}
-                  className="text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-1 rounded transition-colors"
                 >
                   Delete Listing
-                </button>
+                </Button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {["Available", "Reserved", "Sold", "Rented Out"].map((st) => (
-                  <button
+                  <Button
                     key={st}
+                    variant={listing.status === st ? "navy" : "secondary"}
+                    size="sm"
                     onClick={() => updateListingStatus(listing.id, st)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${listing.status === st
-                      ? "bg-[#1B2A47] text-white border-[#1B2A47]"
-                      : "bg-white hover:bg-slate-200 text-[#1B2A47] border-slate-300"
-                    }`}
                   >
                     Mark {st}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -443,13 +459,15 @@ export const ItemDetailModal = ({
 
           <div className="pt-2 flex justify-between items-center text-xs text-slate-500">
             <span>Listing ID: {listing.id}</span>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onOpenReportModal(listing)}
-              className="hover:text-rose-600 transition-colors flex items-center gap-1"
+              className="text-slate-500 hover:text-danger-dark"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>Report this post</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -460,32 +478,38 @@ export const ItemDetailModal = ({
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-3 w-full">
-              <button
+              <Button
+                variant="secondary"
+                size="md"
                 onClick={() => handleSendOffer(Math.round(originalPrice * 0.9))}
                 disabled={!isAvailable && listing.status !== "Reserved"}
-                className="btn-secondary py-3 text-xs sm:text-sm font-bold shadow-xs border-[#FF8A2A]/30 text-[#FF8A2A] hover:bg-orange-50"
+                className="text-xs sm:text-sm font-bold border-brand-orange/30 text-brand-orange hover:bg-orange-50"
               >
                 <Tag className="w-4 h-4" />
                 <span>Offer</span>
-              </button>
+              </Button>
 
-              <button
+              <Button
+                variant="primary"
+                size="md"
                 onClick={handleMessageSeller}
                 disabled={!isAvailable && listing.status !== "Reserved"}
-                className="btn-primary py-3 text-xs sm:text-sm font-bold shadow-md"
+                className="text-xs sm:text-sm font-bold shadow-md"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>Chat</span>
-              </button>
+              </Button>
 
-              <button
+              <Button
+                variant="success"
+                size="md"
                 onClick={() => setShowPaymentModal(true)}
                 disabled={!isAvailable && listing.status !== "Reserved" && !isGeneratingPass}
-                className="py-3 text-xs sm:text-sm font-bold shadow-md rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-2 disabled:opacity-60"
+                className="text-xs sm:text-sm font-bold shadow-md"
               >
                 <CreditCard className="w-4 h-4" />
                 <span>{isGeneratingPass ? "Processing..." : "Pay Now"}</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -497,17 +521,17 @@ export const ItemDetailModal = ({
             <div className="flex items-center justify-between mb-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">UniMandi Checkout</p>
-                <h3 className="text-base font-display font-extrabold text-[#1B2A47]">Pay & Generate QR Pickup Pass</h3>
+                <h3 className="text-base font-display font-extrabold text-brand-navy">Pay & Generate QR Pickup Pass</h3>
               </div>
-              <button onClick={() => setShowPaymentModal(false)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
+              <Button variant="ghost" size="icon" aria-label="Close payment modal" onClick={() => setShowPaymentModal(false)} className="rounded-full text-slate-500">
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
 
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 mb-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500">Amount due</span>
-                <span className="font-black text-[#1B2A47]">₹{Number(listing.price || 0).toLocaleString("en-IN")}</span>
+                <span className="font-bold text-brand-navy">₹{Number(listing.price || 0).toLocaleString("en-IN")}</span>
               </div>
               <div className="mt-2 text-[11px] text-slate-500">Securely pay through the official UniMandi checkout flow and receive a QR pickup pass for collection.</div>
             </div>

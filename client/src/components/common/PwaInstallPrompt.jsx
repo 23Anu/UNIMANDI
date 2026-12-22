@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
+import { Button } from "../ui";
 
 const DISMISS_KEY = "unimandi_pwa_install_dismissed";
 
@@ -58,7 +59,7 @@ export const PwaInstallPrompt = () => {
     <div
       role="region"
       aria-label="Install UniMandi app"
-      className="fixed bottom-20 md:bottom-5 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-40 rounded-2xl bg-[#1B2A47] text-white p-3.5 shadow-xl border border-[#31476E] flex items-center justify-between gap-3 animate-reveal-up"
+      className="fixed bottom-20 md:bottom-5 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-40 rounded-2xl bg-brand-navy text-white p-3.5 shadow-xl border border-slate-700 flex items-center justify-between gap-3 animate-reveal-up"
     >
       <div className="flex items-center gap-3 min-w-0">
         <img
@@ -80,22 +81,24 @@ export const PwaInstallPrompt = () => {
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="sm"
           onClick={handleInstall}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FF8A2A] hover:bg-[#E57416] text-white text-xs font-bold inline-flex items-center gap-1.5"
+          className="font-bold"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Install</span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={handleDismiss}
           aria-label="Dismiss install prompt"
-          className="min-w-[44px] min-h-[44px] rounded-xl text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center justify-center"
+          className="text-slate-300 hover:text-white hover:bg-white/10"
         >
           <X className="w-4 h-4" />
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -73,10 +73,10 @@ export const CATEGORY_TREE = {
 export const CATEGORIES = Object.keys(CATEGORY_TREE);
 
 export const GENDER_FILTERS = [
-  { id: "All", label: "All PGs", icon: "🏠" },
-  { id: "Girls Only", label: "Girls Only", icon: "🌸" },
-  { id: "Boys Only", label: "Boys Only", icon: "🔷" },
-  { id: "Co-ed / Any", label: "Co-ed / Any", icon: "👥" }
+  { id: "All", label: "All PGs" },
+  { id: "Girls Only", label: "Girls Only" },
+  { id: "Boys Only", label: "Boys Only" },
+  { id: "Co-ed / Any", label: "Co-ed / Any" }
 ];
 
 // No demo/seed listings — marketplace starts empty, populated by real users

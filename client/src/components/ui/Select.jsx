@@ -27,7 +27,7 @@ export const Select = forwardRef(
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-xs font-semibold text-[#1B2A47] mb-1.5"
+            className="block text-xs font-semibold text-brand-navy mb-1.5"
           >
             {label}
           </label>
@@ -40,10 +40,10 @@ export const Select = forwardRef(
             aria-invalid={Boolean(error) || undefined}
             aria-describedby={error ? `${selectId}-error` : hint ? `${selectId}-hint` : undefined}
             className={cn(
-              "w-full min-h-[44px] appearance-none px-3.5 pr-9 py-2.5 bg-white border rounded-xl text-sm text-[#1B2A47] transition-colors disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed",
+              "w-full min-h-[44px] appearance-none px-3.5 pr-9 py-2.5 bg-white border rounded-control text-sm text-brand-navy transition-colors disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed",
               error
-                ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
-                : "border-slate-200 hover:border-slate-300 focus:border-[#FF8A2A] focus:ring-2 focus:ring-[#FF8A2A]/25",
+                ? "border-danger focus:border-danger focus:ring-2 focus:ring-danger/25"
+                : "border-slate-200 hover:border-slate-300 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/25",
               selectClassName
             )}
             {...props}
@@ -68,7 +68,7 @@ export const Select = forwardRef(
           />
         </div>
         {error ? (
-          <p id={`${selectId}-error`} role="alert" className="mt-1 text-xs font-medium text-rose-600">
+          <p id={`${selectId}-error`} role="alert" className="mt-1 text-xs font-medium text-danger-dark">
             {error}
           </p>
         ) : (

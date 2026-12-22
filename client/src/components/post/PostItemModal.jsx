@@ -35,8 +35,8 @@ const SAMPLE_CAMPUS_IMAGES = [
     url: "https://images.unsplash.com/photo-1553406830-ef2513450d76?w=600&auto=format&fit=crop&q=80",
   },
   {
-    label: "Hostel / Desk",
-    url: "https://images.unsplash.com/photo-1580481077191-236b32dfec6b?w=600&auto=format&fit=crop&q=80",
+    label: "Campus Cycle",
+    url: "https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=600&auto=format&fit=crop&q=80",
   },
 ];
 
@@ -325,7 +325,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
           <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-9 h-9" />
           </div>
-          <h3 className="font-heading font-extrabold text-xl text-[#1B2A47]">
+          <h3 className="font-heading font-extrabold text-xl text-brand-navy">
             Live on Campus Feed!
           </h3>
           <p className="text-sm text-slate-600">
@@ -342,36 +342,34 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                 const active = step === sNum;
                 const done = step > sNum;
                 return (
-                  <button
+                  <Button
                     key={lbl}
-                    type="button"
+                    variant={active ? "navy" : done ? "outline" : "secondary"}
+                    size="sm"
                     onClick={() => {
                       if (done) setStep(sNum);
                     }}
-                    className={`min-h-[38px] px-2 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-                      active
-                        ? "bg-[#1B2A47] text-white border-[#1B2A47]"
-                        : done
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    className={`px-2 py-1.5 text-xs font-bold ${
+                      done ? "bg-success-light text-success-dark border-success-border hover:bg-success-light" : ""
                     }`}
                   >
                     {lbl}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
 
             {(title || selectedImages.length > 0 || price) && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={handleDiscardDraft}
                 title="Clear saved draft"
-                className="min-h-[38px] px-2.5 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1"
+                className="px-2.5 text-slate-500 hover:text-danger-dark hover:bg-danger-light"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Clear Draft</span>
-              </button>
+              </Button>
             )}
           </div>
 
@@ -417,7 +415,7 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                   onClick={() => cameraInputRef.current?.click()}
                   className="w-full border-dashed border-2"
                 >
-                  <Camera className="w-4 h-4 text-[#FF8A2A]" />
+                  <Camera className="w-4 h-4 text-brand-orange" />
                   <span>Take Photo</span>
                 </Button>
 
@@ -427,12 +425,12 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                   onClick={() => galleryInputRef.current?.click()}
                   className="w-full border-dashed border-2"
                 >
-                  <ImageIcon className="w-4 h-4 text-[#1B2A47]" />
+                  <ImageIcon className="w-4 h-4 text-brand-navy" />
                   <span>Choose Gallery</span>
                 </Button>
               </div>
 
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Photos are automatically cropped (4:3) &amp; compressed to WebP before upload. Drag thumbnails to set your cover photo.
               </p>
 
@@ -448,11 +446,11 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                         if (dragIndex !== null) reorderImage(dragIndex, idx);
                         setDragIndex(null);
                       }}
-                      className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3] cursor-move"
+                      className="relative group rounded-control overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3] cursor-move"
                     >
                       <img src={url} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
                       {idx === 0 && (
-                        <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-[#1B2A47] text-white text-[10px] font-bold">
+                        <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-brand-navy text-white text-xs font-bold">
                           Cover
                         </span>
                       )}
@@ -462,35 +460,37 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                       />
                       <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
                         {idx > 0 && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="navy"
+                            size="icon"
                             aria-label="Move photo left"
                             onClick={() => reorderImage(idx, idx - 1)}
-                            className="w-7 h-7 rounded-lg bg-[#1B2A47]/80 text-white flex items-center justify-center"
+                            className="bg-brand-navy/85"
                           >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
+                            <ChevronLeft className="w-4 h-4" />
+                          </Button>
                         )}
                         {idx < selectedImages.length - 1 && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="navy"
+                            size="icon"
                             aria-label="Move photo right"
                             onClick={() => reorderImage(idx, idx + 1)}
-                            className="w-7 h-7 rounded-lg bg-[#1B2A47]/80 text-white flex items-center justify-center"
+                            className="bg-brand-navy/85"
                           >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
+                            <ChevronRight className="w-4 h-4" />
+                          </Button>
                         )}
-                        <button
-                          type="button"
+                        <Button
+                          variant="danger"
+                          size="icon"
                           aria-label="Remove photo"
                           onClick={() =>
                             setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          className="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -504,22 +504,23 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                 </span>
                 <div className="grid grid-cols-4 gap-2">
                   {SAMPLE_CAMPUS_IMAGES.map((sample) => (
-                    <button
+                    <Button
                       key={sample.label}
-                      type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() =>
                         setSelectedImages((prev) =>
                           prev.includes(sample.url) ? prev : [...prev, sample.url].slice(0, 5)
                         )
                       }
-                      className="rounded-xl overflow-hidden border border-slate-200 hover:border-[#FF8A2A] transition-colors text-left"
+                      className="p-0 overflow-hidden border border-slate-200 hover:border-brand-orange text-left"
                     >
                       <img
                         src={sample.url}
                         alt={sample.label}
                         className="w-full h-14 object-cover"
                       />
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -536,18 +537,14 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-2.5">
                 {["Sell", "Rent"].map((t) => (
-                  <button
+                  <Button
                     key={t}
-                    type="button"
+                    variant={type === t ? "navy" : "secondary"}
                     onClick={() => setType(t)}
-                    className={`min-h-[44px] rounded-xl font-bold text-sm border transition-all ${
-                      type === t
-                        ? "bg-[#1B2A47] text-white border-[#1B2A47]"
-                        : "bg-white text-[#1B2A47] border-slate-200 hover:bg-slate-50"
-                    }`}
+                    className="font-bold text-sm"
                   >
                     {t === "Sell" ? "For Sale" : "For Rent"}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
@@ -620,22 +617,23 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
           {step === 3 && (
             <form onSubmit={handlePublish} className="space-y-4">
               {priceHint && (
-                <div className="p-3.5 rounded-xl bg-orange-50/80 border border-[#FF8A2A]/30 flex items-start gap-2.5 text-xs">
-                  <Sparkles className="w-4 h-4 text-[#FF8A2A] shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-xl bg-orange-50/80 border border-brand-orange/30 flex items-start gap-2.5 text-xs">
+                  <Sparkles className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <p className="font-bold text-[#1B2A47]">
+                    <p className="font-bold text-brand-navy">
                       Similar {category} {type === "Rent" ? "rentals" : "listings"} on campus:
                     </p>
                     <p className="text-slate-600">
                       Typical range <strong>₹{priceHint.min}</strong> –{" "}
                       <strong>₹{priceHint.max}</strong> (median{" "}
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setPrice(String(priceHint.median))}
-                        className="underline font-bold text-[#C25A0A]"
+                        className="inline px-1.5 py-0 min-h-[44px] underline font-bold text-orange-700"
                       >
                         ₹{priceHint.median}
-                      </button>
+                      </Button>
                       ).
                     </p>
                   </div>
@@ -673,9 +671,9 @@ export const PostItemModal = ({ isOpen, onClose, onPostSuccess }) => {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <Badge variant={type === "Rent" ? "orange" : "navy"}>{type}</Badge>
-                    <span className="text-[11px] font-semibold text-slate-500">{condition}</span>
+                    <span className="text-xs font-semibold text-slate-500">{condition}</span>
                   </div>
-                  <p className="font-bold text-[#1B2A47] truncate mt-0.5">{title}</p>
+                  <p className="font-bold text-brand-navy truncate mt-0.5">{title}</p>
                   <p className="text-slate-500 truncate">{location}</p>
                 </div>
               </div>

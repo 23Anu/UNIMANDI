@@ -174,11 +174,11 @@ export function AdminPage() {
     <div className="space-y-6 text-left animate-reveal-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF8A2A] uppercase tracking-wider mb-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-orange uppercase tracking-wider mb-1">
             <ShieldAlert className="w-4 h-4" />
             <span>Campus Safety Moderation</span>
           </div>
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1B2A47]">
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-brand-navy">
             UniMandi Admin Panel
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
@@ -205,14 +205,14 @@ export function AdminPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card padding="md">
           <p className="text-[11px] font-bold uppercase text-slate-500">Pending Reports</p>
-          <p className="font-heading font-black text-2xl text-[#1B2A47] mt-1">
+          <p className="font-heading font-extrabold text-2xl text-brand-navy mt-1">
             {statsQuery.isLoading ? "…" : stats.pendingReports ?? 0}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">{stats.totalReports ?? 0} total reports</p>
         </Card>
         <Card padding="md">
           <p className="text-[11px] font-bold uppercase text-slate-500">Active Listings</p>
-          <p className="font-heading font-black text-2xl text-[#1B2A47] mt-1">
+          <p className="font-heading font-extrabold text-2xl text-brand-navy mt-1">
             {statsQuery.isLoading ? "…" : stats.totalListings ?? 0}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -221,14 +221,14 @@ export function AdminPage() {
         </Card>
         <Card padding="md">
           <p className="text-[11px] font-bold uppercase text-slate-500">Registered Students</p>
-          <p className="font-heading font-black text-2xl text-[#1B2A47] mt-1">
+          <p className="font-heading font-extrabold text-2xl text-brand-navy mt-1">
             {statsQuery.isLoading ? "…" : stats.totalUsers ?? 0}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">{stats.bannedUsers ?? 0} suspended</p>
         </Card>
         <Card padding="md">
           <p className="text-[11px] font-bold uppercase text-slate-500">SAC Store Orders</p>
-          <p className="font-heading font-black text-2xl text-[#1B2A47] mt-1">
+          <p className="font-heading font-extrabold text-2xl text-brand-navy mt-1">
             {statsQuery.isLoading ? "…" : stats.storeOrders ?? 0}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">Campus store transactions</p>
@@ -249,18 +249,15 @@ export function AdminPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             {["All", "Pending Review", "Reviewed", "Action Taken", "Dismissed"].map((st) => (
-              <button
+              <Button
                 key={st}
-                type="button"
+                variant={reportFilter === st ? "navy" : "secondary"}
+                size="sm"
                 onClick={() => setReportFilter(st)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-                  reportFilter === st
-                    ? "bg-[#1B2A47] text-white border-[#1B2A47]"
-                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                }`}
+                className="font-bold"
               >
                 {st}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -285,7 +282,7 @@ export function AdminPage() {
                           {rep.targetType} • {rep.targetId}
                         </span>
                       </div>
-                      <h3 className="font-heading font-bold text-sm text-[#1B2A47]">
+                      <h3 className="font-heading font-bold text-sm text-brand-navy">
                         {rep.reason}
                       </h3>
                       <p className="text-xs text-slate-600">
@@ -351,7 +348,7 @@ export function AdminPage() {
                       </Badge>
                       <span className="text-xs text-slate-500">₹{item.price}</span>
                     </div>
-                    <h3 className="font-heading font-bold text-sm text-[#1B2A47] truncate">
+                    <h3 className="font-heading font-bold text-sm text-brand-navy truncate">
                       {item.title}
                     </h3>
                     <p className="text-xs text-slate-500 truncate">
@@ -394,8 +391,8 @@ export function AdminPage() {
           <Card padding="md" className="space-y-3 border-orange-200 bg-orange-50/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#FF8A2A]" />
-                <h2 className="font-heading font-bold text-sm text-[#1B2A47]">
+                <KeyRound className="w-4 h-4 text-brand-orange" />
+                <h2 className="font-heading font-bold text-sm text-brand-navy">
                   SAC Store Operator Passcode Reset
                 </h2>
               </div>
@@ -416,14 +413,15 @@ export function AdminPage() {
                   minLength={16}
                   required
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setShowStorePasscode((v) => !v)}
                   aria-label="Toggle passcode visibility"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 min-h-[36px] px-2 text-xs text-slate-500 hover:text-[#1B2A47]"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-brand-navy"
                 >
                   <EyeIcon className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
               <Button type="submit" variant="primary" isLoading={storePassSaving}>
                 Update Store Passcode
@@ -446,7 +444,7 @@ export function AdminPage() {
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-heading font-bold text-sm text-[#1B2A47]">{u.name}</span>
+                    <span className="font-heading font-bold text-sm text-brand-navy">{u.name}</span>
                     <Badge variant={u.role === "admin" ? "info" : "neutral"}>{u.role}</Badge>
                     {u.isBanned ? (
                       <Badge variant="danger">Suspended</Badge>
@@ -512,19 +510,19 @@ export function AdminPage() {
             <div className="grid grid-cols-3 gap-2">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <p className="text-slate-500 font-bold uppercase text-[10px]">Listings</p>
-                <p className="font-heading font-black text-lg text-[#1B2A47]">
+                <p className="font-heading font-extrabold text-lg text-brand-navy">
                   {historyQuery.data.listings?.length || 0}
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <p className="text-slate-500 font-bold uppercase text-[10px]">Reports Against</p>
-                <p className="font-heading font-black text-lg text-rose-700">
+                <p className="font-heading font-extrabold text-lg text-rose-700">
                   {historyQuery.data.reportsAgainst?.length || 0}
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <p className="text-slate-500 font-bold uppercase text-[10px]">Peer Reviews</p>
-                <p className="font-heading font-black text-lg text-[#1B2A47]">
+                <p className="font-heading font-extrabold text-lg text-brand-navy">
                   {historyQuery.data.ratings?.length || 0}
                 </p>
               </div>
@@ -532,7 +530,7 @@ export function AdminPage() {
 
             {historyQuery.data.reportsAgainst?.length > 0 && (
               <div className="space-y-1.5">
-                <h4 className="font-bold text-[#1B2A47]">Reports Against User</h4>
+                <h4 className="font-bold text-brand-navy">Reports Against User</h4>
                 {historyQuery.data.reportsAgainst.map((r) => (
                   <div key={r.id} className="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
                     <p className="font-bold text-rose-800">{r.reason} ({r.status})</p>
@@ -544,10 +542,10 @@ export function AdminPage() {
 
             {historyQuery.data.listings?.length > 0 && (
               <div className="space-y-1.5">
-                <h4 className="font-bold text-[#1B2A47]">Posted Listings</h4>
+                <h4 className="font-bold text-brand-navy">Posted Listings</h4>
                 {historyQuery.data.listings.map((l) => (
                   <div key={l.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between">
-                    <span className="font-semibold text-[#1B2A47]">{l.title}</span>
+                    <span className="font-semibold text-brand-navy">{l.title}</span>
                     <span className="text-slate-500">₹{l.price} • {l.isHidden ? "Hidden" : l.status}</span>
                   </div>
                 ))}

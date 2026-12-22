@@ -7,13 +7,13 @@ export function NotFoundPage() {
   return (
     <div className="py-12 px-4 flex items-center justify-center min-h-[60vh]">
       <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 shadow-card p-6 sm:p-8 text-center space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-orange-50 text-[#FF8A2A] flex items-center justify-center mx-auto">
+        <div className="w-16 h-16 rounded-2xl bg-orange-50 text-brand-orange flex items-center justify-center mx-auto">
           <Compass className="w-8 h-8" aria-hidden="true" />
         </div>
-        <div className="inline-flex px-3 py-1 rounded-full bg-[#1B2A47] text-white text-xs font-bold">
+        <div className="inline-flex px-3 py-1 rounded-full bg-brand-navy text-white text-xs font-bold">
           404 • Page Not Found
         </div>
-        <h1 className="font-heading font-extrabold text-2xl text-[#1B2A47]">
+        <h1 className="font-heading font-extrabold text-2xl text-brand-navy">
           This campus stall doesn&apos;t exist
         </h1>
         <p className="text-sm text-slate-600 leading-relaxed">

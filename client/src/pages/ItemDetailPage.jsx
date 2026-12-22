@@ -16,9 +16,8 @@ import {
   ZoomIn,
   MessageCircle,
 } from "lucide-react";
-import { StatusBadge, TypeBadge } from "../components/common/Badge";
 import { SellerCard } from "../components/item/SellerCard";
-import { Button, Card, EmptyState, Skeleton } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Skeleton, StatusBadge, TypeBadge } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useChat } from "../context/ChatContext";
 import { useListings } from "../context/ListingsContext";
@@ -147,10 +146,10 @@ export function ItemDetailPage({ onOpenReportModal }) {
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] px-3 py-2 rounded-control bg-success-light hover:bg-success-light/80 text-success-dark border border-success-border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             aria-label="Share on WhatsApp"
           >
-            <MessageCircle className="w-4 h-4 text-emerald-600" />
+            <MessageCircle className="w-4 h-4 text-success" aria-hidden="true" />
             <span className="hidden sm:inline">WhatsApp</span>
           </a>
           <Button variant="secondary" size="sm" onClick={handleShare} aria-label="Share listing link">
@@ -184,15 +183,16 @@ export function ItemDetailPage({ onOpenReportModal }) {
               onClick={() => setIsZoomOpen(true)}
               className="w-full h-full object-cover cursor-zoom-in"
             />
-            <button
-              type="button"
+            <Button
+              variant="navy"
+              size="sm"
               onClick={() => setIsZoomOpen(true)}
               aria-label="Zoom image"
-              className="absolute bottom-3 right-3 min-w-[40px] min-h-[40px] px-2.5 rounded-xl bg-[#1B2A47]/75 text-white text-xs font-semibold inline-flex items-center gap-1 backdrop-blur-sm"
+              className="absolute bottom-3 right-3 bg-brand-navy/75 hover:bg-brand-navy backdrop-blur-sm"
             >
               <ZoomIn className="w-4 h-4" />
               <span>Zoom</span>
-            </button>
+            </Button>
 
             <div className="absolute top-3 right-3 flex items-center gap-2">
               {listing.isUrgent && (
@@ -206,26 +206,28 @@ export function ItemDetailPage({ onOpenReportModal }) {
 
             {images.length > 1 && (
               <>
-                <button
-                  type="button"
+                <Button
+                  variant="navy"
+                  size="icon"
                   aria-label="Previous image"
                   onClick={() =>
                     setActiveImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))
                   }
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[#1B2A47]/80 text-white flex items-center justify-center hover:bg-[#1B2A47] transition-colors"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-brand-navy/80 hover:bg-brand-navy"
                 >
                   <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="navy"
+                  size="icon"
                   aria-label="Next image"
                   onClick={() =>
                     setActiveImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))
                   }
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[#1B2A47]/80 text-white flex items-center justify-center hover:bg-[#1B2A47] transition-colors"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-brand-navy/80 hover:bg-brand-navy"
                 >
                   <ChevronRight className="w-5 h-5" />
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -233,19 +235,20 @@ export function ItemDetailPage({ onOpenReportModal }) {
           {images.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {images.map((img, idx) => (
-                <button
+                <Button
                   key={idx}
-                  type="button"
+                  variant="ghost"
+                  size="icon"
                   aria-label={`View photo ${idx + 1}`}
                   onClick={() => setActiveImageIndex(idx)}
-                  className={`w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
+                  className={`w-16 h-16 p-0 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
                     activeImageIndex === idx
-                      ? "border-[#FF8A2A] scale-105"
+                      ? "border-brand-orange scale-105"
                       : "border-slate-200 opacity-70 hover:opacity-100"
                   }`}
                 >
                   <img src={img} alt={`${listing.title} thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -265,7 +268,7 @@ export function ItemDetailPage({ onOpenReportModal }) {
             </div>
 
             <div className="flex items-baseline gap-2 mb-2 flex-wrap">
-              <span className="font-heading font-black text-3xl text-[#1B2A47]">
+              <span className="font-heading font-extrabold text-3xl text-brand-navy">
                 ₹{originalPrice.toLocaleString("en-IN")}
               </span>
               {listing.type === "Rent" && listing.rentDuration && (
@@ -274,51 +277,45 @@ export function ItemDetailPage({ onOpenReportModal }) {
                 </span>
               )}
               {listing.type === "Sell" && (
-                <span className="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/20">
-                  Open to Offer
-                </span>
+                <Badge variant="success">Open to Offer</Badge>
               )}
             </div>
 
-            <h1 className="font-heading font-bold text-xl sm:text-2xl text-[#1B2A47] leading-snug">
+            <h1 className="font-heading font-bold text-xl sm:text-2xl text-brand-navy leading-snug">
               {listing.title}
             </h1>
           </div>
 
           {/* Quick Offer Box */}
           {!isOwner && isAvailable && (
-            <div className="p-4 rounded-2xl bg-orange-50/70 border border-[#FF8A2A]/30 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[#FF8A2A]" />
-                  <span className="font-heading font-bold text-sm text-[#1B2A47]">
-                    Negotiate / Make an Offer
-                  </span>
-                </div>
-                <span className="text-[10px] uppercase font-bold text-[#C25A0A] bg-[#FF8A2A]/15 px-2 py-0.5 rounded-full">
-                  Fast Handshake
+            <div className="p-4 rounded-card bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center gap-2">
+                <Tag className="w-4 h-4 text-brand-navy" aria-hidden="true" />
+                <span className="font-heading font-bold text-sm text-brand-navy">
+                  Make an Offer
                 </span>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 {offerPresets.map((p, idx) => (
-                  <button
+                  <Button
                     key={idx}
-                    type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleSendOffer(p.amount)}
-                    className="min-h-[48px] p-2 rounded-xl bg-white border border-[#FF8A2A]/35 hover:bg-[#FF8A2A] hover:text-white text-center transition-all group shadow-xs active:scale-95"
+                    className="min-h-[48px] flex-col gap-0.5 p-2 hover:border-brand-orange hover:bg-white text-center"
                   >
-                    <span className="text-[10px] font-bold text-[#C25A0A] group-hover:text-white block">
+                    <span className="text-xs font-semibold text-slate-500 block">
                       {p.label}
                     </span>
-                    <span className="font-heading font-extrabold text-sm text-[#1B2A47] group-hover:text-white">
+                    <span className="font-heading font-bold text-sm text-brand-navy">
                       ₹{p.amount}
                     </span>
-                  </button>
+                  </Button>
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
                 <div className="relative flex-1">
                   <label htmlFor="custom-offer-input" className="sr-only">
                     Custom offer price in rupees
@@ -330,19 +327,20 @@ export function ItemDetailPage({ onOpenReportModal }) {
                     id="custom-offer-input"
                     type="number"
                     min="1"
-                    placeholder="Enter custom offer price..."
+                    placeholder="Custom amount..."
                     value={customOfferPrice}
                     onChange={(e) => setCustomOfferPrice(e.target.value)}
-                    className="w-full min-h-[44px] pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-[#1B2A47]"
+                    className="w-full min-h-[44px] pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-control text-sm font-semibold text-brand-navy"
                   />
                 </div>
                 <Button
                   onClick={() => handleSendOffer(Number(customOfferPrice))}
                   disabled={!customOfferPrice || Number(customOfferPrice) <= 0}
-                  variant="primary"
-                  size="sm"
+                  variant="navy"
+                  size="md"
+                  className="shrink-0"
                 >
-                  <Handshake className="w-4 h-4" />
+                  <Handshake className="w-4 h-4" aria-hidden="true" />
                   <span>Send Offer</span>
                 </Button>
               </div>
@@ -350,26 +348,26 @@ export function ItemDetailPage({ onOpenReportModal }) {
           )}
 
           {/* Specs Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-[#FDFDFB] border border-slate-200 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-card bg-brand-canvas border border-slate-200 text-xs">
             <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">
+              <span className="text-slate-500 block text-xs font-semibold">
                 Condition
               </span>
-              <span className="font-semibold text-[#1B2A47]">{listing.condition}</span>
+              <span className="font-semibold text-brand-navy">{listing.condition}</span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">
+              <span className="text-slate-500 block text-xs font-semibold">
                 Campus Meetup
               </span>
-              <span className="font-semibold text-[#1B2A47] truncate block">
+              <span className="font-semibold text-brand-navy truncate block">
                 {listing.location}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">
+              <span className="text-slate-500 block text-xs font-semibold">
                 Academic Fit
               </span>
-              <span className="font-semibold text-[#1B2A47]">
+              <span className="font-semibold text-brand-navy">
                 {listing.targetBranch || "All Branches"}
               </span>
             </div>
@@ -377,7 +375,7 @@ export function ItemDetailPage({ onOpenReportModal }) {
 
           {/* Description */}
           <div>
-            <h2 className="font-heading font-bold text-sm text-[#1B2A47] uppercase tracking-wider mb-2">
+            <h2 className="font-heading font-bold text-sm text-brand-navy uppercase tracking-wider mb-2">
               Description &amp; Details
             </h2>
             <p className="text-sm text-slate-600 whitespace-pre-line leading-relaxed">
@@ -388,12 +386,12 @@ export function ItemDetailPage({ onOpenReportModal }) {
           <SellerCard seller={listing.seller} />
 
           {/* Safety Protocol */}
-          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-500/30 text-xs text-emerald-900 space-y-2">
-            <div className="flex items-center gap-2 font-bold text-emerald-950">
-              <ShieldCheck className="w-4 h-4 text-[#10B981]" />
+          <div className="p-4 rounded-card bg-success-light/60 border border-success-border text-xs text-success-dark space-y-2">
+            <div className="flex items-center gap-2 font-bold text-brand-navy">
+              <ShieldCheck className="w-4 h-4 text-success" aria-hidden="true" />
               <span>UniMandi Verified Handover Protocol</span>
             </div>
-            <ul className="space-y-1 text-xs text-emerald-800 list-disc list-inside">
+            <ul className="space-y-1 text-xs text-success-dark list-disc list-inside">
               <li>Meet in verified public campus spots (SAC, Central Library, Department Gate).</li>
               <li>Inspect item condition thoroughly before completing payment.</li>
               <li>Confirm deal in chat to boost your campus trust rating.</li>
@@ -404,36 +402,32 @@ export function ItemDetailPage({ onOpenReportModal }) {
           {isOwner && (
             <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-[#1B2A47] uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-brand-navy uppercase tracking-wider">
                   Manage Your Post Status
                 </h3>
-                <button
-                  type="button"
+                <Button
+                  variant="dangerSoft"
+                  size="sm"
                   onClick={async () => {
                     if (window.confirm(`Permanently delete "${listing.title}"?`)) {
                       await deleteListing(listing.id);
                       navigate("/mylistings");
                     }
                   }}
-                  className="min-h-[36px] text-xs font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-xl transition-colors"
                 >
                   Delete Listing
-                </button>
+                </Button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {["Available", "Reserved", "Sold", "Rented Out"].map((st) => (
-                  <button
+                  <Button
                     key={st}
-                    type="button"
+                    variant={listing.status === st ? "navy" : "secondary"}
+                    size="sm"
                     onClick={() => updateListingStatus(listing.id, st)}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                      listing.status === st
-                        ? "bg-[#1B2A47] text-white border-[#1B2A47]"
-                        : "bg-white hover:bg-slate-200 text-[#1B2A47] border-slate-300"
-                    }`}
                   >
                     Mark {st}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -443,14 +437,15 @@ export function ItemDetailPage({ onOpenReportModal }) {
           <div className="pt-2 flex justify-between items-center text-xs text-slate-500">
             <span>Listing ID: {listing.id}</span>
             {onOpenReportModal && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => onOpenReportModal(listing)}
-                className="min-h-[44px] px-2 hover:text-rose-600 transition-colors flex items-center gap-1 font-medium"
+                className="px-2 text-slate-500 hover:text-danger-dark font-medium"
               >
                 <ShieldAlert className="w-4 h-4" />
                 <span>Report this post</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -466,7 +461,7 @@ export function ItemDetailPage({ onOpenReportModal }) {
               onClick={() => handleSendOffer(Math.max(1, Math.round(originalPrice * 0.9)))}
               className="w-full"
             >
-              <Tag className="w-4 h-4 text-[#FF8A2A]" />
+              <Tag className="w-4 h-4 text-brand-orange" />
               <span>Make Offer</span>
             </Button>
 
@@ -491,14 +486,15 @@ export function ItemDetailPage({ onOpenReportModal }) {
           className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4"
           onClick={() => setIsZoomOpen(false)}
         >
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="Close zoom view"
             onClick={() => setIsZoomOpen(false)}
-            className="absolute top-4 right-4 min-w-[44px] min-h-[44px] rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"
+            className="absolute top-4 right-4 rounded-full bg-white/15 hover:bg-white/25 text-white"
           >
             <X className="w-6 h-6" />
-          </button>
+          </Button>
           <img
             src={images[activeImageIndex] || images[0]}
             alt={listing.title}

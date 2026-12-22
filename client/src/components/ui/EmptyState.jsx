@@ -13,16 +13,16 @@ export const EmptyState = ({
   isError = false,
 }) => {
   return (
-    <div className="py-12 px-5 text-center max-w-md mx-auto bg-white rounded-2xl border border-dashed border-slate-300 shadow-xs">
+    <div className="py-12 px-5 text-center max-w-md mx-auto bg-white rounded-card border border-dashed border-slate-300 shadow-sm">
       <div
-        className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
-          isError ? "bg-rose-50 text-rose-600" : "bg-orange-50 text-[#FF8A2A]"
+        className={`w-14 h-14 rounded-card flex items-center justify-center mx-auto mb-4 ${
+          isError ? "bg-danger-light text-danger-dark" : "bg-brand-orange/15 text-brand-orange"
         }`}
       >
         {icon || <PackageOpen className="w-7 h-7" aria-hidden="true" />}
       </div>
 
-      <h3 className="text-lg sm:text-xl font-bold font-heading text-[#1B2A47] mb-1.5">
+      <h3 className="text-lg sm:text-xl font-bold font-heading text-brand-navy mb-1.5">
         {title}
       </h3>
 

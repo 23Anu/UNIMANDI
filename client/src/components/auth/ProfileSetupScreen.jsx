@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { GraduationCap, Sparkles, Building, Phone, ArrowRight, User } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BRANCHES, YEARS } from "../../data/seedListings";
+import { Button } from "../ui";
 
 const AVATAR_OPTIONS = [
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
@@ -35,20 +36,20 @@ export const ProfileSetupScreen = () => {
   };
 
   return (
-    <div className="min-h-screen bg-cream-100 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 text-navy-800">
-      <div className="max-w-lg w-full mx-auto bg-cream-50 rounded-3xl shadow-modal border border-cream-300 p-6 sm:p-8 animate-reveal-up text-left">
+    <div className="min-h-screen bg-brand-canvas flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 text-brand-navy">
+      <div className="max-w-lg w-full mx-auto bg-white rounded-3xl shadow-modal border border-slate-200 p-6 sm:p-8 animate-reveal-up text-left">
         
         {/* Progress header */}
-        <div className="flex items-center justify-between border-b border-cream-200 pb-4 mb-6">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-marigold-600">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-brand-orange-hover">
               Quick Setup (~1 min)
             </span>
-            <h2 className="font-serif font-bold text-2xl text-navy-800 mt-0.5">
+            <h2 className="font-heading font-bold text-2xl text-brand-navy mt-0.5">
               Complete Your Campus Profile
             </h2>
           </div>
-          <div className="w-9 h-9 rounded-full bg-marigold-500/20 text-marigold-700 flex items-center justify-center font-bold text-xs">
+          <div className="w-9 h-9 rounded-full bg-brand-orange/15 text-brand-orange-hover flex items-center justify-center font-bold text-xs">
             2/2
           </div>
         </div>
@@ -62,18 +63,20 @@ export const ProfileSetupScreen = () => {
             </label>
             <div className="flex items-center gap-3">
               {AVATAR_OPTIONS.map((imgUrl, i) => (
-                <button
+                <Button
                   key={i}
-                  type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setAvatar(imgUrl)}
-                  className={`w-12 h-12 rounded-2xl overflow-hidden border-2 transition-all ${
+                  aria-label={`Select profile avatar ${i + 1}`}
+                  className={`w-12 h-12 p-0 rounded-card overflow-hidden border-2 transition-all ${
                     avatar === imgUrl
-                      ? "border-marigold-500 ring-2 ring-marigold-500/30 scale-105"
-                      : "border-cream-300 opacity-60 hover:opacity-100"
+                      ? "border-brand-orange ring-2 ring-brand-orange/30 scale-105"
+                      : "border-slate-200 opacity-60 hover:opacity-100"
                   }`}
                 >
                   <img src={imgUrl} alt="" className="w-full h-full object-cover" />
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -87,7 +90,7 @@ export const ProfileSetupScreen = () => {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-cream-100 border border-cream-300 rounded-xl text-navy-800"
+              className="w-full px-3.5 py-2.5 bg-brand-canvas border border-slate-200 rounded-xl text-brand-navy"
             />
           </div>
 
@@ -99,7 +102,7 @@ export const ProfileSetupScreen = () => {
               <select
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-cream-100 border border-cream-300 rounded-xl text-navy-800"
+                className="w-full px-3.5 py-2.5 bg-brand-canvas border border-slate-200 rounded-xl text-brand-navy"
               >
                 {BRANCHES.filter((b) => b !== "All Branches").map((b) => (
                   <option key={b} value={b}>{b}</option>
@@ -114,7 +117,7 @@ export const ProfileSetupScreen = () => {
               <select
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-cream-100 border border-cream-300 rounded-xl text-navy-800"
+                className="w-full px-3.5 py-2.5 bg-brand-canvas border border-slate-200 rounded-xl text-brand-navy"
               >
                 {YEARS.filter((y) => y !== "All Years").map((y) => (
                   <option key={y} value={y}>{y}</option>
@@ -131,7 +134,7 @@ export const ProfileSetupScreen = () => {
               type="text"
               value={college}
               onChange={(e) => setCollege(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-cream-100 border border-cream-300 rounded-xl text-navy-800"
+              className="w-full px-3.5 py-2.5 bg-brand-canvas border border-slate-200 rounded-xl text-brand-navy"
             />
           </div>
 
@@ -144,18 +147,15 @@ export const ProfileSetupScreen = () => {
               placeholder="+91 9876543210"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-cream-100 border border-cream-300 rounded-xl text-navy-800"
+              className="w-full px-3.5 py-2.5 bg-brand-canvas border border-slate-200 rounded-xl text-brand-navy"
             />
           </div>
 
           <div className="pt-3">
-            <button
-              type="submit"
-              className="btn-primary w-full text-xs py-3 font-bold shadow-md"
-            >
+            <Button type="submit" variant="primary" size="md" className="w-full text-xs">
               <Sparkles className="w-4 h-4" />
               <span>Enter Campus Feed</span>
-            </button>
+            </Button>
           </div>
 
         </form>

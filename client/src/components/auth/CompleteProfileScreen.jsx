@@ -88,12 +88,12 @@ export const CompleteProfileScreen = () => {
 
   if (isDone) {
     return (
-      <div className="min-h-screen bg-[#FDFDFB] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-brand-canvas flex items-center justify-center p-4">
         <Card padding="lg" className="max-w-md w-full text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-9 h-9" />
+          <div className="w-16 h-16 rounded-card bg-success-light text-success flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-9 h-9" aria-hidden="true" />
           </div>
-          <h1 className="font-heading font-extrabold text-2xl text-[#1B2A47]">
+          <h1 className="font-heading font-extrabold text-2xl text-brand-navy">
             You&apos;re All Set!
           </h1>
           <p className="text-sm text-slate-600">
@@ -105,16 +105,16 @@ export const CompleteProfileScreen = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FDFDFB] text-[#1B2A47] flex flex-col justify-center px-4 py-8">
+    <div className="min-h-screen bg-brand-canvas text-brand-navy flex flex-col justify-center px-4 py-8">
       <div className="max-w-lg w-full mx-auto space-y-5">
         {/* Progress Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 border border-[#FF8A2A]/30 text-xs font-bold text-[#C25A0A]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#FF8A2A]" />
-            <span>Quick Campus Setup • Step {step} of 2</span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-brand-navy">
+            <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+            <span>Quick Campus Setup · Step {step} of 2</span>
           </div>
 
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1B2A47]">
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-brand-navy">
             {step === 1 ? "Tell peers your branch & year" : "Where do you prefer to meet?"}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
@@ -132,7 +132,7 @@ export const CompleteProfileScreen = () => {
             aria-valuemax={100}
           >
             <div
-              className="h-full bg-[#FF8A2A] transition-all duration-300 rounded-full"
+              className="h-full bg-brand-orange transition-all duration-300 rounded-full"
               style={{ width: step === 1 ? "50%" : "100%" }}
             />
           </div>
@@ -142,7 +142,7 @@ export const CompleteProfileScreen = () => {
           {error && (
             <div
               role="alert"
-              className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+              className="mb-4 p-3 rounded-control bg-danger-light border border-danger-border text-danger-dark text-xs font-medium"
             >
               {error}
             </div>

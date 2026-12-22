@@ -17,18 +17,18 @@ function InfoPageLayout({ title, subtitle, icon, children }) {
 
       <Card padding="lg" className="space-y-5">
         <div className="flex items-start gap-3.5 border-b border-slate-200 pb-4">
-          <div className="w-11 h-11 rounded-2xl bg-[#1B2A47] text-[#FF8A2A] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-brand-navy text-brand-orange flex items-center justify-center shrink-0">
             {icon}
           </div>
           <div>
-            <h1 className="font-heading font-extrabold text-xl sm:text-2xl text-[#1B2A47]">
+            <h1 className="font-heading font-extrabold text-xl sm:text-2xl text-brand-navy">
               {title}
             </h1>
             {subtitle && <p className="text-sm text-slate-600 mt-1">{subtitle}</p>}
           </div>
         </div>
 
-        <div className="space-y-4 text-sm text-[#1B2A47] leading-relaxed">{children}</div>
+        <div className="space-y-4 text-sm text-brand-navy leading-relaxed">{children}</div>
       </Card>
     </div>
   );
@@ -47,8 +47,8 @@ export function AboutPage() {
         community.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-        <div className="p-4 rounded-xl bg-[#FDFDFB] border border-slate-200">
-          <h2 className="font-heading font-bold text-base text-[#1B2A47] mb-1">
+        <div className="p-4 rounded-xl bg-brand-canvas border border-slate-200">
+          <h2 className="font-heading font-bold text-base text-brand-navy mb-1">
             Verified Student Network
           </h2>
           <p className="text-xs text-slate-600">
@@ -56,8 +56,8 @@ export function AboutPage() {
             dealing with on campus.
           </p>
         </div>
-        <div className="p-4 rounded-xl bg-[#FDFDFB] border border-slate-200">
-          <h2 className="font-heading font-bold text-base text-[#1B2A47] mb-1">
+        <div className="p-4 rounded-xl bg-brand-canvas border border-slate-200">
+          <h2 className="font-heading font-bold text-base text-brand-navy mb-1">
             Safe Campus Meetups &amp; SAC Store
           </h2>
           <p className="text-xs text-slate-600">
@@ -98,8 +98,8 @@ export function FaqPage() {
     >
       <div className="space-y-3">
         {items.map((item) => (
-          <div key={item.q} className="p-4 rounded-xl bg-[#FDFDFB] border border-slate-200">
-            <h2 className="font-heading font-bold text-sm text-[#1B2A47]">{item.q}</h2>
+          <div key={item.q} className="p-4 rounded-xl bg-brand-canvas border border-slate-200">
+            <h2 className="font-heading font-bold text-sm text-brand-navy">{item.q}</h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">{item.a}</p>
           </div>
         ))}
@@ -170,7 +170,7 @@ export function ContactPage() {
     >
       <p className="text-slate-600">
         Reach the UniMandi student support desk at{" "}
-        <a href="mailto:support@unimandi.campus" className="font-semibold text-[#1B2A47] underline">
+        <a href="mailto:support@unimandi.campus" className="font-semibold text-brand-navy underline">
           support@unimandi.campus
         </a>{" "}
         or visit SAC Counter #2 during campus hours.

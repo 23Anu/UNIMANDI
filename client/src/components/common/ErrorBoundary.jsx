@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, RotateCcw, Home } from "lucide-react";
+import { Button } from "../ui";
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -32,26 +33,26 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FDFDFB] text-[#1B2A47] flex items-center justify-center p-4">
+        <div className="min-h-screen bg-brand-canvas text-brand-navy flex items-center justify-center p-4">
           <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 shadow-card p-6 text-center space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-7 h-7" aria-hidden="true" />
             </div>
-            <h1 className="font-heading font-bold text-xl text-[#1B2A47]">
+            <h1 className="font-heading font-bold text-xl text-brand-navy">
               Oops — something hit a snag
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
               {this.state.errorMessage}
             </p>
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button
-                type="button"
+              <Button
+                variant="primary"
                 onClick={() => window.location.reload()}
-                className="btn-primary flex-1"
+                className="flex-1"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Reload App</span>
-              </button>
+              </Button>
               <a
                 href="/"
                 onClick={this.handleReset}
