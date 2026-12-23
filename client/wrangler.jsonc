@@ -1,0 +1,12 @@
+{
+  "name": "unimandi-client",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    { "pattern": "unimandi.store", "custom_domain": true },
+    { "pattern": "www.unimandi.store", "custom_domain": true }
+  ]
+}

@@ -3,11 +3,28 @@ import react from '@vitejs/plugin-react';
 
 const sharedProxy = {
   '/api': {
-    target: 'http://localhost:5000',
+    target: 'http://127.0.0.1:5000',
     changeOrigin: true,
+    timeout: 30000,
+    proxyTimeout: 30000,
+    configure: (proxy) => {
+      proxy.on('error', (_err, _req, res) => {
+        if (res && !res.headersSent && typeof res.writeHead === 'function') {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              error: {
+                code: 'BACKEND_UNAVAILABLE',
+                message: 'Backend server is starting or unreachable. Please wait a moment and try again.',
+              },
+            })
+          );
+        }
+      });
+    },
   },
   '/uploads': {
-    target: 'http://localhost:5000',
+    target: 'http://127.0.0.1:5000',
     changeOrigin: true,
   },
 };

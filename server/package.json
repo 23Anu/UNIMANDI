@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js",
+    "dev": "node --watch --watch-path=server.js --watch-path=socket.js --watch-path=config --watch-path=controllers --watch-path=middleware --watch-path=repositories --watch-path=routes --watch-path=services --watch-path=utils --watch-path=validators server.js",
     "test": "vitest run",
     "test:phases": "node tests/phase2.test.mjs && node tests/phase3.test.mjs && node tests/phase4.test.mjs && node tests/phase6.test.mjs && node tests/phase7.test.mjs && node tests/phase8.test.mjs"
   },

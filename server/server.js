@@ -6,7 +6,6 @@ import helmet from "helmet";
 import compression from "compression";
 import path from "path";
 import dotenv from "dotenv";
-import * as Sentry from "@sentry/node";
 import { fileURLToPath } from "url";
 
 import { validateEnv, getCorsOrigins } from "./config/env.js";
@@ -37,12 +36,19 @@ import { dealRazorpayWebhook } from "./controllers/dealController.js";
 dotenv.config();
 validateEnv();
 
+let sentryClient = null;
 if (process.env.SENTRY_DSN) {
-  Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    environment: process.env.NODE_ENV || "development",
-    tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE || 0.1),
-  });
+  try {
+    const Sentry = await import("@sentry/node");
+    Sentry.init({
+      dsn: process.env.SENTRY_DSN,
+      environment: process.env.NODE_ENV || "development",
+      tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE || 0.1),
+    });
+    sentryClient = Sentry;
+  } catch {
+    /* ignore optional Sentry init failure */
+  }
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -51,6 +57,8 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.set("trust proxy", 1);
 const httpServer = http.createServer(app);
+httpServer.keepAliveTimeout = 65_000;
+httpServer.headersTimeout = 66_000;
 const PORT = process.env.PORT || 5000;
 
 // Initialize Live WebSockets (authenticated)
@@ -251,8 +259,8 @@ app.use((err, req, res, _next) => {
   if (err?.message === "Not allowed by CORS") {
     return sendError(res, 403, "CORS_FORBIDDEN", "Origin is not allowed by CORS policy.");
   }
-  if (process.env.SENTRY_DSN) {
-    Sentry.captureException(err);
+  if (sentryClient) {
+    sentryClient.captureException(err);
   }
   logger.error({ reqId: req?.id, err: err?.message, stack: err?.stack }, "Unhandled Server Error");
   const message =
