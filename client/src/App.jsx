@@ -100,9 +100,9 @@ export default function App() {
     return (
       <div
         aria-busy="true"
-        className="min-h-screen bg-brand-canvas flex items-center justify-center"
+        className="min-h-screen bg-[#F5F1E8] flex items-center justify-center"
       >
-        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-card flex items-center justify-center animate-pulse">
+        <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] border border-[#123D32]/12 flex items-center justify-center">
           <img src="/logo-96.webp" alt="UniMandi" width={32} height={32} className="w-8 h-8 object-contain" />
         </div>
       </div>
@@ -111,7 +111,7 @@ export default function App() {
 
   if (preLaunchMode === true) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-brand-canvas" />}>
+      <Suspense fallback={<div className="min-h-screen bg-[#F5F1E8]" />}>
         <ComingSoonPage />
       </Suspense>
     );

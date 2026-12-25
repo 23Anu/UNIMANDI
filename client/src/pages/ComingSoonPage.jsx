@@ -1,176 +1,164 @@
 import React from "react";
-import { Sparkles } from "lucide-react";
 
-const AMBIENT_PARTICLES = [
-  { top: "14%", left: "12%", size: "w-2.5 h-2.5", color: "bg-brand-orange/35", delay: "0s" },
-  { top: "24%", right: "14%", size: "w-3 h-3", color: "bg-brand-navy/20", delay: "1.2s" },
-  { top: "58%", left: "9%", size: "w-2 h-2", color: "bg-brand-navy/20", delay: "2.4s" },
-  { top: "68%", right: "11%", size: "w-2.5 h-2.5", color: "bg-brand-orange/30", delay: "0.7s" },
-  { top: "82%", left: "22%", size: "w-2 h-2", color: "bg-brand-orange/25", delay: "1.9s" },
-  { top: "36%", right: "24%", size: "w-1.5 h-1.5", color: "bg-brand-orange/40", delay: "3.1s" },
-];
+const HEADING_FONT = { fontFamily: "'Manrope', 'Inter', system-ui, sans-serif" };
+const SERIF_FONT = { fontFamily: "'Playfair Display', Georgia, serif" };
+const BODY_FONT = { fontFamily: "'Inter', system-ui, -apple-system, sans-serif" };
 
 /**
- * Temporary public Pre-Launch Coming Soon landing page.
- * Preserves the official UniMandi logo, palette (#1B2A47, #FF8A2A, #FDFDFB),
- * and typography (Poppins + Inter) while keeping all internal app routes intact.
+ * Refined, agency-style editorial Pre-Launch landing page for UniMandi.
+ * Palette:
+ *   Primary Forest Green: #123D32
+ *   Background Warm Ivory: #F5F1E8
+ *   Secondary Sage Green: #DCE7DF
+ *   Accent Muted Gold: #C5A46D
+ *   Text Charcoal: #26312D
+ *   Pure White: #FFFFFF
  */
 export const ComingSoonPage = () => {
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-brand-canvas text-brand-navy flex flex-col justify-between">
-      {/* Subtle Ambient Background Gradients */}
+    <div
+      style={BODY_FONT}
+      className="relative min-h-screen w-full bg-[#F5F1E8] text-[#26312D] flex flex-col justify-between selection:bg-[#123D32] selection:text-[#FFFFFF]"
+    >
+      {/* Subtle Paper Grain Overlay & Quiet Architectural Frame Lines */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
+        className="prelaunch-grain pointer-events-none fixed inset-0 opacity-[0.03] mix-blend-multiply"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-4 sm:inset-x-8 lg:inset-x-12 inset-y-4 sm:inset-y-6 border border-[#123D32]/[0.09]"
       >
-        <div
-          className="absolute -top-36 left-1/2 -translate-x-1/2 w-[560px] h-[560px] rounded-full blur-3xl opacity-35"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(255, 138, 42, 0.24) 0%, rgba(255, 138, 42, 0) 70%)",
-          }}
-        />
-        <div
-          className="absolute -bottom-44 -left-24 w-[460px] h-[460px] rounded-full blur-3xl opacity-25"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(27, 42, 71, 0.22) 0%, rgba(27, 42, 71, 0) 72%)",
-          }}
-        />
-        <div
-          className="absolute top-1/3 -right-24 w-[420px] h-[420px] rounded-full blur-3xl opacity-25"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(255, 138, 42, 0.16) 0%, rgba(27, 42, 71, 0.08) 45%, transparent 72%)",
-          }}
-        />
-
-        {/* Subtle Floating Accent Particles */}
-        {AMBIENT_PARTICLES.map((dot, idx) => (
-          <span
-            key={idx}
-            className={`prelaunch-particle absolute rounded-full ${dot.size} ${dot.color} hidden sm:block`}
-            style={{
-              top: dot.top,
-              left: dot.left,
-              right: dot.right,
-              animationDelay: dot.delay,
-            }}
-          />
-        ))}
+        {/* Subtle Corner Registration Accents */}
+        <span className="absolute -top-px -left-px w-3 h-3 border-t border-l border-[#C5A46D]" />
+        <span className="absolute -top-px -right-px w-3 h-3 border-t border-r border-[#C5A46D]" />
+        <span className="absolute -bottom-px -left-px w-3 h-3 border-b border-l border-[#C5A46D]" />
+        <span className="absolute -bottom-px -right-px w-3 h-3 border-b border-r border-[#C5A46D]" />
       </div>
 
-      {/* Main Centered Pre-Launch Content */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 py-12 sm:px-8 sm:py-16">
-        <div className="w-full max-w-2xl mx-auto text-center flex flex-col items-center">
-          {/* Official UniMandi Logo with Entrance, Float & Soft Glow */}
+      {/* Top Editorial Header Rule */}
+      <header className="relative z-10 w-full max-w-4xl mx-auto px-8 sm:px-14 pt-10 sm:pt-12">
+        <div className="flex items-center justify-between border-b border-[#123D32]/12 pb-4 text-xs tracking-[0.14em] text-[#123D32]/80">
+          <span style={HEADING_FONT} className="font-semibold">
+            UNIMANDI
+          </span>
+          <span className="inline-flex items-center gap-2 font-medium text-[#26312D]/75">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#C5A46D]" aria-hidden="true" />
+            <span>Preview</span>
+          </span>
+        </div>
+      </header>
+
+      {/* Main Centered Editorial Content */}
+      <main className="relative z-10 flex-1 flex flex-col justify-center w-full max-w-3xl mx-auto px-8 sm:px-14 py-12 sm:py-16">
+        {/* Hero Section */}
+        <section aria-labelledby="prelaunch-hero-heading" className="text-center flex flex-col items-center">
+          {/* Official UniMandi Logo — Clean Plinth + Subtle Entrance & Gentle Highlight */}
           <div className="prelaunch-logo-enter mb-8 sm:mb-10">
-            <div className="prelaunch-logo-float relative inline-flex items-center justify-center">
-              <div
-                aria-hidden="true"
-                className="prelaunch-logo-glow absolute -inset-4 rounded-[28px] blur-2xl"
-                style={{
-                  background:
-                    "radial-gradient(circle, rgba(255, 138, 42, 0.35) 0%, rgba(27, 42, 71, 0.14) 60%, transparent 75%)",
-                }}
-              />
-              <div className="relative rounded-[24px] bg-white/95 p-4 sm:p-5 border border-slate-200/90 shadow-card-hover backdrop-blur-sm">
+            <div className="prelaunch-logo-float relative inline-flex flex-col items-center">
+              <div className="relative bg-[#FFFFFF] border border-[#123D32]/12 px-5 py-4 sm:px-6 sm:py-5 rounded-xl shadow-[0_2px_10px_rgba(18,61,50,0.04)]">
                 <img
                   src="/logo-192.png"
-                  alt="UniMandi Official Logo"
-                  width={128}
-                  height={128}
+                  alt="UniMandi"
+                  width={112}
+                  height={112}
                   loading="eager"
                   decoding="async"
-                  className="w-24 h-24 sm:w-32 sm:h-32 object-contain select-none"
+                  className="w-24 h-24 sm:w-28 sm:h-28 object-contain select-none"
                 />
               </div>
+              <div
+                aria-hidden="true"
+                className="prelaunch-gold-rule mt-4 h-[1.5px] w-14 bg-[#C5A46D]"
+              />
             </div>
           </div>
 
-          {/* Hero Section */}
-          <section aria-labelledby="prelaunch-hero-heading" className="w-full">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-sm mb-5">
-              <Sparkles className="w-3.5 h-3.5 text-brand-orange shrink-0" aria-hidden="true" />
-              <span className="text-xs sm:text-sm font-semibold tracking-wide text-brand-navy">
-                Welcome to UniMandi
-              </span>
-            </div>
-
-            <h1
-              id="prelaunch-hero-heading"
-              className="font-heading text-3xl sm:text-5xl font-extrabold tracking-tight text-brand-navy leading-[1.15] mb-5"
-            >
-              Something Exciting{" "}
-              <span className="text-brand-orange">Is Coming!</span>
-            </h1>
-
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mx-auto">
-              An innovative platform designed to bring a smarter, simpler and more
-              connected marketplace experience. We&apos;re working behind the scenes
-              to bring you something special.
-            </p>
-          </section>
-
-          {/* About UniMandi Section */}
-          <section
-            aria-labelledby="prelaunch-about-heading"
-            className="w-full mt-9 sm:mt-11"
+          <h1
+            id="prelaunch-hero-heading"
+            style={HEADING_FONT}
+            className="text-3xl sm:text-[2.65rem] font-semibold tracking-[-0.025em] text-[#123D32] leading-[1.16] max-w-xl"
           >
-            <div className="rounded-card bg-white/90 border border-slate-200/90 shadow-card px-6 py-6 sm:px-8 sm:py-7 text-center backdrop-blur-sm transition-shadow duration-300 hover:shadow-card-hover">
-              <h2
-                id="prelaunch-about-heading"
-                className="font-heading text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-brand-orange mb-3"
-              >
-                About UniMandi
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl mx-auto">
-                UniMandi is getting ready to transform the way people discover,
-                connect and explore marketplace opportunities. Our goal is to create
-                a seamless, accessible and user-friendly experience that makes
-                marketplace interactions smarter and easier.
-              </p>
-            </div>
-          </section>
+            Something New Is{" "}
+            <span style={SERIF_FONT} className="italic font-medium text-[#123D32]">
+              Growing.
+            </span>
+          </h1>
 
-          {/* Launching Soon Announcement */}
-          <section
-            aria-label="Launch Announcement"
-            className="w-full mt-10 sm:mt-12"
+          <p className="mt-5 text-[15px] sm:text-[17px] text-[#26312D]/85 leading-[1.7] max-w-lg font-normal">
+            UniMandi is preparing to bring you a smarter and more connected
+            marketplace experience. A new way to discover, connect and explore is
+            almost here.
+          </p>
+        </section>
+
+        {/* Minimal Geometric Exchange Motif Divider */}
+        <div
+          aria-hidden="true"
+          className="my-10 sm:my-12 flex items-center justify-center gap-4"
+        >
+          <span className="h-px flex-1 max-w-[110px] bg-[#123D32]/15" />
+          <svg
+            width="28"
+            height="16"
+            viewBox="0 0 28 16"
+            fill="none"
+            className="text-[#C5A46D] shrink-0"
           >
-            <div className="relative inline-flex flex-col items-center px-6 py-5 sm:px-10 sm:py-6 rounded-card bg-brand-navy text-white shadow-card-hover overflow-hidden">
-              <div
-                aria-hidden="true"
-                className="prelaunch-logo-glow absolute -inset-x-6 -bottom-10 h-24 blur-2xl opacity-50"
-                style={{
-                  background:
-                    "radial-gradient(circle, rgba(255, 138, 42, 0.55) 0%, transparent 70%)",
-                }}
-              />
-
-              <p className="relative text-xs font-semibold uppercase tracking-[0.22em] text-slate-300 mb-2">
-                THE WAIT IS ALMOST OVER
-              </p>
-
-              <div className="relative inline-flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-2.5 w-2.5 rounded-full bg-brand-orange animate-pulse"
-                />
-                <p className="font-heading text-lg sm:text-2xl font-extrabold tracking-wide text-white animate-pulse">
-                  OFFICIALLY <span className="text-brand-orange">LAUNCHING SOON!</span>
-                </p>
-              </div>
-            </div>
-          </section>
+            <circle cx="9" cy="8" r="6" stroke="#123D32" strokeOpacity="0.32" strokeWidth="1" />
+            <circle cx="19" cy="8" r="6" stroke="#123D32" strokeOpacity="0.32" strokeWidth="1" />
+            <circle cx="14" cy="8" r="1.75" fill="#C5A46D" />
+          </svg>
+          <span className="h-px flex-1 max-w-[110px] bg-[#123D32]/15" />
         </div>
+
+        {/* Editorial About Section */}
+        <section
+          aria-labelledby="prelaunch-about-heading"
+          className="max-w-xl mx-auto text-center"
+        >
+          <h2
+            id="prelaunch-about-heading"
+            style={HEADING_FONT}
+            className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#123D32] leading-[1.3]"
+          >
+            Built for a Better Marketplace Experience.
+          </h2>
+          <p className="mt-3.5 text-[15px] sm:text-base text-[#26312D]/80 leading-[1.7]">
+            UniMandi is taking shape with a simple vision: to make marketplace
+            interactions more accessible, connected and seamless.
+          </p>
+        </section>
+
+        {/* Launch Announcement Section */}
+        <section
+          aria-label="Launch Announcement"
+          className="mt-11 sm:mt-14 flex justify-center"
+        >
+          <div className="w-full max-w-md bg-[#DCE7DF]/65 border border-[#123D32]/15 rounded-xl px-6 py-6 sm:px-8 sm:py-7 text-center">
+            <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-[#26312D]/75">
+              GOOD THINGS TAKE SHAPE
+            </p>
+            <div className="mx-auto my-3 h-px w-10 bg-[#C5A46D]" aria-hidden="true" />
+            <p
+              style={HEADING_FONT}
+              className="text-xl sm:text-2xl font-semibold tracking-[-0.015em] text-[#123D32]"
+            >
+              UniMandi is{" "}
+              <span style={SERIF_FONT} className="italic font-medium text-[#123D32] underline decoration-[#C5A46D]/75 decoration-[1.5px] underline-offset-[5px]">
+                Launching Soon.
+              </span>
+            </p>
+          </div>
+        </section>
       </main>
 
-      {/* Minimal Brand Footer */}
-      <footer className="relative z-10 py-5 px-4 text-center border-t border-slate-200/60 bg-brand-canvas/80 backdrop-blur-sm">
-        <p className="text-xs sm:text-sm text-slate-500">
-          © {new Date().getFullYear()} UniMandi. All rights reserved.
-        </p>
+      {/* Quiet Editorial Footer */}
+      <footer className="relative z-10 w-full max-w-4xl mx-auto px-8 sm:px-14 pb-9 sm:pb-11">
+        <div className="border-t border-[#123D32]/12 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#26312D]/65">
+          <span>© {new Date().getFullYear()} UniMandi</span>
+          <span>Crafted for a connected marketplace</span>
+        </div>
       </footer>
     </div>
   );

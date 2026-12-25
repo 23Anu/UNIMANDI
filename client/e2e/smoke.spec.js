@@ -181,8 +181,8 @@ test.describe("UniMandi Launch Critical Journeys (Mocked API)", () => {
 
     for (const targetRoute of ["/", "/store-login", "/about", "/profile"]) {
       await page.goto(targetRoute);
-      await expect(page.getByRole("heading", { name: /Something Exciting Is Coming!/i })).toBeVisible();
-      await expect(page.getByText(/OFFICIALLY LAUNCHING SOON!/i)).toBeVisible();
+      await expect(page.getByRole("heading", { name: /Something New Is Growing\./i })).toBeVisible();
+      await expect(page.getByText(/UniMandi is Launching Soon\./i)).toBeVisible();
       await expect(page.getByText(/Sign in with Google/i)).toHaveCount(0);
     }
   });
