@@ -1,5 +1,5 @@
 /* global self, caches, fetch, URL */
-const CACHE_NAME = "unimandi-static-v3";
+const CACHE_NAME = "unimandi-static-v4";
 const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/logo-96.webp"];
 
 self.addEventListener("install", (event) => {
@@ -26,6 +26,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (
+    url.pathname === "/launch-config.json" ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/socket.io/") ||
     url.pathname.startsWith("/@") ||

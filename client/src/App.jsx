@@ -4,9 +4,13 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { ListingGridSkeleton } from "./components/ui";
 import { useAuth } from "./context/AuthContext";
+import { usePreLaunchMode } from "./config/launchConfig";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
+const ComingSoonPage = lazy(() =>
+  import("./pages/ComingSoonPage").then((m) => ({ default: m.ComingSoonPage }))
+);
 const AuthenticatedApp = lazy(() => import("./AuthenticatedApp.jsx"));
 const StoreLoginScreen = lazy(() =>
   import("./components/auth/StoreLoginScreen").then((m) => ({ default: m.StoreLoginScreen }))
@@ -89,7 +93,29 @@ function PublicShell() {
 }
 
 export default function App() {
+  const preLaunchMode = usePreLaunchMode();
   const { currentUser } = useAuth();
+
+  if (preLaunchMode === "checking") {
+    return (
+      <div
+        aria-busy="true"
+        className="min-h-screen bg-brand-canvas flex items-center justify-center"
+      >
+        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-card flex items-center justify-center animate-pulse">
+          <img src="/logo-96.webp" alt="UniMandi" width={32} height={32} className="w-8 h-8 object-contain" />
+        </div>
+      </div>
+    );
+  }
+
+  if (preLaunchMode === true) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-brand-canvas" />}>
+        <ComingSoonPage />
+      </Suspense>
+    );
+  }
 
   if (!currentUser) {
     return <PublicShell />;

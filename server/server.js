@@ -17,6 +17,7 @@ import { globalIpLimiter, authIpLimiter } from "./middleware/rateLimiters.js";
 import { createCsrfOriginMiddleware } from "./middleware/csrf.js";
 import { sendError } from "./utils/errors.js";
 import { logger } from "./utils/logger.js";
+import { extractTokenFromRequest, verifyJwtToken } from "./middleware/auth.js";
 
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
@@ -217,6 +218,33 @@ app.get("/api/health", async (req, res) => {
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });
+});
+
+// Runtime Pre-Launch Mode status (evaluated server-side with optional HttpOnly admin bypass)
+app.get("/api/site-config", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const rawFlag = (process.env.PRE_LAUNCH_MODE || "").trim().toLowerCase();
+  const preLaunchMode = rawFlag === "true" ? true : rawFlag === "false" ? false : null;
+
+  let canBypass = false;
+  const token = extractTokenFromRequest(req);
+  if (token) {
+    try {
+      const authUser = await verifyJwtToken(token);
+      if (
+        authUser.exists &&
+        !authUser.isBanned &&
+        !authUser.isVersionRevoked &&
+        (authUser.role === "admin" || authUser.role === "merchant")
+      ) {
+        canBypass = true;
+      }
+    } catch {
+      /* unauthenticated or expired token */
+    }
+  }
+
+  return res.json({ preLaunchMode, canBypass });
 });
 
 // Register API Routes

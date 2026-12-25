@@ -152,3 +152,70 @@
   padding: 2px;
   border-radius: 1.5rem;
 }
+
+@keyframes prelaunchLogoEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes prelaunchLogoFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes prelaunchGlowPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes prelaunchParticleDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(6px, -14px, 0) scale(1.15);
+    opacity: 0.6;
+  }
+}
+
+.prelaunch-logo-enter {
+  animation: prelaunchLogoEnter 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.prelaunch-logo-float {
+  animation: prelaunchLogoFloat 5s ease-in-out infinite;
+}
+
+.prelaunch-logo-glow {
+  animation: prelaunchGlowPulse 4s ease-in-out infinite;
+}
+
+.prelaunch-particle {
+  animation: prelaunchParticleDrift 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prelaunch-logo-enter,
+  .prelaunch-logo-float,
+  .prelaunch-logo-glow,
+  .prelaunch-particle {
+    animation: none !important;
+  }
+}

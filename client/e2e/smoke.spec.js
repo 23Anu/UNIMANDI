@@ -170,4 +170,20 @@ test.describe("UniMandi Launch Critical Journeys (Mocked API)", () => {
     await expect(page.getByText("Engineering Drawing Sheet Pack")).toBeVisible();
     await page.locator("main").getByRole("button", { name: /Add to Cart|Add/i }).first().click();
   });
+
+  test("pre-launch mode locks public routes behind Coming Soon landing page", async ({ page }) => {
+    await page.route("**/api/site-config", (route) =>
+      route.fulfill({ json: { preLaunchMode: true, canBypass: false } })
+    );
+    await page.route("**/api/auth/me", (route) =>
+      route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAUTHORIZED" } }) })
+    );
+
+    for (const targetRoute of ["/", "/store-login", "/about", "/profile"]) {
+      await page.goto(targetRoute);
+      await expect(page.getByRole("heading", { name: /Something Exciting Is Coming!/i })).toBeVisible();
+      await expect(page.getByText(/OFFICIALLY LAUNCHING SOON!/i)).toBeVisible();
+      await expect(page.getByText(/Sign in with Google/i)).toHaveCount(0);
+    }
+  });
 });
